@@ -1,26 +1,41 @@
+<!--
+  App shell: sidebar navigation + the active screen. Screens are plain components switched by
+  state (no router dependency); each screen loads its own data when it opens.
+-->
 <script lang="ts">
   import { appInfo, type AppInfo } from "./lib/ipc";
+  import PipelineSettings from "./screens/PipelineSettings.svelte";
 
-  // Fetched once on mount; no polling (PERFORMANCE.md rule 5).
+  type Screen = "videos" | "settings";
+  let screen = $state<Screen>("videos");
   let info = $state<AppInfo | null>(null);
-  let error = $state<string | null>(null);
 
-  appInfo().then((i) => (info = i)).catch((e) => (error = String(e)));
+  appInfo().then((i) => (info = i)).catch(() => (info = null));
 </script>
 
-<main>
-  <h1>Takeforge</h1>
-  {#if info}
-    <p>v{info.version} · {info.heavyJobRunning ? "working" : "idle"}</p>
-  {:else if error}
-    <p class="error">Core not reachable: {error}</p>
-  {:else}
-    <p>Starting…</p>
-  {/if}
-</main>
+<div class="shell">
+  <nav>
+    <h1>Takeforge</h1>
+    <button class:active={screen === "videos"} onclick={() => (screen = "videos")}>Videos</button>
+    <button class:active={screen === "settings"} onclick={() => (screen = "settings")}>Settings</button>
+    {#if info}<footer>v{info.version}</footer>{/if}
+  </nav>
+  <main>
+    {#if screen === "settings"}
+      <PipelineSettings />
+    {:else}
+      <h2>Videos</h2>
+      <p>The video list and the new-video flow arrive in the next M1 steps.</p>
+    {/if}
+  </main>
+</div>
 
 <style>
-  main { padding: 2rem; }
-  h1 { color: var(--accent); margin: 0 0 0.5rem; }
-  .error { color: #c0392b; }
+  .shell { display: grid; grid-template-columns: 200px 1fr; height: 100vh; }
+  nav { display: flex; flex-direction: column; gap: 0.25rem; padding: 1rem; border-right: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+  h1 { color: var(--accent); font-size: 1.25rem; margin: 0 0 1rem; }
+  nav button { text-align: left; background: none; border: 0; padding: 0.5rem; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; }
+  nav button.active { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+  footer { margin-top: auto; opacity: 0.6; font-size: 0.8rem; }
+  main { padding: 1.5rem 2rem; overflow: auto; }
 </style>

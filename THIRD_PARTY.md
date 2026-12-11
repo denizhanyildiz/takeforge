@@ -5,6 +5,7 @@ Every component must allow commercial use. Add a row in the same PR that introdu
 | Component | Used for | Licence | Shipped how |
 |---|---|---|---|
 | Tauri 2 | desktop shell | MIT / Apache-2.0 | compiled in |
+| tauri-plugin-dialog, @tauri-apps/plugin-dialog | native folder/file pickers | MIT / Apache-2.0 | compiled in |
 | Svelte 5, Vite | UI | MIT | compiled in |
 | serde, tokio, thiserror, async-trait | Rust core | MIT / Apache-2.0 | compiled in |
 | Kokoro-82M (planned, M2) | TTS | Apache-2.0 | fetched on first use |

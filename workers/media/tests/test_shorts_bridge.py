@@ -41,6 +41,32 @@ def test_missing_pipeline_gives_actionable_error(tmp_path):
         bridge.topics({})
 
 
+def test_bridge_errors_reach_the_ui_verbatim(tmp_path):
+    server = Server()
+    ShortsBridge(server, tmp_path)
+    reply = server.handle_line('{"jsonrpc":"2.0","id":1,"method":"shorts.topics"}')
+    assert reply["error"]["code"] == -32000
+    assert reply["error"]["message"].startswith("No shorts pipeline found")
+
+
+@pytest.mark.parametrize(
+    ("method", "params", "expected"),
+    [
+        ("shorts.new_job", {}, "Type a topic first."),
+        ("shorts.check", {}, "Missing 'job'."),
+        ("shorts.add_clip", {"job": "/nonexistent"}, "has no scenario.json"),
+    ],
+)
+def test_missing_params_give_plain_errors(tmp_path, method, params, expected):
+    server = Server()
+    ShortsBridge(server, tmp_path)
+    reply = server.handle_line(
+        json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+    )
+    assert reply["error"]["code"] == -32000
+    assert expected in reply["error"]["message"]
+
+
 def test_handler_prints_do_not_corrupt_rpc(tmp_path):
     """A method that prints to stdout (like the legacy rich console) must not break JSON-RPC."""
     script = tmp_path / "noisy.py"
