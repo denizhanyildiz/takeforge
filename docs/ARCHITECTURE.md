@@ -19,6 +19,8 @@ Goals (in priority order)
 4. **Use what the user already has** — local models, their own API keys, and a manual hand-off mode
    for their chat subscriptions (see §4, the honest constraint).
 5. **MCP** — users add MCP servers; cloud and local models can both call their tools.
+6. **No terminal, ever, for making a video** — every step is a screen or button with progress;
+   setup is an in-app wizard (ADR-0006, [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md)).
 
 Non-goals (v1): hosting/SaaS, multi-user accounts, a built-in model downloader UI for every runtime,
 automatic browser driving of Gemini/ChatGPT (rejected: token cost + provider terms).
@@ -231,18 +233,19 @@ The existing `~/Documents/shorts` stays untouched and keeps working. Porting is 
 
 ## 10. Milestones
 
-- **M0 — Scaffold (this session, after approval):** git init, workspace, Tauri+Svelte skeleton that
-  opens a window, empty crates with the trait signatures, Python worker "ping" over JSON-RPC,
-  pack folder with the first rules extracted as data, CI skeleton, ADR-0001..0004.
-- **M1 — Text pipeline:** providers (OpenAI-compatible local + Anthropic + Gemini + OpenAI + manual),
-  keychain, recipe runner for draft→lint→review→expand, scene editor, token ledger, response cache.
-  Output = `brief.md` + `scenario.json`, content-equivalent to the legacy shorts pipeline.
-- **M2 — Media worker:** port TTS, fit/assemble, subtitles, mix, thumbnails; hand-off/import screen.
-  First end-to-end Short produced inside the app.
-- **M3 — MCP host:** stdio + HTTP, config import, permissions UI, tool bridge for local + cloud.
-- **M4 — Windows parity + packaging:** ONNX/faster-whisper backends, first-run installers, signed
-  release pipeline, updater.
-- **M5 — Extras:** more recipes (Reels/TikTok captions, carousel), local video (Wan 2.2) plugin.
+- **M0 — Scaffold:** done (v0.0.1).
+- **M1 — Shorts flow in the app (bridge):** the nine screens in [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md)
+  wrapping the legacy `shorts` package through the media worker; manual hand-off + one local
+  OpenAI-compatible provider for scenario writing; Settings → Pipeline health check; jobs list.
+  Done = a full Short made end to end without opening a terminal.
+- **M2 — Native text pipeline:** provider adapters (Anthropic, OpenAI, Gemini BYOK), keychain,
+  rules ported into `packs/`, Rust expanders, response cache, token ledger. Replaces the bridge
+  for scenario/brief/check.
+- **M3 — Media port:** TTS, fit/assemble, subtitles, mix, thumbnails, clip import moved into
+  `workers/media`; first-run setup wizard downloads runtime pieces; no dependency on the legacy repo.
+- **M4 — MCP host:** stdio + HTTP, config import, permissions UI, tool bridge for local + cloud.
+- **M5 — Windows parity + packaging:** ONNX/faster-whisper backends, signed installers, updater.
+- **M6 — Extras:** more recipes (Reels/TikTok, carousel), local video (Wan 2.2) plugin.
 
 ## 11. Decisions (2026-12-11)
 1. Name: **Takeforge** (no same-name GitHub repo or product found by web search; run an official
