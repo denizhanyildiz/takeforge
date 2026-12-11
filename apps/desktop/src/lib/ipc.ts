@@ -65,3 +65,56 @@ export interface JobsList {
 
 /** Jobs in the pipeline's output folder, newest first. Never starts the worker. */
 export const listJobs = () => invoke<JobsList>("list_jobs");
+
+/** One produced video close to a typed topic (from the worker's `shorts.duplicates`). */
+export interface TopicMatch {
+  topic?: string;
+  title?: string;
+  date?: string;
+  score: number;
+}
+
+/** Duplicate check result; `blocked` means the topic is too close to `matches[0]`. */
+export interface TopicCheck {
+  blocked: boolean;
+  threshold: number;
+  matches: TopicMatch[];
+}
+
+/** One AI-slop finding (`severity` is "block" or a warning level). */
+export interface SlopFinding {
+  severity: string;
+  where: string;
+  message: string;
+}
+
+/** One Veo realism risk in a scene's video prompt. */
+export interface RealismFinding {
+  where: string;
+  message: string;
+}
+
+/** The validated scenario as saved (only the fields the UI reads are typed). */
+export interface Scenario {
+  topic?: string;
+  title?: string;
+  description?: string;
+  verified_steps?: { method?: string; steps?: string[]; tip?: string };
+  scenes: { narration: string; veo_prompt?: string | null }[];
+  outro?: { narration?: string; veo_prompt?: string } | null;
+  [key: string]: unknown;
+}
+
+export interface SavedScenario {
+  job: string;
+  scenario: Scenario;
+  slop: SlopFinding[];
+  realism: RealismFinding[];
+}
+
+export const checkTopic = (topic: string) => invoke<TopicCheck>("check_topic", { topic });
+export const createJob = (topic: string) => invoke<{ job: string }>("create_job", { topic });
+export const scenarioPrompt = (job: string) =>
+  invoke<{ job: string; topic: string; prompt: string }>("scenario_prompt", { job });
+export const saveScenario = (job: string, scenario: string) =>
+  invoke<SavedScenario>("save_scenario", { job, scenario });

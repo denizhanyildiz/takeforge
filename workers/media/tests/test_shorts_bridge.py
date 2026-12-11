@@ -7,6 +7,7 @@ and are skipped elsewhere (e.g. CI).
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -15,7 +16,13 @@ from pathlib import Path
 import pytest
 
 from takeforge_worker.rpc import Server
-from takeforge_worker.shorts_bridge import BridgeError, ShortsBridge, similar_topics
+from takeforge_worker.shorts_bridge import (
+    BridgeError,
+    ShortsBridge,
+    describe_validation_error,
+    extract_scenario_json,
+    similar_topics,
+)
 
 PRODUCED = [
     {"topic": "How to peel a pomegranate", "title": "How to Peel a Pomegranate"},
@@ -156,3 +163,176 @@ def test_check_and_cast_return_structured_report(tmp_path):
     assert set(report) == {"ready", "cast", "slop", "realism"}
     assert all({"severity", "where", "message"} <= set(f) for f in report["slop"])
     assert isinstance(cast["result"]["entities"], list)
+
+
+# ---- scenario hand-off (screen 2) --------------------------------------------
+
+GOOD_SCENARIO = {
+    "topic": "something the chat changed",
+    "title": "How to Poach an Egg",
+    "verified_steps": {"method": "whirlpool", "steps": ["simmer", "swirl"], "tip": "fresh eggs"},
+    "scenes": [{"narration": "a"}, {"narration": "b"}, {"narration": "c"}],
+    "outro": {"narration": "thanks", "veo_prompt": ""},
+    "casting_confirmed": True,
+}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        json.dumps(GOOD_SCENARIO),
+        "Here you go:\n```json\n" + json.dumps(GOOD_SCENARIO, indent=2) + "\n```\nEnjoy!",
+        "```\n" + json.dumps(GOOD_SCENARIO) + "\n```",
+        "Sure! " + json.dumps(GOOD_SCENARIO) + " Let me know.",
+    ],
+)
+def test_extract_scenario_json_accepts_chat_replies(text):
+    assert extract_scenario_json(text)["title"] == "How to Poach an Egg"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("", "Paste the JSON"),
+        ('{"title": "x",}', "not valid JSON (line 1"),
+        ("[1, 2]", "one JSON object"),
+        ("x" * 200_001, "far too long"),
+    ],
+)
+def test_extract_scenario_json_explains_problems(text, expected):
+    with pytest.raises(BridgeError, match=re.escape(expected)):
+        extract_scenario_json(text)
+
+
+def test_describe_validation_error_is_one_plain_line():
+    class FakeValidationError(ValueError):
+        def errors(self):
+            return [
+                {"loc": ("scenes",), "msg": "Value error, Not enough scenes (>=3)"},
+                {"loc": ("scenes", 0, "narration"), "msg": "Field required"},
+            ]
+
+    assert describe_validation_error(FakeValidationError()) == (
+        "scenes: Not enough scenes (>=3); scenes.0.narration: Field required"
+    )
+    assert describe_validation_error(ValueError("plain")) == "plain"
+
+
+FAKE_LEGACY = {
+    "__init__.py": "",
+    "prompts.py": (
+        'ACCURACY_RULES = "ACCURACY"\n'
+        'VOICE_RULES = "VOICE"\n'
+        'SCENARIO_GUIDE = f"GUIDE {ACCURACY_RULES} {VOICE_RULES}"\n'
+        'REALISM_RULES = "REALISM"\n'
+        'VEO_PROMPT_GUIDE = f"VEO {REALISM_RULES}"\n'
+    ),
+    "script.py": (
+        "def validate_scenario(data):\n"
+        "    if len(data.get('scenes') or []) < 3:\n"
+        "        raise ValueError('Not enough scenes (>=3)')\n"
+        "    return {**data, 'title': data['title'].strip()}\n"
+        "def lint_veo_prompt(prompt, bible=None):\n"
+        "    return [] if prompt else ['empty veo_prompt']\n"
+    ),
+    "slop.py": "def slop_findings(data):\n    return [('warn', 'scene 1', 'stiff')]\n",
+}
+
+
+@pytest.fixture
+def fake_bridge(tmp_path):
+    """A bridge over a tiny fake legacy package, so the hand-off logic runs anywhere."""
+    root = tmp_path / "legacy"
+    (root / "shorts").mkdir(parents=True)
+    for name, text in FAKE_LEGACY.items():
+        (root / "shorts" / name).write_text(text)
+    job = tmp_path / "job"
+    job.mkdir()
+    template = {"topic": "How to poach an egg", "title": "How to ...", "scenes": [{}]}
+    (job / "scenario.json").write_text(json.dumps(template))
+    saved = {k: v for k, v in sys.modules.items() if k == "shorts" or k.startswith("shorts.")}
+    for key in saved:
+        del sys.modules[key]
+    yield ShortsBridge(Server(), root), job
+    for key in [k for k in sys.modules if k == "shorts" or k.startswith("shorts.")]:
+        del sys.modules[key]
+    sys.modules.update(saved)
+    if str(root.resolve()) in sys.path:
+        sys.path.remove(str(root.resolve()))
+
+
+def test_scenario_prompt_has_rules_once_topic_shape_and_json_only(fake_bridge):
+    bridge, job = fake_bridge
+    prompt = bridge.scenario_prompt({"job": str(job)})["prompt"]
+    assert "Topic: How to poach an egg" in prompt
+    for rule in ("GUIDE", "ACCURACY", "VOICE", "VEO", "REALISM"):
+        assert prompt.count(rule) == 1, rule
+    assert '"veo_prompt"' in prompt and '"verified_steps"' in prompt
+    assert prompt.rstrip().endswith("no comments.")
+
+
+def test_save_scenario_writes_backup_keeps_topic_and_resets_cast(fake_bridge):
+    bridge, job = fake_bridge
+    before = (job / "scenario.json").read_text()
+    reply = "```json\n" + json.dumps(GOOD_SCENARIO) + "\n```"
+    result = bridge.save_scenario({"job": str(job), "scenario": reply})
+    saved = json.loads((job / "scenario.json").read_text())
+    assert (job / "scenario.prev.json").read_text() == before
+    assert saved["topic"] == "How to poach an egg"
+    assert "casting_confirmed" not in saved
+    assert result["scenario"] == saved
+    assert result["slop"] == [{"severity": "warn", "where": "scene 1", "message": "stiff"}]
+    assert {"where": "scene 1", "message": "empty veo_prompt"} in result["realism"]
+    assert not (job / "scenario.json.tmp").exists()
+
+
+def test_invalid_scenario_is_explained_and_nothing_is_written(fake_bridge):
+    bridge, job = fake_bridge
+    before = (job / "scenario.json").read_text()
+    bad = {**GOOD_SCENARIO, "scenes": [{"narration": "a"}]}
+    with pytest.raises(BridgeError, match=r"required shape: Not enough scenes"):
+        bridge.save_scenario({"job": str(job), "scenario": json.dumps(bad)})
+    assert (job / "scenario.json").read_text() == before
+    assert not (job / "scenario.prev.json").exists()
+
+
+def _real_job(tmp_path: Path) -> Path:
+    """A temp job holding a copy of a real legacy scenario (never writes into the pipeline)."""
+    jobs = sorted((LEGACY / "output").glob("*/scenario.json"))
+    if not jobs:
+        pytest.skip("no legacy job with a scenario.json")
+    job = tmp_path / "job"
+    job.mkdir()
+    shutil.copy(jobs[0], job / "scenario.json")
+    return job
+
+
+@needs_legacy
+def test_scenario_prompt_and_save_against_real_pipeline(tmp_path):
+    job = _real_job(tmp_path)
+    scenario = json.loads((job / "scenario.json").read_text(encoding="utf-8"))
+    bad = {**scenario, "scenes": scenario["scenes"][:1]}
+    prompt, saved, invalid = _rpc(
+        [
+            {"id": 1, "method": "shorts.scenario_prompt", "params": {"job": str(job)}},
+            {
+                "id": 2,
+                "method": "shorts.save_scenario",
+                "params": {"job": str(job), "scenario": "```json\n" + json.dumps(scenario) + "```"},
+            },
+            {
+                "id": 3,
+                "method": "shorts.save_scenario",
+                "params": {"job": str(job), "scenario": json.dumps(bad)},
+            },
+        ]
+    )
+    text = prompt["result"]["prompt"]
+    assert scenario["topic"] in text and "Reply with the JSON object only" in text
+    assert "Accuracy rules" in text and "Physical realism rules" in text
+    assert text.count("Accuracy rules") == 1
+    result = saved["result"]
+    assert result["scenario"]["title"] and set(result) == {"job", "scenario", "slop", "realism"}
+    assert (job / "scenario.prev.json").is_file()
+    assert invalid["error"]["code"] == -32000
+    assert "Not enough scenes" in invalid["error"]["message"]
