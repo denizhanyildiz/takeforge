@@ -1,0 +1,12 @@
+//! # takeforge-store
+//!
+//! Everything Takeforge keeps on disk: projects, runs, the response cache, the token ledger
+//! (SQLite, from M1) and secrets (OS keychain: macOS Keychain / Windows Credential Manager).
+//!
+//! **Owns:** persistence and secret access.
+//! **Never:** writes a secret to a file or log, blocks the async runtime with disk I/O, or lets a
+//! cache grow without a size/TTL cap (PERFORMANCE.md rule 4).
+
+pub mod secrets;
+
+pub use secrets::{MemorySecretStore, SecretError, SecretStore};

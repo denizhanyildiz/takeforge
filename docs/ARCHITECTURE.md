@@ -55,7 +55,7 @@ automatic browser driving of Gemini/ChatGPT (rejected: token cost + provider ter
 | Provider adapters, MCP host, caching | **Rust** | All network I/O in one async runtime (tokio + reqwest); official Rust MCP SDK `rmcp`. No Python needed just to chat. |
 | Media/ML workers | **Python 3.12** | Kokoro, Whisper, existing `shorts` code. Only spawned when a media step runs. |
 | Heavy native tools | FFmpeg binary | Downloaded on first run (see §8 licensing). |
-| Prompt packs | Markdown + YAML + JSON Schema | Rules are data, diff-able in Git, versioned, testable. |
+| Prompt packs | Markdown + TOML + JSON Schema | Rules are data, diff-able in Git, versioned, testable. |
 
 Platform-specific worker backends (same JSON-RPC interface):
 - STT: macOS `mlx-whisper`; Windows `faster-whisper` (CTranslate2, CPU/CUDA).
@@ -218,7 +218,7 @@ takeforge/
 │  ├─ packs/                pack loader, template render, schema validation, expanders
 │  └─ store/                SQLite migrations, cache, ledger, keychain
 ├─ workers/media/           Python 3.12 (uv): JSON-RPC server; tts/stt/assemble (ported from shorts)
-├─ packs/youtube-short-howto/  rules.md, scene.schema.json, risk_guards.yaml, casting.yaml, recipe.yaml
+├─ packs/youtube-short-howto/  rules.md, scene.schema.json, risk_guards.toml, casting.toml, recipe.toml
 ├─ docs/                    ARCHITECTURE.md (this file), ADRs (docs/adr/NNNN-*.md)
 ├─ .github/workflows/       ci.yml (fmt, clippy, test, ruff, pytest), release.yml (tauri build matrix)
 ├─ .gitignore  .editorconfig  LICENSE  README.md  THIRD_PARTY.md

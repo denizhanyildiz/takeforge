@@ -1,0 +1,42 @@
+[workspace]
+resolver = "2"
+members = ["crates/*", "apps/desktop/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "LicenseRef-Proprietary"
+publish = false
+
+[workspace.dependencies]
+# Internal crates
+takeforge-core = { path = "crates/core" }
+takeforge-providers = { path = "crates/providers" }
+takeforge-mcp-host = { path = "crates/mcp-host" }
+takeforge-packs = { path = "crates/packs" }
+takeforge-store = { path = "crates/store" }
+# External (keep features minimal: every feature costs binary size and compile time)
+async-trait = "0.1"
+regex = { version = "1", default-features = false, features = ["std", "unicode-perl", "unicode-case"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", default-features = false }
+toml = { version = "0.8", default-features = false, features = ["parse"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+dbg_macro = "warn"
+
+[profile.release]
+# Small, fast binaries: the installer budget is < 20 MB.
+lto = true
+codegen-units = 1
+opt-level = "s"
+strip = true
+panic = "abort"
