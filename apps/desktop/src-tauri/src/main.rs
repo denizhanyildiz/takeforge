@@ -7,6 +7,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod jobs;
 mod settings;
 mod worker;
 
@@ -64,6 +65,7 @@ fn main() {
             commands::save_pipeline_settings,
             commands::suggest_python,
             commands::pipeline_health,
+            commands::list_jobs,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start the Takeforge window");

@@ -42,3 +42,26 @@ export const savePipelineSettings = (settings: PipelineSettings) =>
 export const suggestPython = (shortsRoot: string) =>
   invoke<string | null>("suggest_python", { shortsRoot });
 export const pipelineHealth = () => invoke<PipelineHealth>("pipeline_health");
+
+/** Mirrors `Step` in `src-tauri/src/jobs.rs`, in flow order. */
+export type JobStep = "scenario" | "quality" | "narration" | "clips" | "assemble" | "done";
+
+/** Mirrors `JobSummary` in `src-tauri/src/jobs.rs`. */
+export interface JobSummary {
+  id: string;
+  path: string;
+  title: string;
+  step: JobStep;
+  clipsDone: number;
+  clipsTotal: number;
+}
+
+/** Mirrors `JobsList` in `src-tauri/src/commands.rs`. */
+export interface JobsList {
+  jobs: JobSummary[];
+  /** Set when no pipeline folder is configured. */
+  hint: string | null;
+}
+
+/** Jobs in the pipeline's output folder, newest first. Never starts the worker. */
+export const listJobs = () => invoke<JobsList>("list_jobs");
