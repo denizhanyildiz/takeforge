@@ -1,0 +1,265 @@
+"""Bridge to the legacy ``shorts`` pipeline (M1, ADR-0006).
+
+Exposes the proven pipeline in ``~/Documents/shorts`` as JSON-RPC methods so every step becomes a
+screen in the app — the user never runs the ``shorts`` CLI. The legacy functions print their
+findings; here we call the underlying pure functions instead and return structured data the UI
+can render.
+
+Memory: the legacy package is imported lazily, per method. Light methods (health, topics,
+duplicates, check, cast) never import the TTS/Whisper stack; only ``prepare``/``assemble`` do.
+
+Method names are ``shorts.<verb>``; all params/results are JSON objects. Long steps send
+``progress`` notifications: ``{"job": str, "stage": str, "state": "started" | "finished"}``.
+Cancelling a long step = the host terminates the worker; every legacy step is restartable.
+"""
+
+from __future__ import annotations
+
+import difflib
+import importlib
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+from .rpc import Server
+
+#: Similarity (0..1) at or above which a new topic counts as a duplicate of a produced one.
+DUPLICATE_THRESHOLD = 0.8
+
+
+class BridgeError(RuntimeError):
+    """A user-facing error with a plain-language remedy (never a stack trace in the UI)."""
+
+
+def similar_topics(topic: str, produced: list[dict[str, Any]], limit: int = 3) -> list[dict]:
+    """Rank produced videos by similarity to ``topic`` (case/space-insensitive, best first)."""
+
+    def norm(text: str) -> str:
+        words = text.lower().replace("how to", " ").split()
+        return " ".join(words)
+
+    wanted = norm(topic)
+    scored = []
+    for item in produced:
+        candidates = [item.get("topic") or "", item.get("title") or ""]
+        score = max(difflib.SequenceMatcher(None, wanted, norm(c)).ratio() for c in candidates)
+        scored.append({**item, "score": round(score, 3)})
+    scored.sort(key=lambda r: r["score"], reverse=True)
+    return scored[:limit]
+
+
+class ShortsBridge:
+    """Registers ``shorts.*`` methods on a :class:`Server` for one legacy checkout."""
+
+    def __init__(self, server: Server, legacy_root: Path) -> None:
+        self.server = server
+        self.root = legacy_root.expanduser().resolve()
+        for name in (
+            "health",
+            "topics",
+            "duplicates",
+            "new_job",
+            "check",
+            "cast",
+            "prepare",
+            "brief",
+            "add_clip",
+            "assemble",
+        ):
+            server.method(f"shorts.{name}")(getattr(self, name))
+
+    # ---- helpers ---------------------------------------------------------
+    def _module(self, name: str) -> Any:
+        """Import ``shorts.<name>`` from the legacy checkout (cached by Python after first use)."""
+        if not (self.root / "shorts" / "__init__.py").exists():
+            raise BridgeError(
+                f"No shorts pipeline found in {self.root}. "
+                "Choose the folder in Settings → Pipeline."
+            )
+        if str(self.root) not in sys.path:
+            sys.path.insert(0, str(self.root))
+        return importlib.import_module(f"shorts.{name}")
+
+    def _job(self, params: dict[str, Any]) -> Path:
+        job = Path(str(params.get("job", ""))).expanduser()
+        if not (job / "scenario.json").is_file():
+            raise BridgeError(f"Job folder {job} has no scenario.json.")
+        return job
+
+    def _scenario(self, job: Path) -> dict[str, Any]:
+        """Validated, hype-cleaned scenario (raises BridgeError with the schema problem)."""
+        try:
+            return self._module("script").load_scenario(job)
+        except ValueError as exc:  # pydantic ValidationError subclasses ValueError
+            raise BridgeError(f"scenario.json is not valid yet: {exc}") from exc
+
+    def _run_stage(self, job: Path, stage: str, fn: Any, *args: Any, **kwargs: Any) -> Any:
+        self.server.notify("progress", {"job": str(job), "stage": stage, "state": "started"})
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            self.server.notify("progress", {"job": str(job), "stage": stage, "state": "finished"})
+
+    # ---- light methods ---------------------------------------------------
+    def health(self, _params: dict[str, Any]) -> dict[str, Any]:
+        """Dependency checklist for Settings → Pipeline (each item: ok + remedy)."""
+        checks: list[dict[str, Any]] = []
+
+        def add(name: str, ok: bool, remedy: str = "") -> None:
+            checks.append({"name": name, "ok": ok, "remedy": "" if ok else remedy})
+
+        add(
+            "pipeline folder",
+            (self.root / "shorts" / "__init__.py").exists(),
+            "Choose the shorts folder in Settings → Pipeline.",
+        )
+        add(
+            "python 3.12+",
+            sys.version_info >= (3, 12),
+            "Select the pipeline's Python 3.12 environment.",
+        )
+        voices = sorted(p.stem for p in (self.root / "voices").glob("*.pt"))
+        add("narration voices", bool(voices), "Voice files are missing from the voices folder.")
+        ffmpeg = shutil.which("ffmpeg")
+        libass = False
+        if ffmpeg:
+            out = subprocess.run(
+                [ffmpeg, "-hide_banner", "-filters"], capture_output=True, text=True, timeout=20
+            ).stdout
+            libass = " ass " in out or " subtitles " in out
+        add("ffmpeg", ffmpeg is not None, "FFmpeg is not installed.")
+        add(
+            "ffmpeg subtitles (libass)",
+            libass,
+            "This FFmpeg cannot burn subtitles; install the build with libass.",
+        )
+        return {
+            "ok": all(c["ok"] for c in checks),
+            "checks": checks,
+            "voices": voices,
+            "python": sys.executable,
+            "root": str(self.root),
+        }
+
+    def topics(self, _params: dict[str, Any]) -> list[dict[str, Any]]:
+        """Every produced video (topic, title, date)."""
+        return self._module("topics").load_topics()
+
+    def duplicates(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Closest produced videos for a topic and whether it is blocked as a duplicate."""
+        topic = str(params.get("topic", "")).strip()
+        if not topic:
+            raise BridgeError("Type a topic first.")
+        matches = similar_topics(topic, self._module("topics").load_topics())
+        blocked = bool(matches) and matches[0]["score"] >= DUPLICATE_THRESHOLD
+        return {"blocked": blocked, "threshold": DUPLICATE_THRESHOLD, "matches": matches}
+
+    def new_job(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Create a job folder with a scenario template; refuses blocked duplicates."""
+        dup = self.duplicates(params)
+        if dup["blocked"] and not params.get("force"):
+            best = dup["matches"][0]
+            raise BridgeError(
+                f"Too similar to an existing video: {best.get('title') or best.get('topic')}."
+            )
+        job = self._module("pipeline").new_job(str(params["topic"]).strip())
+        return {"job": str(job)}
+
+    def check(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Quality report: cast status, AI-slop findings and Veo realism risks."""
+        job = self._job(params)
+        data = self._scenario(job)
+        config, casting = self._module("config"), self._module("casting")
+        slop, script = self._module("slop"), self._module("script")
+        cast_ok, cast_problems = casting.casting_status(data, config.VEO_HANDS)
+        findings = [
+            {"severity": s, "where": w, "message": m} for s, w, m in slop.slop_findings(data)
+        ]
+        bible = data.get("visual_bible") or {}
+        items = [
+            (f"scene {i}", s.get("veo_prompt")) for i, s in enumerate(data.get("scenes") or [], 1)
+        ]
+        if data.get("outro"):
+            items.append(("outro", data["outro"].get("veo_prompt")))
+        realism = [
+            {"where": where, "message": msg}
+            for where, prompt in items
+            for msg in script.lint_veo_prompt(prompt, bible)
+        ]
+        blocking = any(f["severity"] == "block" for f in findings)
+        return {
+            "ready": cast_ok and not blocking,
+            "cast": {"ok": cast_ok, "problems": cast_problems},
+            "slop": findings,
+            "realism": realism,
+        }
+
+    def cast(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Entities the user must approve (for the cast form) and the current status."""
+        job = self._job(params)
+        data = self._scenario(job)
+        config, casting = self._module("config"), self._module("casting")
+        ok, problems = casting.casting_status(data, config.VEO_HANDS)
+        return {
+            "ok": ok,
+            "problems": problems,
+            "entities": casting.cast_list(data, config.VEO_HANDS),
+        }
+
+    # ---- heavy methods ---------------------------------------------------
+    def prepare(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Kokoro narration + brief. Gates (cast, slop) are enforced by the pipeline."""
+        job = self._job(params)
+        result = self._run_stage(job, "prepare", self._module("pipeline").prepare, job)
+        return {"ok": bool(result), "job": str(job)}
+
+    def brief(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Rebuild BRIEF.md / veo_brief.json and return the per-scene prompt cards."""
+        job = self._job(params)
+        result = self._run_stage(job, "brief", self._module("pipeline").brief, job)
+        cards_file = job / "veo_brief.json"
+        cards = []
+        if cards_file.is_file():
+            import json
+
+            cards = json.loads(cards_file.read_text(encoding="utf-8"))
+        return {"ok": bool(result), "cards": cards}
+
+    def add_clip(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Import a downloaded clip for one scene; merged Gemini videos are split automatically."""
+        job = self._job(params)
+        src = Path(str(params.get("src", ""))).expanduser()
+        if not src.is_file():
+            raise BridgeError(f"File not found: {src}")
+        out = self._run_stage(
+            job,
+            "add_clip",
+            self._module("pipeline").add_clip,
+            job,
+            src,
+            int(params["scene"]),
+            params.get("segment"),
+        )
+        if out is None:
+            raise BridgeError("The clip could not be imported (see the log for details).")
+        return {"clip": str(out)}
+
+    def assemble(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Final video, thumbnails and upload text."""
+        job = self._job(params)
+        result = self._run_stage(
+            job,
+            "assemble",
+            self._module("pipeline").assemble,
+            job,
+            allow_missing=bool(params.get("allow_missing")),
+        )
+        video = job / "video.mp4"
+        return {
+            "ok": bool(result) and video.is_file(),
+            "video": str(video),
+            "thumbnails": sorted(str(p) for p in job.glob("thumbnail_*.png")),
+            "upload_text": str(job / "youtube.txt"),
+        }
