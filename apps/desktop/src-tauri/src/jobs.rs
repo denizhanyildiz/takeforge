@@ -1,0 +1,287 @@
+//! Video jobs list (home screen).
+//!
+//! A job is a folder in `<pipeline>/output/` that holds a `scenario.json`. Its current step is
+//! inferred only from files the legacy pipeline writes, so the list is always truthful and a job
+//! can be resumed at any screen. Reading happens here in Rust: listing folders must never start
+//! the Python worker (PERFORMANCE.md rule 1). The list is capped at [`MAX_JOBS`] (rule 4).
+//!
+//! The inference mirrors the legacy pipeline (`~/Documents/shorts/shorts/pipeline.py`):
+//! - `prepare` refuses to run until the cast is approved, then writes `timing.json`, `BRIEF.md`
+//!   and the clip folder;
+//! - the outro is always appended to the scenes (`_full_scenes`), so a video needs
+//!   `scenes + 1` clips named `01.mp4`, `02.mp4`, … (`brief.clip_name`);
+//! - `assemble` writes `video.mp4`.
+
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+use serde_json::Value;
+
+/// Upper bound on jobs returned, newest first (keeps the UI list and memory bounded).
+pub const MAX_JOBS: usize = 500;
+
+/// Clip folder used when the pipeline's `settings.json` does not name one.
+const DEFAULT_CLIP_DIR: &str = "veo_clips";
+
+/// Placeholder title the scenario template ships with; the topic is shown instead.
+const PLACEHOLDER_TITLE: &str = "How to ...";
+
+/// Where a job is in the flow; maps to the screens in docs/UX_SHORTS_FLOW.md.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Step {
+    /// Scenario still being written.
+    Scenario,
+    /// Scenario written; quality report and cast approval pending.
+    Quality,
+    /// Cast approved; narration and brief not produced yet.
+    Narration,
+    /// Brief ready; waiting for video clips.
+    Clips,
+    /// Every clip imported; ready to assemble.
+    Assemble,
+    /// Final video exists.
+    Done,
+}
+
+/// One row of the jobs list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JobSummary {
+    /// Folder name (starts with `YYYYMMDD-HHMM_`); unique within the output folder.
+    pub id: String,
+    /// Job folder.
+    pub path: PathBuf,
+    /// Video title from the scenario, or the topic while the title is still the placeholder.
+    pub title: String,
+    /// Current step.
+    pub step: Step,
+    /// Expected clips already present.
+    pub clips_done: usize,
+    /// Clips needed (scenes + outro).
+    pub clips_total: usize,
+}
+
+/// List the jobs of the pipeline at `shorts_root`, newest first.
+///
+/// A missing or unreadable output folder is an empty list, not an error: a fresh pipeline simply
+/// has no videos yet. Folders whose `scenario.json` cannot be parsed are skipped.
+pub fn list_jobs(shorts_root: &Path) -> Vec<JobSummary> {
+    let output_dir = shorts_root.join("output");
+    let clip_dir = clip_dir_name(shorts_root);
+    let Ok(entries) = std::fs::read_dir(&output_dir) else {
+        return Vec::new();
+    };
+    let mut dirs: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.join("scenario.json").is_file())
+        .collect();
+    // Folder names start with a sortable timestamp, so name order is creation order.
+    dirs.sort_unstable_by(|a, b| b.file_name().cmp(&a.file_name()));
+    dirs.truncate(MAX_JOBS);
+    dirs.iter()
+        .filter_map(|d| summarize(d, &clip_dir))
+        .collect()
+}
+
+/// Summarize one job folder; `None` if its scenario cannot be read.
+pub fn summarize(dir: &Path, clip_dir: &str) -> Option<JobSummary> {
+    let text = std::fs::read_to_string(dir.join("scenario.json")).ok()?;
+    let scenario: Value = serde_json::from_str(&text).ok()?;
+    let scenes = scenario
+        .get("scenes")
+        .and_then(Value::as_array)
+        .map_or(&[][..], Vec::as_slice);
+
+    // The pipeline always appends an outro clip, even when the scenario has no `outro` block.
+    let clips_total = if scenes.is_empty() {
+        0
+    } else {
+        scenes.len() + 1
+    };
+    let clips_dir = dir.join(clip_dir);
+    let clips_done = (1..=clips_total)
+        .filter(|i| clips_dir.join(format!("{i:02}.mp4")).is_file())
+        .count();
+
+    let written = !scenes.is_empty() && scenes.iter().all(|s| !text_of(s, "narration").is_empty());
+    let cast_ok = scenario
+        .get("casting_confirmed")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+
+    let step = if dir.join("video.mp4").is_file() {
+        Step::Done
+    } else if clips_total > 0 && clips_done == clips_total {
+        Step::Assemble
+    } else if !written {
+        Step::Scenario
+    } else if !cast_ok {
+        // A brief left over from before the cast gate is not usable: `prepare` and `brief`
+        // both refuse to run until the cast is approved, so the job is back at review.
+        Step::Quality
+    } else if dir.join("BRIEF.md").is_file() {
+        Step::Clips
+    } else {
+        // Also covers a `prepare` that stopped after `timing.json` but before `BRIEF.md`.
+        Step::Narration
+    };
+
+    let title = match text_of(&scenario, "title") {
+        t if t.is_empty() || t == PLACEHOLDER_TITLE => text_of(&scenario, "topic"),
+        t => t,
+    };
+    Some(JobSummary {
+        id: dir.file_name()?.to_string_lossy().into_owned(),
+        path: dir.to_path_buf(),
+        title,
+        step,
+        clips_done,
+        clips_total,
+    })
+}
+
+/// The clip folder name from the pipeline's `settings.json` (`veo_clip_dir`).
+///
+/// Only a single plain folder name is accepted, so a hand-edited setting cannot point the scan
+/// outside the job folder.
+fn clip_dir_name(shorts_root: &Path) -> String {
+    std::fs::read_to_string(shorts_root.join("settings.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .and_then(|cfg| cfg.get("veo_clip_dir")?.as_str().map(str::to_owned))
+        .filter(|name| {
+            !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\'])
+        })
+        .unwrap_or_else(|| DEFAULT_CLIP_DIR.to_owned())
+}
+
+fn text_of(v: &Value, key: &str) -> String {
+    v.get(key)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .trim()
+        .to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("takeforge-jobs-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("output")).expect("temp dir");
+        d
+    }
+
+    fn job(root: &Path, id: &str, scenario: &str) -> PathBuf {
+        let d = root.join("output").join(id);
+        std::fs::create_dir_all(&d).expect("mkdir");
+        std::fs::write(d.join("scenario.json"), scenario).expect("write");
+        d
+    }
+
+    fn touch(path: PathBuf) {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).expect("mkdir");
+        }
+        std::fs::write(path, "").expect("write");
+    }
+
+    /// Two scenes, no `outro` block: the pipeline still needs three clips.
+    const WRITTEN: &str = r#"{"topic":"t","title":"How to Poach an Egg",
+        "scenes":[{"narration":"a"},{"narration":"b"}]}"#;
+    const APPROVED: &str = r#"{"topic":"t","title":"How to Poach an Egg","casting_confirmed":true,
+        "scenes":[{"narration":"a"},{"narration":"b"}],"outro":{"narration":"c"}}"#;
+
+    fn step(d: &Path) -> Step {
+        summarize(d, DEFAULT_CLIP_DIR).expect("summary").step
+    }
+
+    #[test]
+    fn template_shows_topic_and_scenario_step() {
+        let root = temp("template");
+        let d = job(
+            &root,
+            "20261201-0000_a",
+            r#"{"topic":"How to poach an egg","title":"How to ...","scenes":[{"narration":""}]}"#,
+        );
+        let s = summarize(&d, DEFAULT_CLIP_DIR).expect("summary");
+        assert_eq!(s.step, Step::Scenario);
+        assert_eq!(s.title, "How to poach an egg");
+        assert_eq!((s.clips_done, s.clips_total), (0, 2));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn infers_each_step_from_files() {
+        let root = temp("steps");
+        let d = job(&root, "20261202-0000_b", WRITTEN);
+        assert_eq!(step(&d), Step::Quality);
+
+        std::fs::write(d.join("scenario.json"), APPROVED).expect("write");
+        assert_eq!(step(&d), Step::Narration);
+        touch(d.join("timing.json"));
+        assert_eq!(
+            step(&d),
+            Step::Narration,
+            "prepare stopped before the brief"
+        );
+        touch(d.join("BRIEF.md"));
+        let s = summarize(&d, DEFAULT_CLIP_DIR).expect("summary");
+        assert_eq!((s.step, s.clips_done, s.clips_total), (Step::Clips, 0, 3));
+
+        touch(d.join("veo_clips/01.mp4"));
+        touch(d.join("veo_clips/02.mp4"));
+        touch(d.join("veo_clips/extra.mp4"));
+        let s = summarize(&d, DEFAULT_CLIP_DIR).expect("summary");
+        assert_eq!(
+            (s.step, s.clips_done),
+            (Step::Clips, 2),
+            "only NN.mp4 counts"
+        );
+
+        touch(d.join("veo_clips/03.mp4"));
+        assert_eq!(step(&d), Step::Assemble);
+        touch(d.join("video.mp4"));
+        assert_eq!(step(&d), Step::Done);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn stale_brief_without_cast_approval_is_quality() {
+        let root = temp("stale");
+        let d = job(&root, "20261203-0000_c", WRITTEN);
+        touch(d.join("timing.json"));
+        touch(d.join("BRIEF.md"));
+        assert_eq!(step(&d), Step::Quality);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn honours_clip_dir_setting_but_rejects_paths() {
+        let root = temp("clipdir");
+        std::fs::write(root.join("settings.json"), r#"{"veo_clip_dir":"clips"}"#).expect("write");
+        assert_eq!(clip_dir_name(&root), "clips");
+        std::fs::write(root.join("settings.json"), r#"{"veo_clip_dir":"../x"}"#).expect("write");
+        assert_eq!(clip_dir_name(&root), DEFAULT_CLIP_DIR);
+        std::fs::remove_file(root.join("settings.json")).expect("rm");
+        assert_eq!(clip_dir_name(&root), DEFAULT_CLIP_DIR);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn lists_newest_first_and_skips_non_jobs() {
+        let root = temp("list");
+        job(&root, "20261201-0000_old", WRITTEN);
+        job(&root, "20261205-0000_new", WRITTEN);
+        job(&root, "20261203-0000_broken", "{not json");
+        std::fs::create_dir_all(root.join("output/not-a-job")).expect("mkdir");
+        let ids: Vec<String> = list_jobs(&root).into_iter().map(|j| j.id).collect();
+        assert_eq!(ids, ["20261205-0000_new", "20261201-0000_old"]);
+        assert!(list_jobs(&root.join("missing")).is_empty());
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
