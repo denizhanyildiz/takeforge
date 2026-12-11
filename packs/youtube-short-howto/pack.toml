@@ -1,0 +1,8 @@
+id = "youtube-short-howto"
+name = "YouTube Short — How to"
+version = "0.1.0"
+description = "Vertical (9:16) how-to Shorts: verified steps, Kokoro narration, one generated clip per scene."
+language = "en"
+scene_schema = "scene.schema.json"
+risk_guards = "risk_guards.toml"
+rules = ["rules/accuracy.md"]
