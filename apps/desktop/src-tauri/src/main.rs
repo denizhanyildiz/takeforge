@@ -66,6 +66,10 @@ fn main() {
             commands::suggest_python,
             commands::pipeline_health,
             commands::list_jobs,
+            commands::check_topic,
+            commands::create_job,
+            commands::scenario_prompt,
+            commands::save_scenario,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start the Takeforge window");
