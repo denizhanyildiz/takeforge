@@ -1,7 +1,15 @@
 //! IPC commands exposed to the UI. Each one has a typed twin in `src/lib/ipc.ts`.
+//! Errors are returned as plain-language strings the UI shows as-is.
+
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
+use serde_json::{json, Value};
 use takeforge_core::HeavyJobLock;
+use tauri::{AppHandle, Emitter, State};
+
+use crate::settings::{python_in, PipelineSettings};
+use crate::AppState;
 
 /// Basic app status for the UI header.
 #[derive(Debug, Serialize)]
@@ -14,10 +22,64 @@ pub struct AppInfo {
 
 /// Return the app name, version and whether a heavy job is running.
 #[tauri::command]
-pub fn app_info(lock: tauri::State<'_, HeavyJobLock>) -> AppInfo {
+pub fn app_info(lock: State<'_, HeavyJobLock>) -> AppInfo {
     AppInfo {
         name: "Takeforge",
         version: env!("CARGO_PKG_VERSION"),
         heavy_job_running: lock.is_busy(),
     }
+}
+
+/// Current pipeline settings (auto-detected on first run).
+#[tauri::command]
+pub async fn get_pipeline_settings(state: State<'_, AppState>) -> Result<PipelineSettings, String> {
+    Ok(state.settings.lock().await.clone())
+}
+
+/// Save pipeline settings and point the worker at them.
+#[tauri::command]
+pub async fn save_pipeline_settings(
+    state: State<'_, AppState>,
+    settings: PipelineSettings,
+) -> Result<(), String> {
+    settings
+        .save(&state.settings_path)
+        .map_err(|e| format!("Could not save settings: {e}"))?;
+    state
+        .worker
+        .configure(settings.worker_spec(&state.worker_package_dir))
+        .await;
+    *state.settings.lock().await = settings;
+    Ok(())
+}
+
+/// Suggest the virtual-environment Python inside a chosen pipeline folder.
+#[tauri::command]
+pub fn suggest_python(shorts_root: PathBuf) -> Option<PathBuf> {
+    python_in(Path::new(&shorts_root))
+}
+
+/// Run the pipeline health checklist in the worker.
+#[tauri::command]
+pub async fn pipeline_health(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
+    call_worker(&app, &state, "shorts.health", json!({})).await
+}
+
+/// Call a worker method, forwarding its notifications to the UI as `worker-progress` events.
+async fn call_worker(
+    app: &AppHandle,
+    state: &AppState,
+    method: &str,
+    params: Value,
+) -> Result<Value, String> {
+    let notify = |name: &str, params: &Value| {
+        if name == "progress" {
+            let _ = app.emit("worker-progress", params.clone());
+        }
+    };
+    state
+        .worker
+        .call(method, params, &notify)
+        .await
+        .map_err(|e| e.to_string())
 }

@@ -1,20 +1,70 @@
 //! Takeforge desktop entry point.
 //!
-//! The shell only wires windows, IPC commands and shared state; all behaviour lives in the
-//! workspace crates (AGENTS.md map).
+//! The shell wires windows, IPC commands, shared state and the media-worker supervisor; all
+//! product behaviour lives in the workspace crates and the worker (AGENTS.md map).
 
 // Hide the extra console window on Windows release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod settings;
+mod worker;
 
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use settings::PipelineSettings;
 use takeforge_core::HeavyJobLock;
+use tauri::{Emitter, Manager};
+use tokio::sync::Mutex;
+use worker::Worker;
+
+/// State shared by all commands. Holds no heavy resources: the worker starts on demand.
+pub struct AppState {
+    settings: Mutex<PipelineSettings>,
+    settings_path: PathBuf,
+    worker: Worker,
+    worker_package_dir: PathBuf,
+}
+
+/// Directory of the `takeforge_worker` Python package.
+///
+/// M1 runs from the repository (the app is used on the developer's Mac). M3 bundles the worker
+/// as an app resource and resolves it through Tauri's resource directory instead.
+fn worker_package_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../workers/media")
+}
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         // One process-wide heavy-job lock shared by every command (PERFORMANCE.md rule 2).
         .manage(HeavyJobLock::new())
-        .invoke_handler(tauri::generate_handler![commands::app_info])
+        .setup(|app| {
+            let settings_path = app.path().app_config_dir()?.join("pipeline.json");
+            let settings = PipelineSettings::load_or_detect(&settings_path);
+            let handle = app.handle().clone();
+            let worker = Worker::new(Arc::new(move |line| {
+                let _ = handle.emit("worker-log", line);
+            }));
+            let package_dir = worker_package_dir();
+            let spec = settings.worker_spec(&package_dir);
+            tauri::async_runtime::block_on(worker.configure(spec));
+            app.manage(AppState {
+                settings: Mutex::new(settings),
+                settings_path,
+                worker,
+                worker_package_dir: package_dir,
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::app_info,
+            commands::get_pipeline_settings,
+            commands::save_pipeline_settings,
+            commands::suggest_python,
+            commands::pipeline_health,
+        ])
         .run(tauri::generate_context!())
         .expect("failed to start the Takeforge window");
 }
