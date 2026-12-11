@@ -60,8 +60,14 @@ mod tests {
     fn chat_request_round_trips_through_json() {
         let req = ChatRequest {
             model: "qwen3:8b".into(),
-            system: vec![SystemBlock { text: "rules".into(), cacheable: true }],
-            messages: vec![Message { role: Role::User, content: "How to peel a pomegranate".into() }],
+            system: vec![SystemBlock {
+                text: "rules".into(),
+                cacheable: true,
+            }],
+            messages: vec![Message {
+                role: Role::User,
+                content: "How to peel a pomegranate".into(),
+            }],
             max_output_tokens: 800,
             ..ChatRequest::default()
         };
@@ -72,7 +78,11 @@ mod tests {
 
     #[test]
     fn usage_total_counts_cached_tokens() {
-        let u = Usage { input_tokens: 10, cached_input_tokens: 90, output_tokens: 5 };
+        let u = Usage {
+            input_tokens: 10,
+            cached_input_tokens: 90,
+            output_tokens: 5,
+        };
         assert_eq!(u.total(), 105);
     }
 }

@@ -34,7 +34,9 @@ pub struct MemorySecretStore {
 
 impl MemorySecretStore {
     fn map(&self) -> Result<std::sync::MutexGuard<'_, HashMap<String, String>>, SecretError> {
-        self.inner.lock().map_err(|_| SecretError::Backend("poisoned lock".into()))
+        self.inner
+            .lock()
+            .map_err(|_| SecretError::Backend("poisoned lock".into()))
     }
 }
 
@@ -62,7 +64,10 @@ mod tests {
     fn set_get_delete() {
         let s = MemorySecretStore::default();
         s.set("provider/anthropic", "sk-test").expect("set");
-        assert_eq!(s.get("provider/anthropic").expect("get").as_deref(), Some("sk-test"));
+        assert_eq!(
+            s.get("provider/anthropic").expect("get").as_deref(),
+            Some("sk-test")
+        );
         s.delete("provider/anthropic").expect("delete");
         assert_eq!(s.get("provider/anthropic").expect("get"), None);
     }

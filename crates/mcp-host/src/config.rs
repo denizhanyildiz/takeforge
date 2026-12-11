@@ -86,7 +86,9 @@ impl McpConfig {
 fn is_valid_name(name: &str) -> bool {
     !name.is_empty()
         && !name.contains("__")
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 #[cfg(test)]
@@ -100,15 +102,24 @@ mod tests {
             "remote": {"url": "https://example.com/mcp", "disabled": true}
         }}"#;
         let cfg = McpConfig::from_json(json).expect("valid config");
-        assert!(matches!(cfg.servers["files"].transport, Transport::Stdio { .. }));
+        assert!(matches!(
+            cfg.servers["files"].transport,
+            Transport::Stdio { .. }
+        ));
         assert_eq!(cfg.servers["files"].idle_timeout_secs, 120);
-        assert!(matches!(cfg.servers["remote"].transport, Transport::Http { .. }));
+        assert!(matches!(
+            cfg.servers["remote"].transport,
+            Transport::Http { .. }
+        ));
         assert!(cfg.servers["remote"].disabled);
     }
 
     #[test]
     fn rejects_names_that_break_namespacing() {
         let json = r#"{"mcpServers": {"a__b": {"url": "https://x"}}}"#;
-        assert!(matches!(McpConfig::from_json(json), Err(ConfigError::BadName(_))));
+        assert!(matches!(
+            McpConfig::from_json(json),
+            Err(ConfigError::BadName(_))
+        ));
     }
 }

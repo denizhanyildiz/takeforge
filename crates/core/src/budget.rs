@@ -34,7 +34,10 @@ impl TokenBudget {
     pub fn charge(&mut self, usage: Usage) -> Result<(), BudgetExceeded> {
         self.spent = self.spent.saturating_add(usage.total());
         if self.spent > self.limit {
-            return Err(BudgetExceeded { limit: self.limit, attempted: self.spent });
+            return Err(BudgetExceeded {
+                limit: self.limit,
+                attempted: self.spent,
+            });
         }
         Ok(())
     }
@@ -55,7 +58,10 @@ mod tests {
     use super::*;
 
     fn usage(n: u32) -> Usage {
-        Usage { input_tokens: n, ..Usage::default() }
+        Usage {
+            input_tokens: n,
+            ..Usage::default()
+        }
     }
 
     #[test]
@@ -63,7 +69,13 @@ mod tests {
         let mut b = TokenBudget::new(100);
         assert!(b.charge(usage(60)).is_ok());
         assert_eq!(b.remaining(), 40);
-        assert_eq!(b.charge(usage(50)), Err(BudgetExceeded { limit: 100, attempted: 110 }));
+        assert_eq!(
+            b.charge(usage(50)),
+            Err(BudgetExceeded {
+                limit: 100,
+                attempted: 110
+            })
+        );
         assert_eq!(b.spent(), 110);
         assert_eq!(b.remaining(), 0);
     }

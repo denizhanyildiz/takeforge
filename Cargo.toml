@@ -10,12 +10,9 @@ license = "LicenseRef-Proprietary"
 publish = false
 
 [workspace.dependencies]
-# Internal crates
+# Internal crates (add an entry when a second crate starts depending on it)
 takeforge-core = { path = "crates/core" }
 takeforge-providers = { path = "crates/providers" }
-takeforge-mcp-host = { path = "crates/mcp-host" }
-takeforge-packs = { path = "crates/packs" }
-takeforge-store = { path = "crates/store" }
 # External (keep features minimal: every feature costs binary size and compile time)
 async-trait = "0.1"
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl", "unicode-case"] }

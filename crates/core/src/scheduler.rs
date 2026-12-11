@@ -39,7 +39,9 @@ impl Default for HeavyJobLock {
 impl HeavyJobLock {
     /// Create a lock with a single permit.
     pub fn new() -> Self {
-        Self { permits: Arc::new(Semaphore::new(1)) }
+        Self {
+            permits: Arc::new(Semaphore::new(1)),
+        }
     }
 
     /// Wait until no other heavy job is running, then hold the permit until the guard drops.
@@ -48,7 +50,10 @@ impl HeavyJobLock {
             .acquire_owned()
             .await
             .expect("the heavy-job semaphore is never closed");
-        HeavyJobGuard { _permit: permit, kind }
+        HeavyJobGuard {
+            _permit: permit,
+            kind,
+        }
     }
 
     /// Take the permit only if it is free right now.
@@ -56,7 +61,10 @@ impl HeavyJobLock {
         Arc::clone(&self.permits)
             .try_acquire_owned()
             .ok()
-            .map(|permit| HeavyJobGuard { _permit: permit, kind })
+            .map(|permit| HeavyJobGuard {
+                _permit: permit,
+                kind,
+            })
     }
 
     /// Whether a heavy job is currently running.

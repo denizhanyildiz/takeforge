@@ -61,8 +61,12 @@ impl GuardCatalog {
             .guard
             .into_iter()
             .map(|g| {
-                let re = Regex::new(&format!("(?i){}", g.trigger))
-                    .map_err(|source| GuardError::BadTrigger { id: g.id.clone(), source })?;
+                let re = Regex::new(&format!("(?i){}", g.trigger)).map_err(|source| {
+                    GuardError::BadTrigger {
+                        id: g.id.clone(),
+                        source,
+                    }
+                })?;
                 Ok((g, re))
             })
             .collect::<Result<Vec<_>, GuardError>>()?;
@@ -85,7 +89,8 @@ impl GuardCatalog {
             .iter()
             .filter(|(g, _)| shows_hands || !g.hands_only)
             .filter_map(|(g, re)| {
-                re.find(prompt).map(|m| g.guard.replace("{match}", &m.as_str().to_lowercase()))
+                re.find(prompt)
+                    .map(|m| g.guard.replace("{match}", &m.as_str().to_lowercase()))
             })
             .collect()
     }
@@ -112,13 +117,21 @@ hands_only = true
     fn matches_and_fills_placeholder() {
         let cat = GuardCatalog::from_toml(SAMPLE).expect("valid");
         let out = cat.sentences_for("A hand slices bread with a Knife", true);
-        assert_eq!(out, vec!["There is exactly one knife in the scene", "All hands belong to one person"]);
+        assert_eq!(
+            out,
+            vec![
+                "There is exactly one knife in the scene",
+                "All hands belong to one person"
+            ]
+        );
     }
 
     #[test]
     fn hands_only_guards_skip_scenes_without_hands() {
         let cat = GuardCatalog::from_toml(SAMPLE).expect("valid");
-        assert!(cat.sentences_for("a hand-free shot of bread", false).is_empty());
+        assert!(cat
+            .sentences_for("a hand-free shot of bread", false)
+            .is_empty());
     }
 
     #[test]
