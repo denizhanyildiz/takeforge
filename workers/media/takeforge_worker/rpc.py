@@ -32,6 +32,7 @@ class Server:
         self.idle_timeout = idle_timeout
         self._handlers: dict[str, Handler] = {}
         self._running = True
+        self._out: IO[str] | None = None
         self.method("ping")(lambda _params: "pong")
         self.method("shutdown")(self._shutdown)
 
@@ -43,6 +44,16 @@ class Server:
             return fn
 
         return register
+
+    def notify(self, method: str, params: dict[str, Any]) -> None:
+        """Send a JSON-RPC notification (no id), e.g. progress events, during a request."""
+        self._write({"jsonrpc": "2.0", "method": method, "params": params})
+
+    def _write(self, message: dict[str, Any]) -> None:
+        if self._out is None:
+            return  # not serving (unit tests call handlers directly)
+        self._out.write(json.dumps(message, separators=(",", ":")) + "\n")
+        self._out.flush()
 
     def _shutdown(self, _params: dict[str, Any]) -> str:
         self._running = False
@@ -72,6 +83,7 @@ class Server:
 
     def serve(self, stdin: IO[str] = sys.stdin, stdout: IO[str] = sys.stdout) -> str:
         """Run until shutdown/EOF/idle. Returns the reason, for logging and tests."""
+        self._out = stdout
         lines: queue.Queue[object] = queue.Queue(maxsize=64)
 
         def reader() -> None:
@@ -89,8 +101,7 @@ class Server:
                 return "eof"
             response = self.handle_line(str(item))
             if response is not None:
-                stdout.write(json.dumps(response, separators=(",", ":")) + "\n")
-                stdout.flush()
+                self._write(response)
         return "shutdown"
 
 
