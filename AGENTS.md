@@ -1,0 +1,48 @@
+# AGENTS.md — guide for AI coding agents (and humans)
+
+Read this first. It is the single source of truth for how to work in this repository.
+
+## What Takeforge is
+An AI-native desktop studio (Tauri 2 + Rust core, Svelte 5 UI, on-demand Python media worker) that
+turns a topic into a finished short-form video. Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Map
+| Path | Owns | Never |
+|---|---|---|
+| `apps/desktop/src-tauri` | Tauri shell: windows, IPC commands, process supervision | business logic (call crates) |
+| `apps/desktop/src` | Svelte UI | direct network calls to providers (go through Rust) |
+| `crates/core` | recipes, job graph, scheduler, budgets, events | provider-specific code |
+| `crates/providers` | `LlmProvider` trait + adapters | storing secrets, UI concerns |
+| `crates/mcp-host` | MCP client manager, tool bridge, permissions | executing tools without a permission decision |
+| `crates/packs` | loading/validating prompt packs, deterministic expanders | hard-coding rules that belong in `packs/` |
+| `crates/store` | SQLite, cache, token ledger, keychain | blocking the async runtime |
+| `workers/media` | Python JSON-RPC worker: TTS, STT, FFmpeg assembly | staying alive when idle, network calls to LLMs |
+| `packs/` | product knowledge as data (rules, schemas, guards, recipes) | code |
+
+## Non-negotiables
+1. **Accuracy first** for generated how-to content; rules live in `packs/` and are enforced by code.
+2. **Provider terms:** only API keys (BYOK), local OpenAI-compatible servers, or the manual hand-off.
+   Never reuse consumer-subscription logins, cookies, or CLI OAuth tokens. See ARCHITECTURE §4.
+3. **Performance:** follow [docs/PERFORMANCE.md](docs/PERFORMANCE.md). Never keep memory or a process
+   you are not using.
+4. **Licensing:** every dependency, model, font, voice or binary must allow commercial use; record it
+   in `THIRD_PARTY.md` in the same PR.
+5. **Secrets** go to the OS keychain via `crates/store`, never to files, logs or Git.
+
+## Workflow
+- Branch from `release`, PR into `dev` — see [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md).
+- Conventional Commits, small and single-purpose.
+- Before pushing, these must pass:
+
+```bash
+cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+npm --prefix apps/desktop run check && npm --prefix apps/desktop run build
+cd workers/media && python -m pytest -q && ruff check .
+```
+
+## Code quality
+- Every module starts with a doc comment: purpose, ownership, invariants.
+- Public items are documented; comments explain *why*, not *what*.
+- Errors are typed (`thiserror` in Rust, explicit exceptions in Python); no `unwrap()` outside tests.
+- New behaviour comes with a test. Significant decisions get an ADR in `docs/adr/`.
+- Code, comments, docs and commit messages are in English.
