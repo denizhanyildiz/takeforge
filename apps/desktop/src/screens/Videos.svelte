@@ -1,13 +1,26 @@
 <!--
   Videos: the home screen. Lists every job in the pipeline's output folder with its current
   step (inferred in Rust from files on disk; the worker is not started). Loads when the screen
-  opens — no polling (PERFORMANCE.md rule 5). Rows only select for now; resuming a job at its
-  screen and the "New video" flow arrive in the next M1 steps.
+  opens — no polling (PERFORMANCE.md rule 5). "New video" opens the Topic screen; a job at the
+  scenario step opens the Scenario screen; other rows only select until their screens exist.
 -->
 <script lang="ts">
   import { listJobs, type JobStep, type JobSummary } from "../lib/ipc";
 
-  let { onOpenSettings }: { onOpenSettings: () => void } = $props();
+  let {
+    onOpenSettings,
+    onNewVideo,
+    onOpenScenario,
+  }: {
+    onOpenSettings: () => void;
+    onNewVideo: () => void;
+    onOpenScenario: (job: string, title: string) => void;
+  } = $props();
+
+  function openRow(job: JobSummary) {
+    selected = job.id;
+    if (job.step === "scenario") onOpenScenario(job.path, job.title || job.id);
+  }
 
   let jobs = $state<JobSummary[]>([]);
   let hint = $state<string | null>(null);
@@ -57,9 +70,7 @@
     <h2>Videos</h2>
     <div class="actions">
       <button onclick={load} disabled={loading}>{loading ? "Loading…" : "Refresh"}</button>
-      <button class="primary" disabled title="The new-video flow arrives in the next step">
-        New video
-      </button>
+      <button class="primary" onclick={onNewVideo} disabled={hint !== null}>New video</button>
     </div>
   </header>
 
@@ -83,7 +94,7 @@
             class="row"
             class:selected={selected === job.id}
             aria-pressed={selected === job.id}
-            onclick={() => (selected = job.id)}
+            onclick={() => openRow(job)}
           >
             <span class="title">{job.title || job.id}</span>
             <span class="date">{jobDate(job.id)}</span>
