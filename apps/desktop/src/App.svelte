@@ -5,6 +5,7 @@
 <script lang="ts">
   import { appInfo, type AppInfo } from "./lib/ipc";
   import PipelineSettings from "./screens/PipelineSettings.svelte";
+  import Videos from "./screens/Videos.svelte";
 
   type Screen = "videos" | "settings";
   let screen = $state<Screen>("videos");
@@ -24,8 +25,7 @@
     {#if screen === "settings"}
       <PipelineSettings />
     {:else}
-      <h2>Videos</h2>
-      <p>The video list and the new-video flow arrive in the next M1 steps.</p>
+      <Videos onOpenSettings={() => (screen = "settings")} />
     {/if}
   </main>
 </div>

@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use takeforge_core::HeavyJobLock;
 use tauri::{AppHandle, Emitter, State};
 
+use crate::jobs::{self, JobSummary};
 use crate::settings::{python_in, PipelineSettings};
 use crate::AppState;
 
@@ -63,6 +64,34 @@ pub fn suggest_python(shorts_root: PathBuf) -> Option<PathBuf> {
 #[tauri::command]
 pub async fn pipeline_health(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
     call_worker(&app, &state, "shorts.health", json!({})).await
+}
+
+/// The jobs list plus, when it cannot be built, a plain-language hint for the empty state.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JobsList {
+    jobs: Vec<JobSummary>,
+    /// Set when no pipeline folder is configured; the UI links to Settings → Pipeline.
+    hint: Option<String>,
+}
+
+/// List video jobs in the configured pipeline's `output/` folder, newest first.
+///
+/// Reads folders in Rust on a blocking thread; never starts the Python worker.
+#[tauri::command]
+pub async fn list_jobs(state: State<'_, AppState>) -> Result<JobsList, String> {
+    let Some(root) = state.settings.lock().await.shorts_root.clone() else {
+        return Ok(JobsList {
+            jobs: Vec::new(),
+            hint: Some(
+                "Choose your pipeline folder in Settings → Pipeline to see your videos.".into(),
+            ),
+        });
+    };
+    let jobs = tauri::async_runtime::spawn_blocking(move || jobs::list_jobs(&root))
+        .await
+        .map_err(|e| format!("Could not read the videos folder: {e}"))?;
+    Ok(JobsList { jobs, hint: None })
 }
 
 /// Call a worker method, forwarding its notifications to the UI as `worker-progress` events.
