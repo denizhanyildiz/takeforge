@@ -1,0 +1,13 @@
+//! # takeforge-packs
+//!
+//! Product knowledge as data (ADR-0004). A pack (`packs/<id>/`) holds the rules, schemas, risk
+//! guards and recipe for one content type. This crate loads packs and runs the deterministic
+//! expanders that turn compact LLM output into full prompts — so the model never spends tokens
+//! writing text that code can add.
+//!
+//! **Owns:** pack parsing/validation, guard matching, prompt expansion.
+//! **Never:** calls a model or hard-codes a rule that belongs in a pack file.
+
+pub mod guards;
+
+pub use guards::{GuardCatalog, GuardError, RiskGuard};
