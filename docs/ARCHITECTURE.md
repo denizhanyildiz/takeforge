@@ -250,7 +250,7 @@ The existing `~/Documents/shorts` stays untouched and keeps working. Porting is 
 ## 11. Decisions (2026-12-11)
 1. Name: **Takeforge** (no same-name GitHub repo or product found by web search; run an official
    trademark search before a public launch).
-2. Repo: `~/Projects/takeforge`, **private** GitHub repo.
+2. Repo: `~/Documents/myApplications/takeforge` (moved there 2026-12-11), **private** GitHub repo.
 3. Stack: as in §2 (Tauri 2 + Rust core, Svelte 5 + TS UI, on-demand Python worker).
 4. App licence: proprietary, all rights reserved.
 5. Branch model: see [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
