@@ -3,8 +3,7 @@
 
 ## Target branch
 - [ ] Work branch → `dev`
-- [ ] Promotion `dev` → `sandbox` / `sandbox` → `release` / `release` → `main`
-- [ ] Hotfix → `release`
+- [ ] Promotion `dev` → `sandbox` / `sandbox` → `release` / `release` → `main` (merge without deleting the head branch)
 
 ## Checklist
 - [ ] `TF-NNNNN` branch cut from `release`; PR title starts with the TF number and follows Conventional Commits

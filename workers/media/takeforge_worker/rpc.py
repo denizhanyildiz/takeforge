@@ -21,6 +21,8 @@ PARSE_ERROR = -32700
 INVALID_REQUEST = -32600
 METHOD_NOT_FOUND = -32601
 INTERNAL_ERROR = -32603
+#: Application error whose message is written for the end user (exception has ``public = True``).
+USER_ERROR = -32000
 
 _EOF = object()
 
@@ -76,6 +78,8 @@ class Server:
         try:
             result = handler(req.get("params") or {})
         except Exception as exc:  # report, never crash the worker
+            if getattr(exc, "public", False):
+                return _error(req_id, USER_ERROR, str(exc))
             return _error(req_id, INTERNAL_ERROR, f"{type(exc).__name__}: {exc}")
         if req_id is None:
             return None

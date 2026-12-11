@@ -1,0 +1,311 @@
+//! Media worker supervisor.
+//!
+//! Starts the Python worker (`python -m takeforge_worker`) only when a request needs it, talks
+//! JSON-RPC 2.0 over its stdin/stdout, and lets it exit on its own idle timeout — so no Python
+//! process is resident while the user is not doing media work (PERFORMANCE.md rule 1).
+//!
+//! Requests are serialised: the worker is single-threaded, and the heavy-job lock in the core
+//! already guarantees one heavy job at a time. Notifications (e.g. `progress`) that arrive while
+//! a request is running are handed to the caller's callback. The worker's stderr (legacy logs,
+//! FFmpeg output) is forwarded line by line to the log sink; nothing is buffered.
+//!
+//! When the app quits, the worker's stdin closes; the worker sees EOF and exits on its own, so no
+//! orphaned Python process is left behind.
+
+use std::path::PathBuf;
+use std::process::Stdio;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+use serde_json::{json, Value};
+use thiserror::Error;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
+use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+use tokio::sync::Mutex;
+
+/// Seconds the worker may stay idle before it exits by itself.
+const IDLE_TIMEOUT_SECS: u32 = 60;
+
+/// How to launch the worker.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkerSpec {
+    /// Python interpreter (for M1: the legacy pipeline's virtual environment).
+    pub python: PathBuf,
+    /// Directory that contains the `takeforge_worker` package (put on `PYTHONPATH`).
+    pub package_dir: PathBuf,
+    /// Legacy shorts pipeline folder; enables the `shorts.*` methods.
+    pub shorts_root: Option<PathBuf>,
+}
+
+/// Errors talking to the worker. Messages are shown to the user, so they are plain language.
+#[derive(Debug, Error)]
+pub enum WorkerError {
+    /// No pipeline configured yet.
+    #[error("The pipeline is not set up yet. Choose its folder in Settings → Pipeline.")]
+    NotConfigured,
+    /// The interpreter could not be started.
+    #[error("Could not start Python at {python}: {source}")]
+    Spawn {
+        /// Interpreter path.
+        python: String,
+        /// OS error.
+        source: std::io::Error,
+    },
+    /// The worker exited while a request was running.
+    #[error("The media worker stopped unexpectedly. Check the log for details.")]
+    Exited,
+    /// The worker reported an error (user-facing message for code -32000).
+    #[error("{message}")]
+    Remote {
+        /// JSON-RPC error code.
+        code: i64,
+        /// Message from the worker.
+        message: String,
+    },
+    /// Pipe I/O failed.
+    #[error("Worker I/O error: {0}")]
+    Io(#[from] std::io::Error),
+    /// The worker sent something that is not JSON-RPC.
+    #[error("Invalid reply from the media worker: {0}")]
+    Protocol(String),
+}
+
+/// Receives each worker stderr line.
+pub type LogSink = Arc<dyn Fn(String) + Send + Sync>;
+
+struct Running {
+    child: Child,
+    stdin: ChildStdin,
+    stdout: Lines<BufReader<ChildStdout>>,
+}
+
+#[derive(Default)]
+struct State {
+    spec: Option<WorkerSpec>,
+    running: Option<Running>,
+}
+
+/// Lazily started, self-stopping worker connection.
+pub struct Worker {
+    state: Mutex<State>,
+    next_id: AtomicU64,
+    log: LogSink,
+}
+
+impl Worker {
+    /// Create an unconfigured worker; nothing is started.
+    pub fn new(log: LogSink) -> Self {
+        Self {
+            state: Mutex::new(State::default()),
+            next_id: AtomicU64::new(1),
+            log,
+        }
+    }
+
+    /// Set (or change) how the worker is launched. A running worker is stopped so the next
+    /// request uses the new settings.
+    pub async fn configure(&self, spec: Option<WorkerSpec>) {
+        let mut state = self.state.lock().await;
+        if state.spec != spec {
+            state.running = None; // kill_on_drop stops the old process
+            state.spec = spec;
+        }
+    }
+
+    /// Call `method` and wait for its result. `on_notify(method, params)` receives notifications
+    /// sent while the call runs.
+    pub async fn call(
+        &self,
+        method: &str,
+        params: Value,
+        on_notify: &(dyn Fn(&str, &Value) + Send + Sync),
+    ) -> Result<Value, WorkerError> {
+        let mut state = self.state.lock().await;
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let line = format!(
+            "{}\n",
+            json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})
+        );
+
+        // The worker may have idled out since the last call: one restart is expected and fine.
+        for attempt in 0..2 {
+            let running = self.ensure_running(&mut state).await?;
+            if running.stdin.write_all(line.as_bytes()).await.is_err()
+                || running.stdin.flush().await.is_err()
+            {
+                state.running = None;
+                if attempt == 0 {
+                    continue;
+                }
+                return Err(WorkerError::Exited);
+            }
+            let mut received_any = false;
+            return match Self::read_reply(running, id, on_notify, &mut received_any).await {
+                Ok(value) => Ok(value),
+                Err(err) => {
+                    if matches!(err, WorkerError::Exited | WorkerError::Io(_)) {
+                        state.running = None;
+                        // EOF before any output = the worker idled out without reading our
+                        // request, so it was never executed and resending is safe. Once any
+                        // output arrived, the request may have had effects: never resend.
+                        if attempt == 0 && !received_any {
+                            continue;
+                        }
+                    }
+                    Err(err)
+                }
+            };
+        }
+        Err(WorkerError::Exited)
+    }
+
+    async fn ensure_running<'a>(
+        &self,
+        state: &'a mut State,
+    ) -> Result<&'a mut Running, WorkerError> {
+        if let Some(running) = state.running.as_mut() {
+            if matches!(running.child.try_wait(), Ok(Some(_))) {
+                state.running = None; // exited on idle timeout
+            }
+        }
+        if state.running.is_none() {
+            let spec = state.spec.as_ref().ok_or(WorkerError::NotConfigured)?;
+            state.running = Some(self.spawn(spec)?);
+        }
+        state.running.as_mut().ok_or(WorkerError::Exited)
+    }
+
+    fn spawn(&self, spec: &WorkerSpec) -> Result<Running, WorkerError> {
+        let mut cmd = Command::new(&spec.python);
+        cmd.arg("-m")
+            .arg("takeforge_worker")
+            .arg("--idle-timeout")
+            .arg(IDLE_TIMEOUT_SECS.to_string())
+            .env("PYTHONPATH", &spec.package_dir)
+            .env("PYTHONUNBUFFERED", "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
+        if let Some(root) = &spec.shorts_root {
+            cmd.arg("--shorts-root").arg(root);
+        }
+        #[cfg(windows)]
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console flashing up
+
+        let mut child = cmd.spawn().map_err(|source| WorkerError::Spawn {
+            python: spec.python.display().to_string(),
+            source,
+        })?;
+        let (Some(stdin), Some(stdout), Some(stderr)) =
+            (child.stdin.take(), child.stdout.take(), child.stderr.take())
+        else {
+            return Err(WorkerError::Protocol("worker pipes unavailable".into()));
+        };
+        let log = Arc::clone(&self.log);
+        // Ends by itself when the worker exits (EOF on stderr).
+        tokio::spawn(async move {
+            let mut lines = BufReader::new(stderr).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                log(line);
+            }
+        });
+        Ok(Running {
+            child,
+            stdin,
+            stdout: BufReader::new(stdout).lines(),
+        })
+    }
+
+    async fn read_reply(
+        running: &mut Running,
+        id: u64,
+        on_notify: &(dyn Fn(&str, &Value) + Send + Sync),
+        received_any: &mut bool,
+    ) -> Result<Value, WorkerError> {
+        loop {
+            let Some(line) = running.stdout.next_line().await? else {
+                return Err(WorkerError::Exited);
+            };
+            *received_any = true;
+            let msg: Value =
+                serde_json::from_str(&line).map_err(|e| WorkerError::Protocol(e.to_string()))?;
+            match msg.get("id").and_then(Value::as_u64) {
+                Some(reply_id) if reply_id == id => {
+                    if let Some(err) = msg.get("error") {
+                        return Err(WorkerError::Remote {
+                            code: err.get("code").and_then(Value::as_i64).unwrap_or_default(),
+                            message: err
+                                .get("message")
+                                .and_then(Value::as_str)
+                                .unwrap_or("unknown error")
+                                .to_owned(),
+                        });
+                    }
+                    return Ok(msg.get("result").cloned().unwrap_or(Value::Null));
+                }
+                Some(_) => continue, // stale reply from an abandoned request
+                None => {
+                    if let Some(method) = msg.get("method").and_then(Value::as_str) {
+                        on_notify(method, msg.get("params").unwrap_or(&Value::Null));
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The worker package that lives in this repository.
+    fn package_dir() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../workers/media")
+    }
+
+    fn python() -> Option<PathBuf> {
+        ["python3", "python"]
+            .into_iter()
+            .map(PathBuf::from)
+            .find(|p| {
+                std::process::Command::new(p)
+                    .arg("--version")
+                    .output()
+                    .is_ok_and(|o| o.status.success())
+            })
+    }
+
+    #[tokio::test]
+    async fn unconfigured_worker_explains_what_to_do() {
+        let worker = Worker::new(Arc::new(|_| {}));
+        let result = worker.call("ping", Value::Null, &|_, _| {}).await;
+        assert!(matches!(result, Err(WorkerError::NotConfigured)));
+    }
+
+    #[tokio::test]
+    async fn ping_round_trip_and_restart_after_exit() {
+        let Some(python) = python() else { return }; // no Python on this machine: nothing to test
+        let worker = Worker::new(Arc::new(|_| {}));
+        worker
+            .configure(Some(WorkerSpec {
+                python,
+                package_dir: package_dir(),
+                shorts_root: None,
+            }))
+            .await;
+        let pong = worker
+            .call("ping", Value::Null, &|_, _| {})
+            .await
+            .expect("ping");
+        assert_eq!(pong, json!("pong"));
+        // Simulate an idle exit, then call again: it must be restarted transparently.
+        let _ = worker.call("shutdown", Value::Null, &|_, _| {}).await;
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        let pong = worker
+            .call("ping", Value::Null, &|_, _| {})
+            .await
+            .expect("ping after restart");
+        assert_eq!(pong, json!("pong"));
+    }
+}
