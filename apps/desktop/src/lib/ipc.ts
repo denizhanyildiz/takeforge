@@ -1,8 +1,9 @@
 /**
  * Typed wrappers around Tauri commands.
  *
- * The UI never talks to providers or the network directly: every call goes through the Rust
- * core (AGENTS.md map). Keep one function per Rust `#[tauri::command]`, with matching types.
+ * The UI never talks to providers, the network or the worker directly: every call goes through
+ * the Rust core (AGENTS.md map). Keep one function per Rust `#[tauri::command]`, with matching
+ * types. Rejected promises carry a plain-language message that can be shown as-is.
  */
 import { invoke } from "@tauri-apps/api/core";
 
@@ -13,6 +14,31 @@ export interface AppInfo {
   heavyJobRunning: boolean;
 }
 
-export function appInfo(): Promise<AppInfo> {
-  return invoke<AppInfo>("app_info");
+/** Mirrors `PipelineSettings` in `src-tauri/src/settings.rs`. */
+export interface PipelineSettings {
+  shortsRoot: string | null;
+  python: string | null;
 }
+
+/** One line of the pipeline health checklist (from the worker's `shorts.health`). */
+export interface HealthCheck {
+  name: string;
+  ok: boolean;
+  remedy: string;
+}
+
+export interface PipelineHealth {
+  ok: boolean;
+  checks: HealthCheck[];
+  voices: string[];
+  python: string;
+  root: string;
+}
+
+export const appInfo = () => invoke<AppInfo>("app_info");
+export const getPipelineSettings = () => invoke<PipelineSettings>("get_pipeline_settings");
+export const savePipelineSettings = (settings: PipelineSettings) =>
+  invoke<void>("save_pipeline_settings", { settings });
+export const suggestPython = (shortsRoot: string) =>
+  invoke<string | null>("suggest_python", { shortsRoot });
+export const pipelineHealth = () => invoke<PipelineHealth>("pipeline_health");

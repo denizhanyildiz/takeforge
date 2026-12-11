@@ -32,6 +32,9 @@ DUPLICATE_THRESHOLD = 0.8
 class BridgeError(RuntimeError):
     """A user-facing error with a plain-language remedy (never a stack trace in the UI)."""
 
+    #: Tells the RPC server to send the message as-is (code -32000) for the UI to show.
+    public = True
+
 
 def similar_topics(topic: str, produced: list[dict[str, Any]], limit: int = 3) -> list[dict]:
     """Rank produced videos by similarity to ``topic`` (case/space-insensitive, best first)."""
@@ -82,8 +85,15 @@ class ShortsBridge:
             sys.path.insert(0, str(self.root))
         return importlib.import_module(f"shorts.{name}")
 
+    @staticmethod
+    def _require(params: dict[str, Any], key: str) -> Any:
+        value = params.get(key)
+        if value is None or (isinstance(value, str) and not value.strip()):
+            raise BridgeError(f"Missing '{key}'.")
+        return value
+
     def _job(self, params: dict[str, Any]) -> Path:
-        job = Path(str(params.get("job", ""))).expanduser()
+        job = Path(str(self._require(params, "job"))).expanduser()
         if not (job / "scenario.json").is_file():
             raise BridgeError(f"Job folder {job} has no scenario.json.")
         return job
@@ -101,6 +111,12 @@ class ShortsBridge:
             return fn(*args, **kwargs)
         finally:
             self.server.notify("progress", {"job": str(job), "stage": stage, "state": "finished"})
+
+    def _scene_number(self, params: dict[str, Any]) -> int:
+        try:
+            return int(self._require(params, "scene"))
+        except (TypeError, ValueError) as exc:
+            raise BridgeError("Scene must be a number, e.g. 1.") from exc
 
     # ---- light methods ---------------------------------------------------
     def health(self, _params: dict[str, Any]) -> dict[str, Any]:
@@ -149,9 +165,9 @@ class ShortsBridge:
 
     def duplicates(self, params: dict[str, Any]) -> dict[str, Any]:
         """Closest produced videos for a topic and whether it is blocked as a duplicate."""
-        topic = str(params.get("topic", "")).strip()
-        if not topic:
+        if not str(params.get("topic") or "").strip():
             raise BridgeError("Type a topic first.")
+        topic = str(params["topic"]).strip()
         matches = similar_topics(topic, self._module("topics").load_topics())
         blocked = bool(matches) and matches[0]["score"] >= DUPLICATE_THRESHOLD
         return {"blocked": blocked, "threshold": DUPLICATE_THRESHOLD, "matches": matches}
@@ -230,7 +246,7 @@ class ShortsBridge:
     def add_clip(self, params: dict[str, Any]) -> dict[str, Any]:
         """Import a downloaded clip for one scene; merged Gemini videos are split automatically."""
         job = self._job(params)
-        src = Path(str(params.get("src", ""))).expanduser()
+        src = Path(str(self._require(params, "src"))).expanduser()
         if not src.is_file():
             raise BridgeError(f"File not found: {src}")
         out = self._run_stage(
