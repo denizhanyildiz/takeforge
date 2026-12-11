@@ -6,7 +6,8 @@ macOS (Apple Silicon) and Windows. Tauri 2 + Rust core, Svelte 5 UI, on-demand P
 > Status: **M0 — scaffold.** Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 > Agents & contributors: [AGENTS.md](AGENTS.md) · Branches: [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md) ·
 > Performance rules: [docs/PERFORMANCE.md](docs/PERFORMANCE.md) ·
-> Shorts flow (no terminal): [docs/UX_SHORTS_FLOW.md](docs/UX_SHORTS_FLOW.md)
+> Shorts flow (no terminal): [docs/UX_SHORTS_FLOW.md](docs/UX_SHORTS_FLOW.md) ·
+> Backlog: [docs/BACKLOG.md](docs/BACKLOG.md) · Progress: [docs/PROGRESS.md](docs/PROGRESS.md)
 
 ## Prerequisites
 | Tool | Version | Install |
