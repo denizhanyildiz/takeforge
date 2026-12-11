@@ -66,7 +66,7 @@ Platform-specific worker backends (same JSON-RPC interface):
 ## 3. Core concepts
 
 - **Project** — a channel/brand: style, voice, hands, set, music, language, publishing defaults
-  (today's `ayarlar.json` + `visual_bible` defaults).
+  (stored as `project.toml`; replaces the legacy shorts settings file and `visual_bible` defaults).
 - **Recipe** — a typed step graph for one content type. v1 recipe `youtube-short-howto`:
   `topic → dup-check → draft → verify → review → casting → expand(brief) → [hand-off: video clips]
    → tts → fit/assemble → subtitles → mix → thumbnails → metadata → human review`.
@@ -236,7 +236,7 @@ The existing `~/Documents/shorts` stays untouched and keeps working. Porting is 
   pack folder with the first rules extracted as data, CI skeleton, ADR-0001..0004.
 - **M1 — Text pipeline:** providers (OpenAI-compatible local + Anthropic + Gemini + OpenAI + manual),
   keychain, recipe runner for draft→lint→review→expand, scene editor, token ledger, response cache.
-  Output = BRIEF + senaryo.json identical to today's.
+  Output = `brief.md` + `scenario.json`, content-equivalent to the legacy shorts pipeline.
 - **M2 — Media worker:** port TTS, fit/assemble, subtitles, mix, thumbnails; hand-off/import screen.
   First end-to-end Short produced inside the app.
 - **M3 — MCP host:** stdio + HTTP, config import, permissions UI, tool bridge for local + cloud.
