@@ -27,7 +27,9 @@ turns a topic into a finished short-form video. Architecture: [docs/ARCHITECTURE
    you are not using.
 4. **Licensing:** every dependency, model, font, voice or binary must allow commercial use; record it
    in `THIRD_PARTY.md` in the same PR.
-5. **Secrets** go to the OS keychain via `crates/store`, never to files, logs or Git.
+5. **No terminal for end users:** every user-facing step is a screen/button with progress and an
+   actionable error (ADR-0006). Never tell a user to run a command.
+6. **Secrets** go to the OS keychain via `crates/store`, never to files, logs or Git.
 
 ## Workflow
 - Branch from `release`, PR into `dev` — see [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md).
