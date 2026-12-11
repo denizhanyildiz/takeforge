@@ -32,7 +32,11 @@ turns a topic into a finished short-form video. Architecture: [docs/ARCHITECTURE
 6. **Secrets** go to the OS keychain via `crates/store`, never to files, logs or Git.
 
 ## Workflow
-- Branch from `release`, PR into `dev` — see [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md).
+- Branches are `TF-NNNNN` (next free number), cut from `release`. You are either the **developer
+  agent** (implement → PR+merge into `dev` → test `dev` → PR+merge `dev → sandbox`) or the
+  **tester agent** (test `sandbox` → PR+merge `sandbox → release`, or file a `[sandbox]` bug).
+  Run autonomously; ask the user only for credentials, paid services, destructive actions outside
+  the repo, history rewrites or publishing to `main`. Details: [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md).
 - Conventional Commits, small and single-purpose.
 - Before pushing, these must pass:
 
