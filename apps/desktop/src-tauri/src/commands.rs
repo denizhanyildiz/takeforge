@@ -66,6 +66,59 @@ pub async fn pipeline_health(app: AppHandle, state: State<'_, AppState>) -> Resu
     call_worker(&app, &state, "shorts.health", json!({})).await
 }
 
+/// Duplicate check for a typed topic (closest produced videos, and whether it is blocked).
+#[tauri::command]
+pub async fn check_topic(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    topic: String,
+) -> Result<Value, String> {
+    call_worker(&app, &state, "shorts.duplicates", json!({ "topic": topic })).await
+}
+
+/// Create a job folder with a scenario template; the worker refuses blocked duplicates.
+#[tauri::command]
+pub async fn create_job(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    topic: String,
+) -> Result<Value, String> {
+    call_worker(&app, &state, "shorts.new_job", json!({ "topic": topic })).await
+}
+
+/// The hand-off prompt the user pastes into their own chat model.
+#[tauri::command]
+pub async fn scenario_prompt(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job: PathBuf,
+) -> Result<Value, String> {
+    call_worker(
+        &app,
+        &state,
+        "shorts.scenario_prompt",
+        json!({ "job": job }),
+    )
+    .await
+}
+
+/// Validate the pasted chat reply and save it as the job's `scenario.json`.
+#[tauri::command]
+pub async fn save_scenario(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job: PathBuf,
+    scenario: String,
+) -> Result<Value, String> {
+    call_worker(
+        &app,
+        &state,
+        "shorts.save_scenario",
+        json!({ "job": job, "scenario": scenario }),
+    )
+    .await
+}
+
 /// The jobs list plus, when it cannot be built, a plain-language hint for the empty state.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

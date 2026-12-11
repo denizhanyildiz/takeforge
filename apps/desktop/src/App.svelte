@@ -6,9 +6,18 @@
   import { appInfo, type AppInfo } from "./lib/ipc";
   import PipelineSettings from "./screens/PipelineSettings.svelte";
   import Videos from "./screens/Videos.svelte";
+  import Topic from "./screens/Topic.svelte";
+  import Scenario from "./screens/Scenario.svelte";
 
-  type Screen = "videos" | "settings";
+  type Screen = "videos" | "settings" | "topic" | "scenario";
   let screen = $state<Screen>("videos");
+  /** The job the Scenario screen works on. */
+  let job = $state<{ path: string; title: string } | null>(null);
+
+  function openScenario(path: string, title: string) {
+    job = { path, title };
+    screen = "scenario";
+  }
   let info = $state<AppInfo | null>(null);
 
   appInfo().then((i) => (info = i)).catch(() => (info = null));
@@ -17,7 +26,7 @@
 <div class="shell">
   <nav>
     <h1>Takeforge</h1>
-    <button class:active={screen === "videos"} onclick={() => (screen = "videos")}>Videos</button>
+    <button class:active={screen !== "settings"} onclick={() => (screen = "videos")}>Videos</button>
     <button class:active={screen === "settings"} onclick={() => (screen = "settings")}>Settings</button>
     {#if info}<footer>v{info.version}</footer>{/if}
   </nav>
@@ -25,7 +34,19 @@
     {#if screen === "settings"}
       <PipelineSettings />
     {:else}
-      <Videos onOpenSettings={() => (screen = "settings")} />
+      {#if screen === "topic"}
+        <Topic onCreated={openScenario} onCancel={() => (screen = "videos")} />
+      {:else if screen === "scenario" && job}
+        {#key job.path}
+          <Scenario job={job.path} title={job.title} onBack={() => (screen = "videos")} />
+        {/key}
+      {:else}
+        <Videos
+          onOpenSettings={() => (screen = "settings")}
+          onNewVideo={() => (screen = "topic")}
+          onOpenScenario={openScenario}
+        />
+      {/if}
     {/if}
   </main>
 </div>

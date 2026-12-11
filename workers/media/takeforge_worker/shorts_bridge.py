@@ -17,6 +17,9 @@ from __future__ import annotations
 
 import difflib
 import importlib
+import json
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +30,22 @@ from .rpc import Server
 
 #: Similarity (0..1) at or above which a new topic counts as a duplicate of a produced one.
 DUPLICATE_THRESHOLD = 0.8
+
+#: Legacy rule blocks (``shorts.prompts``) for the hand-off prompt, in reading order. Blocks that
+#: another block already embeds (SCENARIO_GUIDE contains ACCURACY/VOICE, VEO_PROMPT_GUIDE contains
+#: REALISM) are skipped so the chat model reads every rule exactly once.
+PROMPT_BLOCKS = (
+    "SCENARIO_GUIDE",
+    "ACCURACY_RULES",
+    "VOICE_RULES",
+    "VEO_PROMPT_GUIDE",
+    "REALISM_RULES",
+)
+
+#: Upper bound on pasted scenario text; a real scenario is a few kilobytes.
+MAX_SCENARIO_CHARS = 200_000
+
+_FENCE = re.compile(r"```[ \t]*(?:json|JSON)?[ \t]*\r?\n(.*?)```", re.S)
 
 
 class BridgeError(RuntimeError):
@@ -53,6 +72,52 @@ def similar_topics(topic: str, produced: list[dict[str, Any]], limit: int = 3) -
     return scored[:limit]
 
 
+def extract_scenario_json(text: str) -> dict[str, Any]:
+    """Parse a scenario pasted from a chat reply.
+
+    Accepts bare JSON, a fenced ```json block (the first one that parses), or JSON surrounded by
+    a short chat preamble (first ``{`` to last ``}``). Raises :class:`BridgeError` in plain words.
+    """
+    text = (text or "").strip()
+    if not text:
+        raise BridgeError("Paste the JSON reply from your chat first.")
+    if len(text) > MAX_SCENARIO_CHARS:
+        raise BridgeError("That paste is far too long for a scenario; copy only the JSON reply.")
+    candidates = [m.group(1) for m in _FENCE.finditer(text)]
+    candidates.append(text)
+    start, end = text.find("{"), text.rfind("}")
+    if 0 <= start < end:
+        candidates.append(text[start : end + 1])
+    last_error: json.JSONDecodeError | None = None
+    for candidate in candidates:
+        try:
+            data = json.loads(candidate)
+        except json.JSONDecodeError as exc:
+            last_error = last_error or exc
+            continue
+        if isinstance(data, dict):
+            return data
+    if last_error is None:
+        raise BridgeError("The reply must be one JSON object ({ ... }), not a list or text.")
+    raise BridgeError(
+        f"The reply is not valid JSON (line {last_error.lineno}, column {last_error.colno}: "
+        f"{last_error.msg}). Ask the chat to reply with the JSON only, then paste it again."
+    )
+
+
+def describe_validation_error(exc: Exception) -> str:
+    """Turn a pydantic ``ValidationError`` (or plain ``ValueError``) into one readable line."""
+    errors = getattr(exc, "errors", None)
+    if not callable(errors):
+        return str(exc)
+    parts = []
+    for err in errors():
+        where = ".".join(str(p) for p in err.get("loc", ())) or "scenario"
+        msg = str(err.get("msg", "invalid")).removeprefix("Value error, ")
+        parts.append(f"{where}: {msg}")
+    return "; ".join(parts) or str(exc)
+
+
 class ShortsBridge:
     """Registers ``shorts.*`` methods on a :class:`Server` for one legacy checkout."""
 
@@ -64,6 +129,8 @@ class ShortsBridge:
             "topics",
             "duplicates",
             "new_job",
+            "scenario_prompt",
+            "save_scenario",
             "check",
             "cast",
             "prepare",
@@ -104,6 +171,25 @@ class ShortsBridge:
             return self._module("script").load_scenario(job)
         except ValueError as exc:  # pydantic ValidationError subclasses ValueError
             raise BridgeError(f"scenario.json is not valid yet: {exc}") from exc
+
+    def _findings(self, data: dict[str, Any]) -> tuple[list[dict], list[dict]]:
+        """AI-slop findings and Veo realism risks for a validated scenario."""
+        slop, script = self._module("slop"), self._module("script")
+        findings = [
+            {"severity": s, "where": w, "message": m} for s, w, m in slop.slop_findings(data)
+        ]
+        bible = data.get("visual_bible") or {}
+        items = [
+            (f"scene {i}", s.get("veo_prompt")) for i, s in enumerate(data.get("scenes") or [], 1)
+        ]
+        if data.get("outro"):
+            items.append(("outro", data["outro"].get("veo_prompt")))
+        realism = [
+            {"where": where, "message": msg}
+            for where, prompt in items
+            for msg in script.lint_veo_prompt(prompt, bible)
+        ]
+        return findings, realism
 
     def _run_stage(self, job: Path, stage: str, fn: Any, *args: Any, **kwargs: Any) -> Any:
         self.server.notify("progress", {"job": str(job), "stage": stage, "state": "started"})
@@ -183,27 +269,82 @@ class ShortsBridge:
         job = self._module("pipeline").new_job(str(params["topic"]).strip())
         return {"job": str(job)}
 
+    def scenario_prompt(self, params: dict[str, Any]) -> dict[str, Any]:
+        """The full hand-off prompt for the user's own chat model (screen 2, manual writer)."""
+        job = self._job(params)
+        current = json.loads((job / "scenario.json").read_text(encoding="utf-8"))
+        topic = str(current.get("topic") or "").strip()
+        if not topic:
+            raise BridgeError(f"Job folder {job} has no topic in scenario.json.")
+        prompts = self._module("prompts")
+        blocks: list[str] = []
+        for name in PROMPT_BLOCKS:
+            block = getattr(prompts, name, None)
+            if isinstance(block, str) and block.strip() and not any(block in b for b in blocks):
+                blocks.append(block.strip())
+        shape = {
+            "topic": topic,
+            "title": "How to ...",
+            "title_hashtags": ["#shorts", "#..."],
+            "description": "...",
+            "hashtags": ["#shorts", "#howto", "#..."],
+            "thumbnail_hook": ["WORD", "WORD", "WORD"],
+            "verified_steps": {"method": "...", "steps": ["...", "..."], "tip": "..."},
+            "review_changes": ["what you corrected while fact-checking, or nothing"],
+            "visual_bible": {"setting": "...", "<object>": "one fixed description"},
+            "scenes": [
+                {"narration": "hook", "veo_prompt": "..."},
+                {"narration": "one verified step", "veo_prompt": "..."},
+                {"narration": "the useful tip", "veo_prompt": "..."},
+            ],
+            "outro": {"narration": "...", "veo_prompt": "..."},
+        }
+        prompt = "\n\n".join(
+            [
+                "You are writing the scenario for one vertical How-to YouTube Short.",
+                f"Topic: {topic}",
+                *blocks,
+                "Exact JSON shape (keys and types; at least 3 scenes and 2 verified steps; "
+                "every scene needs a non-empty narration; keep the topic exactly as given):",
+                json.dumps(shape, indent=2, ensure_ascii=False),
+                "Reply with the JSON object only: no explanations, no markdown, no comments.",
+            ]
+        )
+        return {"job": str(job), "topic": topic, "prompt": prompt}
+
+    def save_scenario(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Validate a pasted scenario and write it as the job's ``scenario.json``.
+
+        The previous file is kept as ``scenario.prev.json``. The job's topic is kept, and cast
+        approval is reset because a new scenario has a new cast to approve.
+        """
+        job = self._job(params)
+        raw = params.get("scenario")
+        data = raw if isinstance(raw, dict) else extract_scenario_json(str(raw or ""))
+        current_file = job / "scenario.json"
+        current = json.loads(current_file.read_text(encoding="utf-8"))
+        data = {**data, "topic": current.get("topic") or data.get("topic") or ""}
+        data.pop("casting_confirmed", None)
+        try:
+            scenario = self._module("script").validate_scenario(data)
+        except ValueError as exc:  # pydantic ValidationError subclasses ValueError
+            raise BridgeError(
+                f"The scenario does not fit the required shape: {describe_validation_error(exc)}"
+            ) from exc
+        shutil.copyfile(current_file, job / "scenario.prev.json")
+        tmp = job / "scenario.json.tmp"
+        tmp.write_text(json.dumps(scenario, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, current_file)
+        findings, realism = self._findings(scenario)
+        return {"job": str(job), "scenario": scenario, "slop": findings, "realism": realism}
+
     def check(self, params: dict[str, Any]) -> dict[str, Any]:
         """Quality report: cast status, AI-slop findings and Veo realism risks."""
         job = self._job(params)
         data = self._scenario(job)
         config, casting = self._module("config"), self._module("casting")
-        slop, script = self._module("slop"), self._module("script")
         cast_ok, cast_problems = casting.casting_status(data, config.VEO_HANDS)
-        findings = [
-            {"severity": s, "where": w, "message": m} for s, w, m in slop.slop_findings(data)
-        ]
-        bible = data.get("visual_bible") or {}
-        items = [
-            (f"scene {i}", s.get("veo_prompt")) for i, s in enumerate(data.get("scenes") or [], 1)
-        ]
-        if data.get("outro"):
-            items.append(("outro", data["outro"].get("veo_prompt")))
-        realism = [
-            {"where": where, "message": msg}
-            for where, prompt in items
-            for msg in script.lint_veo_prompt(prompt, bible)
-        ]
+        findings, realism = self._findings(data)
         blocking = any(f["severity"] == "block" for f in findings)
         return {
             "ready": cast_ok and not blocking,
