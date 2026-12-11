@@ -5,34 +5,49 @@
 | Branch | Meaning | Who merges into it | Protected |
 |---|---|---|---|
 | `main` | Record of published versions only. Every commit is a tagged release (`vX.Y.Z`). | release manager, from `release` | yes — no direct push, no force push, no deletion |
-| `release` | **Production.** What users run. Work branches are cut from here. | from `sandbox` after tester sign-off; hotfixes | yes — PR + passing CI required |
-| `sandbox` | **Tester environment.** Builds from here go to testers. | from `dev` (promotion PR) | yes — PR + passing CI required |
-| `dev` | **Development integration.** Developer tests run here. | work-branch PRs | yes — PR + passing CI required |
+| `release` | **Production.** What users run. Work branches are cut from here. | tester agent, from `sandbox` after sign-off | yes — PR required |
+| `sandbox` | **Tester environment.** The tester agent tests here. | developer agent, from `dev` (promotion PR) | yes — PR required |
+| `dev` | **Development integration.** The developer agent tests here. | developer agent, `TF-` PRs | yes — PR required |
 
 ## Flow
 
 ```
-release ──► feat/<slug> ──PR (squash)──► dev ──PR (merge)──► sandbox ──PR (merge)──► release ──PR──► main + tag
-   ▲                                                                                     │
-   └───────────────────────────── hotfix/<slug> (from release, PR into release) ─────────┘
-                                   then back-merge release → sandbox → dev
+release ──► TF-NNNNN ──PR (squash)──► dev ──PR (merge)──► sandbox ──PR (merge)──► release ──(on request)──► main + tag
+            developer agent: implements, opens + merges both PRs     tester agent: tests, opens + merges
 ```
 
-1. **Start work from `release`:** `git switch release && git pull && git switch -c feat/<slug>`.
-   Starting from production keeps every work branch free of unreleased, untested code.
-2. **One branch per piece of work.** Prefixes: `feat/`, `fix/`, `perf/`, `refactor/`, `docs/`,
-   `test/`, `chore/`, `ci/`, `hotfix/`. Slugs are kebab-case: `feat/provider-anthropic`.
-3. **PR into `dev`**, squash-merged. CI (fmt, lint, tests, build) must pass. Delete the branch after merge.
-4. **Promote `dev` → `sandbox`** with a PR titled `promote: dev → sandbox (YYYY-MM-DD)`; testers
-   test the sandbox build.
-5. **Promote `sandbox` → `release`** after tester sign-off (checklist in the PR).
-6. **Publish:** PR `release` → `main`, then tag `vX.Y.Z` on `main`; the release workflow builds the
-   signed installers from that tag.
-7. **Hotfix:** branch from `release`, PR into `release`, then back-merge `release` into `sandbox` and `dev`.
+### Branch names
+- Every work branch is **`TF-NNNNN`**: sequential, zero-padded to 5 digits, starting at `TF-00001`,
+  never reused (fixes and hotfixes get a new number too).
+- Next number = highest `TF-` number among all PR head branches and remote branches, plus one:
+  `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName'`.
+- The branch name carries no description; the PR title does:
+  `TF-00002 feat(worker): bridge to the legacy shorts pipeline`.
+
+### Roles (autonomous — no questions to the user)
+1. **Developer agent**
+   - Cuts `TF-NNNNN` from `release`, implements, runs the full check suite (AGENTS.md), pushes.
+   - Opens the PR into `dev` and **merges it itself** (squash, branch deleted).
+   - Tests the integrated `dev` (full suite on a fresh checkout of `dev`). If green, opens the
+     promotion PR `dev → sandbox` and **merges it itself** (merge commit). If red, fixes on a new
+     `TF-` branch before promoting.
+2. **Tester agent** — a *different* agent instance with a fresh context; never the developer.
+   - Tests what is on `sandbox` in a clean worktree: full suite, the PR test plans, and a review of
+     `git diff release..sandbox` against AGENTS.md (performance, licensing, provider terms, no-terminal).
+   - **Pass:** opens `sandbox → release` with a sign-off in the PR body and merges it (merge commit).
+   - **Fail:** files a GitHub issue (label `bug`, title prefix `[sandbox]`) with reproduction steps;
+     the developer fixes it on a new `TF-` branch through `dev → sandbox` again. Nothing failing
+     ever reaches `release`.
+3. **Release → main + tag** happens only when the user asks for a published version.
+
+### When agents stop and ask the user
+Only for things the user must do or decide: credentials/sign-in, anything paid, destructive or
+irreversible actions outside the repository, force-pushes or history rewrites, and publishing to
+`main`. PRs, merges and promotions between `dev`, `sandbox` and `release` never need a question.
 
 ## Commits
 [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary` in the
-imperative, ≤ 72 chars, body explains *why*. Scopes = crate/package names (`core`, `providers`,
+imperative, ≤ 72 chars, body explains *why*. Add a `Refs: TF-NNNNN` trailer. Scopes = crate/package names (`core`, `providers`,
 `mcp-host`, `packs`, `store`, `desktop`, `worker`, `ci`, `docs`). Small, single-purpose commits.
 
 ## Branch protection
