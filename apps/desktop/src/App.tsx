@@ -23,10 +23,11 @@ const Scenario = lazy(() => import("@/screens/Scenario").then((m) => ({ default:
 const Quality = lazy(() => import("@/screens/Quality").then((m) => ({ default: m.Quality })));
 const Cast = lazy(() => import("@/screens/Cast").then((m) => ({ default: m.Cast })));
 const Voice = lazy(() => import("@/screens/Voice"));
+const Clips = lazy(() => import("@/screens/Clips"));
 const Settings = lazy(() => import("@/screens/Settings").then((m) => ({ default: m.Settings })));
 
 /** What the stage shows for the open job. */
-type StageScreen = "topic" | "scenario" | "quality" | "cast" | "voice" | "job";
+type StageScreen = "topic" | "scenario" | "quality" | "cast" | "voice" | "clips" | "job";
 
 type View =
   | { kind: "library" }
@@ -81,6 +82,7 @@ export default function App() {
       scenario: "scenario",
       quality: "quality",
       narration: "voice",
+      clips: "clips",
     };
     const screen = byStep[job.step] ?? "job";
     setView({ kind: "studio", screen, job });
@@ -259,16 +261,27 @@ function StudioView({ view, onScreen, onOpen, onBack, onChanged }: StudioViewPro
         }}
       />
     );
-  } else if (screen === "voice" || job.step === "narration") {
+  } else if (screen === "voice" || (screen === "job" && job.step === "narration")) {
     stage = 4;
-    content = <Voice key={job.path} job={job.path} clipsDone={job.clipsDone} onChanged={onChanged} onNext={() => onScreen("job")} />;
+    content = <Voice key={job.path} job={job.path} clipsDone={job.clipsDone} onChanged={onChanged} onNext={() => onScreen("clips")} />;
+  } else if (screen === "clips" || (screen === "job" && job.step === "clips")) {
+    stage = 5;
+    content = (
+      <Clips
+        key={job.path}
+        job={job.path}
+        onChanged={onChanged}
+        onVoice={() => onScreen("voice")}
+        onNext={() => onScreen("job")}
+      />
+    );
   } else {
     stage = stageIndex(job.step);
     content =
       job.step === "done" ? (
         <FinishedStage job={job} />
       ) : (
-        <PipelineStage job={job} onNarration={() => onScreen("voice")} />
+        <PipelineStage job={job} onNarration={() => onScreen("voice")} onClips={() => onScreen("clips")} />
       );
   }
 
