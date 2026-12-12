@@ -31,7 +31,7 @@ automatic browser driving of Gemini/ChatGPT (rejected: token cost + provider ter
 
 ```
 ┌──────────────────────── Takeforge.app (one process, ~40–80 MB RAM) ────────────────────────┐
-│  UI (WebView): Svelte 5 + TypeScript, static build, no Node at runtime                   │
+│  UI (WebView): React 19 + TS + PanelUI (ADR-0009), static build, no Node at runtime      │
 │     Projects · Recipe runner · Scene editor · Casting sheet · Hand-off · MCP · Settings  │
 │                         ▲  Tauri commands / events (typed, serde)                        │
 │  Rust core (crates/)                                                                     │
@@ -53,7 +53,7 @@ automatic browser driving of Gemini/ChatGPT (rejected: token cost + provider ter
 | Module | Language | Why |
 |---|---|---|
 | Shell + core | **Rust** (Tauri 2) | Small binary (~10–15 MB), system WebView (WebKit on Mac, WebView2 on Windows), low idle RAM vs Electron (~200 MB+). Native keychain, sidecar processes, updater, signed bundles. |
-| UI | **Svelte 5 + TS** | Compiles away; tiny runtime; fast. |
+| UI | **React 19 + TS, Tailwind v4, PanelUI web** | One accessible component library for every screen (ADR-0009); screens lazy-loaded. |
 | Provider adapters, MCP host, caching | **Rust** | All network I/O in one async runtime (tokio + reqwest); official Rust MCP SDK `rmcp`. No Python needed just to chat. |
 | Media/ML workers | **Python 3.12** | Kokoro, Whisper, existing `shorts` code. Only spawned when a media step runs. |
 | Heavy native tools | FFmpeg binary | Downloaded on first run (see §8 licensing). |
@@ -219,7 +219,7 @@ just another adapter whose `complete()` waits for a human paste.
 takeforge/
 ├─ apps/desktop/            Tauri app
 │  ├─ src-tauri/            Rust: main.rs, commands, sidecar mgmt (Cargo workspace member)
-│  └─ ui/                   Svelte 5 + TS (Vite)
+│  └─ src/                  React 19 + TS + PanelUI (Vite)
 ├─ crates/
 │  ├─ core/                 job graph, scheduler, events, budgets
 │  ├─ providers/            LlmProvider + adapters (anthropic, openai, gemini, openai_compat, manual)
@@ -263,7 +263,7 @@ rest of M1. M1's worker methods are reused as agent tools. Ordered items live in
 1. Name: **Takeforge** (no same-name GitHub repo or product found by web search; run an official
    trademark search before a public launch).
 2. Repo: `~/Documents/myApplications/takeforge` (moved there 2026-12-11), **private** GitHub repo.
-3. Stack: as in §2 (Tauri 2 + Rust core, Svelte 5 + TS UI, on-demand Python worker).
+3. Stack: as in §2 (Tauri 2 + Rust core, React 19 + PanelUI UI since ADR-0009, on-demand Python worker).
 4. App licence: proprietary, all rights reserved.
 5. Branch model: see [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
 

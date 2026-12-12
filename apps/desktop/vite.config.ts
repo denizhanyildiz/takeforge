@@ -1,9 +1,12 @@
+import path from "node:path";
 import { defineConfig } from "vite";
-import { svelte } from "@sveltejs/vite-plugin-svelte";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 
 // Tauri expects a fixed dev port and must not clear the terminal (Rust logs share it).
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [react(), tailwindcss()],
+  resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
   clearScreen: false,
   server: { port: 1420, strictPort: true },
   build: {
