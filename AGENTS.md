@@ -52,3 +52,29 @@ cd workers/media && python -m pytest -q && ruff check .
 - Errors are typed (`thiserror` in Rust, explicit exceptions in Python); no `unwrap()` outside tests.
 - New behaviour comes with a test. Significant decisions get an ADR in `docs/adr/`.
 - Code, comments, docs and commit messages are in English.
+
+## Autopilot run
+
+A scheduled job may start a fresh agent session in this repository with no memory of earlier
+runs. Such a run is the coordinator: it continues the TF flow from what is on disk and on GitHub.
+
+1. **Lock.** If `.autopilot.lock` exists and its timestamp is younger than 4 hours, another run is
+   active: stop. Otherwise write the current ISO timestamp and your session id into it (the file is
+   git-ignored). Delete it when the run ends, including on failure.
+2. **Read state:** [docs/PROGRESS.md](docs/PROGRESS.md) (last entries), [docs/BACKLOG.md](docs/BACKLOG.md),
+   `git status`, `git fetch`, open PRs (`gh pr list`), remote branches (`git ls-remote --heads origin`),
+   open `[sandbox]` issues (`gh issue list --label bug`).
+3. **Finish before starting.** Resolve in this order: a failing `[sandbox]` issue (fix on a new TF
+   branch) → an item waiting in `sandbox` (run the tester) → an item merged in `dev` but not promoted
+   (developer tests `dev`, promotes) → an open TF branch/PR → only then the next backlog item.
+   Never work on a branch another run or session is working on.
+4. **Roles stay separate.** The developer implements, merges into `dev`, tests `dev` and promotes
+   `dev → sandbox`. A *different* agent tests `sandbox` and promotes `sandbox → release`: a separate
+   tester session when one can be started, otherwise a tester subagent with a fresh context. The
+   developer never signs off its own sandbox build alone.
+5. **Record.** Append a line to PROGRESS.md for every state change, and update BACKLOG.md's next free
+   TF number, in the same PR as the change (or a small `docs` TF item).
+6. **Stop and ask the user only** for credentials, anything paid, destructive actions outside the
+   repository, history rewrites, or publishing to `main`. Otherwise never ask.
+7. **Usage limits.** If the run nears its limit, stop at a clean point (pushed branch or merged PR),
+   write the state to PROGRESS.md, and remove the lock.

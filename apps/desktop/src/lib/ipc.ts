@@ -118,3 +118,43 @@ export const scenarioPrompt = (job: string) =>
   invoke<{ job: string; topic: string; prompt: string }>("scenario_prompt", { job });
 export const saveScenario = (job: string, scenario: string) =>
   invoke<SavedScenario>("save_scenario", { job, scenario });
+
+/** Quality report from the worker's `shorts.check`. */
+export interface QualityReport {
+  /** Cast approved and no blocking AI-slop finding. */
+  ready: boolean;
+  cast: { ok: boolean; problems: string[] };
+  slop: SlopFinding[];
+  realism: RealismFinding[];
+}
+
+/** One visible entity of the cast form (from the worker's `shorts.cast`). */
+export interface CastEntity {
+  entity: string;
+  category: string;
+  /** Current look, or null when the scenario does not describe it yet. */
+  description: string | null;
+  /** Attributes the look should settle (age, colour, material…). */
+  attributes: string[];
+  /** Living beings: never decided silently; the user must answer. */
+  ask_always: boolean;
+  scenes: string[];
+}
+
+export interface CastForm {
+  ok: boolean;
+  problems: string[];
+  entities: CastEntity[];
+}
+
+export interface SavedCast {
+  job: string;
+  ok: boolean;
+  problems: string[];
+  visual_bible: Record<string, string>;
+}
+
+export const checkJob = (job: string) => invoke<QualityReport>("check_job", { job });
+export const castEntities = (job: string) => invoke<CastForm>("cast_entities", { job });
+export const saveCast = (job: string, answers: Record<string, string>) =>
+  invoke<SavedCast>("save_cast", { job, answers });
