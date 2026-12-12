@@ -19,4 +19,4 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-11 23:50 | TF-00008 | in development | — | Quality report + cast approval screens; developer session "TF-00006 dev" working on branch TF-00008.
 - 2026-12-11 23:50 | TF-00009 | in dev | (this PR) | BACKLOG, PROGRESS and the autopilot section in AGENTS.md; rides to sandbox with TF-00008's promotion.
 - 2026-12-11 23:50 | TF-00010 | planned | — | Hardening from tester notes (list in BACKLOG.md). Next after TF-00008.
-- 2026-12-12 07:40 | TF-00008 | in dev | (this PR) | Quality report + cast approval screens (shorts.save_cast); next: test dev, promote with TF-00009.
+- 2026-12-12 07:40 | TF-00008 | in dev | #20 | Quality report + cast approval screens (shorts.save_cast); next: test dev, promote with TF-00009.
