@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use serde_json::{json, Value};
-use takeforge_core::HeavyJobLock;
+use takeforge_core::{HeavyJobKind, HeavyJobLock};
 use tauri::{AppHandle, Emitter, State};
 
 use crate::jobs::{self, JobSummary};
@@ -162,6 +162,42 @@ pub async fn save_cast(
         json!({ "job": job, "answers": answers }),
     )
     .await
+}
+
+/// Make the narration and the clip brief (Kokoro on this machine, about a minute). Holds the
+/// heavy-job permit, so it refuses while another long job runs. Progress arrives as
+/// `worker-progress` events (`narration`, then `brief`); `cancel_job` stops it.
+#[tauri::command]
+pub async fn prepare_job(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    lock: State<'_, HeavyJobLock>,
+    job: PathBuf,
+) -> Result<Value, String> {
+    let _permit = lock
+        .try_acquire(HeavyJobKind::TextToSpeech)
+        .ok_or_else(|| {
+            "Another long job is running. Wait for it to finish, then try again.".to_owned()
+        })?;
+    call_worker(&app, &state, "shorts.prepare", json!({ "job": job })).await
+}
+
+/// Scenes, lengths and waveform of a job's narration (light; `ready` is false before
+/// `prepare_job` has run).
+#[tauri::command]
+pub async fn narration(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job: PathBuf,
+) -> Result<Value, String> {
+    call_worker(&app, &state, "shorts.narration", json!({ "job": job })).await
+}
+
+/// Stop the long job that is running (narration now; clips and assembly later). The worker is
+/// stopped and restarts on the next request; the job's files stay as the step left them.
+#[tauri::command]
+pub fn cancel_job(state: State<'_, AppState>) {
+    state.worker.cancel();
 }
 
 /// The jobs list plus, when it cannot be built, a plain-language hint for the empty state.

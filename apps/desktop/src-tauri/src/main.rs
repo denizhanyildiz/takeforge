@@ -78,6 +78,9 @@ fn main() {
             commands::cast_entities,
             commands::save_cast,
             commands::reveal_job,
+            commands::prepare_job,
+            commands::narration,
+            commands::cancel_job,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start the Takeforge window");
