@@ -1,6 +1,6 @@
 # Branch model release/sandbox/dev with protected main
 
-Status: Accepted (2026-12-11)
+Status: Superseded by ADR-0010 (2026-12-12): `dev` and `sandbox` removed
 
 ## Context
 The team needs separate developer, tester and production environments.

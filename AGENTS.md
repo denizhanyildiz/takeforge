@@ -33,9 +33,10 @@ turns a topic into a finished short-form video. Architecture: [docs/ARCHITECTURE
 6. **Secrets** go to the OS keychain via `crates/store`, never to files, logs or Git.
 
 ## Workflow
-- Branches are `TF-NNNNN` (next free number), cut from `release`. You are either the **developer
-  agent** (implement → PR+merge into `dev` → test `dev` → PR+merge `dev → sandbox`) or the
-  **tester agent** (test `sandbox` → PR+merge `sandbox → release`, or file a `[sandbox]` bug).
+- Branches are `TF-NNNNN` (next free number), cut from `release` and squash-merged back into it;
+  `release` and `main` are the only long-lived branches (ADR-0010). You are either the **developer
+  agent** (implement → PR+merge into `release` → hand over) or the **tester agent** (test `release`
+  → record the pass, or file a `[release]` bug that the developer fixes on a new TF branch).
   Run autonomously; ask the user only for credentials, paid services, destructive actions outside
   the repo, history rewrites or publishing to `main`. Details: [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md).
 - Conventional Commits, small and single-purpose.
@@ -70,15 +71,15 @@ runs. Such a run is the coordinator: it continues the TF flow from what is on di
    git-ignored). Delete it when the run ends, including on failure.
 2. **Read state:** [docs/PROGRESS.md](docs/PROGRESS.md) (last entries), [docs/BACKLOG.md](docs/BACKLOG.md),
    `git status`, `git fetch`, open PRs (`gh pr list`), remote branches (`git ls-remote --heads origin`),
-   open `[sandbox]` issues (`gh issue list --label bug`).
-3. **Finish before starting.** Resolve in this order: a failing `[sandbox]` issue (fix on a new TF
-   branch) → an item waiting in `sandbox` (run the tester) → an item merged in `dev` but not promoted
-   (developer tests `dev`, promotes) → an open TF branch/PR → only then the next backlog item.
+   open `[release]` issues (`gh issue list --label bug`).
+3. **Finish before starting.** Resolve in this order: an open `[release]` bug (fix on a new TF
+   branch, then hand back to the tester) → an item merged into `release` but not yet tested (run
+   the tester) → an open TF branch/PR → only then the next backlog item.
    Never work on a branch another run or session is working on.
-4. **Roles stay separate.** The developer implements, merges into `dev`, tests `dev` and promotes
-   `dev → sandbox`. A *different* agent tests `sandbox` and promotes `sandbox → release`: a separate
-   tester session when one can be started, otherwise a tester subagent with a fresh context. The
-   developer never signs off its own sandbox build alone.
+4. **Roles stay separate.** The developer implements and merges into `release`. A *different* agent
+   tests `release` and records the pass or files the bug: a separate tester session when one can be
+   started, otherwise a tester subagent with a fresh context. The developer never signs off its own
+   change.
 5. **Record.** Append a line to PROGRESS.md for every state change, and update BACKLOG.md's next free
    TF number, in the same PR as the change (or a small `docs` TF item).
 6. **Stop and ask the user only** for credentials, anything paid, destructive actions outside the

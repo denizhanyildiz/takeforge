@@ -1,14 +1,14 @@
 # CI for every PR and push to the long-lived branches (docs/GIT_WORKFLOW.md).
-# Windows (and the UI on Linux) run every time. macOS runs only when code heads for release or main
-# (PR into them, push to them, or a manual run): agents already run the full suite on a Mac before
-# every PR, and macOS minutes cost ~10x Linux on a private repo.
+# Windows (and the UI on Linux) run every time. macOS runs only towards main (PR into it, push to it)
+# or on a manual run: agents run the full suite on a Mac before every PR, and macOS minutes cost
+# ~10x Linux on a private repo. Every change goes into release (ADR-0010).
 name: CI
 
 on:
   pull_request:
-    branches: [dev, sandbox, release, main]
+    branches: [release, main]
   push:
-    branches: [dev, sandbox, release, main]
+    branches: [release, main]
   # Manual re-run from the Actions tab (e.g. after a runner outage).
   workflow_dispatch:
 
@@ -42,7 +42,7 @@ jobs:
       matrix:
         # macOS only towards release/main (see header). macos-latest is Apple Silicon; pinned
         # macOS images get retired (macos-14 was, 2026-12).
-        os: ${{ fromJSON((github.base_ref == 'release' || github.base_ref == 'main' || github.ref == 'refs/heads/release' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["macos-latest","windows-latest"]' || '["windows-latest"]') }}
+        os: ${{ fromJSON((github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["macos-latest","windows-latest"]' || '["windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -62,7 +62,7 @@ jobs:
       fail-fast: false
       matrix:
         # Same OS rule as the Rust job.
-        os: ${{ fromJSON((github.base_ref == 'release' || github.base_ref == 'main' || github.ref == 'refs/heads/release' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["macos-latest","windows-latest"]' || '["windows-latest"]') }}
+        os: ${{ fromJSON((github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["macos-latest","windows-latest"]' || '["windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     defaults: { run: { working-directory: workers/media } }
     steps:

@@ -1,5 +1,8 @@
 # Git workflow
 
+Single integration branch since 2026-12-12 (ADR-0010, replacing the dev → sandbox → release chain of
+ADR-0005/0007, which took three PRs and two test rounds per change).
+
 ## Long-lived branches
 
 Protection rules are a convention that agents follow; GitHub enforces them only once the repo
@@ -7,21 +10,23 @@ is on GitHub Pro (see *Branch protection* below).
 
 | Branch | Meaning | Who merges into it | Protection |
 |---|---|---|---|
-| `main` | Record of published versions only. Every commit is a tagged release (`vX.Y.Z`). | release manager, from `release` | no direct push, no force push, no deletion |
-| `release` | **Production.** What users run. Work branches are cut from here. | tester agent, from `sandbox` after sign-off | PR required, no deletion |
-| `sandbox` | **Tester environment.** The tester agent tests here. | developer agent, from `dev` (promotion PR) | PR required, no deletion |
-| `dev` | **Development integration.** The developer agent tests here. | developer agent, `TF-` PRs | PR required, no deletion |
+| `main` | Record of published versions only. Every commit is a tagged release (`vX.Y.Z`). | release manager, from `release`, only when the user asks | no direct push, no force push, no deletion |
+| `release` | **The product.** Every finished change lands here; work branches are cut from here. | developer agent, `TF-` PRs | PR required, no deletion |
+
+There are no `dev` or `sandbox` branches any more.
 
 ## Flow
 
 ```
-release ──► TF-NNNNN ──PR (squash)──► dev ──PR (merge)──► sandbox ──PR (merge)──► release ──(on request)──► main + tag
-            developer agent: implements, opens + merges both PRs     tester agent: tests, opens + merges
+release ──► TF-NNNNN ──PR (squash)──► release ──► tester agent tests release
+            developer agent                          pass → next backlog item
+                                                     fail → [release] bug → new TF fix → tester again
+release ──(only on the user's request)──► main + tag
 ```
 
 ### Branch names
 - Every work branch is **`TF-NNNNN`**: sequential, zero-padded to 5 digits, starting at `TF-00001`,
-  never reused (fixes and hotfixes get a new number too).
+  never reused (fixes get a new number too).
 - Next number = highest `TF-` number among all PR head branches and remote branches, plus one:
   `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName'`.
 - The branch name carries no description; the PR title does:
@@ -30,36 +35,27 @@ release ──► TF-NNNNN ──PR (squash)──► dev ──PR (merge)──
 ### Roles (autonomous — no questions to the user)
 1. **Developer agent**
    - Cuts `TF-NNNNN` from `release`, implements, runs the full check suite (AGENTS.md), pushes.
-   - Opens the PR into `dev` and **merges it itself** (squash, branch deleted).
-   - Tests the integrated `dev` (full suite on a fresh checkout of `dev`). If green, opens the
-     promotion PR `dev → sandbox` and **merges it itself** (merge commit). If red, fixes on a new
-     `TF-` branch before promoting.
-2. **Tester agent** — a *different* agent instance with a fresh context; never the developer.
-   - Tests what is on `sandbox` in a clean worktree: full suite, the PR test plans, and a review of
-     `git diff release..sandbox` against AGENTS.md (performance, licensing, provider terms, no-terminal).
-   - **Pass:** opens `sandbox → release` with a sign-off in the PR body and merges it (merge commit).
-   - **Fail:** files a GitHub issue (label `bug`, title prefix `[sandbox]`) with reproduction steps;
-     the developer fixes it on a new `TF-` branch through `dev → sandbox` again. Nothing failing
-     ever reaches `release`.
+   - Opens the PR into `release`, waits for CI, and **merges it itself**
+     (`gh pr merge <url> --squash --delete-branch`).
+   - Then hands over to the tester and starts nothing new until the tester has answered.
+2. **Tester agent** — one *different* agent instance with a fresh context; never the developer.
+   - Tests `release` at the merged commit in a clean worktree: full suite, the PR's test plan, and a
+     review of the PR's diff against AGENTS.md (performance, licensing, provider terms, no-terminal).
+   - **Pass:** records it in PROGRESS.md (status *released*, commit tested, what was run) and
+     development continues with the next backlog item.
+   - **Fail:** files a GitHub issue (label `bug`, title prefix `[release]`) with reproduction steps.
+     The developer fixes it on a new `TF-` branch into `release` and hands back to the tester.
+     No new backlog item starts while a `[release]` bug is open.
 3. **Release → main + tag** happens only when the user asks for a published version.
 
-### Fixes
-There is no separate hotfix path: a fix is a new `TF-` branch from `release` and goes through
-`dev → sandbox → release` like any other change, so it is tested twice.
-
-### Merge commands (the long-lived branches must never be deleted)
-- Work PR into `dev`: `gh pr merge <url> --squash --delete-branch` (deletes only the `TF-` branch).
-- Promotion PRs (`dev → sandbox`, `sandbox → release`): `gh pr merge <url> --merge` — **never**
-  `--delete-branch`, because the head branch is long-lived.
-- The repository setting *Automatically delete head branches* stays **off**: with it on, merging a
-  promotion PR deletes `dev` or `sandbox` (this happened once, on 2026-12-11, and was restored).
-- After every promotion, check `git ls-remote --heads origin` still lists `dev`, `sandbox`,
-  `release` and `main`.
+### Merge commands
+- Work PR into `release`: `gh pr merge <url> --squash --delete-branch` (deletes only the `TF-` branch).
+- After every merge, check `git ls-remote --heads origin` still lists `release` and `main`.
 
 ### When agents stop and ask the user
 Only for things the user must do or decide: credentials/sign-in, anything paid, destructive or
 irreversible actions outside the repository, force-pushes or history rewrites, and publishing to
-`main`. PRs, merges and promotions between `dev`, `sandbox` and `release` never need a question.
+`main`. PRs and merges into `release` never need a question.
 
 ## Commits
 [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary` in the

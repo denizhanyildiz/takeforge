@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00029** (TF-00011 in progress on its branch; TF-00013–00023 are assigned below; TF-00024–00028 used for fixes/records)
+**Next free TF number: TF-00031** (TF-00011 in progress on its branch; TF-00013–00023 and TF-00030 are assigned below; TF-00024–00029 used for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -15,8 +15,9 @@ Every UI item: prototype approved by the user first, built from PanelUI web comp
 | TF-00012 | ADR-0008: chat-first studio, four model routes (personal CLI sessions), re-plan. | Docs merged; released. |
 | TF-00013 | UI on React + PanelUI (ADR-0009): Svelte screens ported 1:1 to React 19 + Tailwind v4 + PanelUI web components, ember theme tokens, dark by default, NavRail shell, logo mark, PanelUI skill vendored in `.claude/skills/panelui-web/`, AGENTS.md UI rules. | All screens work as before on PanelUI; check + build green; released. |
 | TF-00014 | Studio shell + library: three-area window (library / conversation / stage), library grid of all jobs with thumbnail, status, date and a built-in player for finished videos; Settings → Pipeline moved to *Advanced* with auto-detection of the legacy folder and venv. | No developer path visible on first run; past videos play in the app; released. |
-| TF-00015 | CLI session route (Cargo feature `personal-cli`): detect `claude` / `codex`, install and sign-in buttons (provider's own login), run headless with streamed output into the conversation, cancel, resume; guardrail tests (no credential file access, token env vars scrubbed). | A conversation with Claude Code runs inside Takeforge with no terminal; feature off → route absent; released. |
-| TF-00016 | Takeforge MCP server (stdio) exposing the worker methods as agent tools (new job, save scenario, check, cast, prepare, add clip, assemble) behind the existing validators; wired into CLI sessions; per-tool permission prompts. | The agent creates a job and saves a validated scenario from the chat; the casting gate cannot be skipped; released. |
+| TF-00015 | CLI session route (Cargo feature `personal-cli`), the bycoda-style conversation: detect `claude` / `codex`, install and sign-in buttons (provider's own login), run headless with streamed output into the conversation, cancel, resume; **model picker in the composer, switchable mid-conversation** (Opus / Sonnet / Haiku, Codex models; shortcut Cmd+Shift+.); messages typed while the model is busy are queued; Cmd+Enter sends; past conversations listed and reopened per video; guardrail tests (no credential file access, token env vars scrubbed). | A conversation with Claude Code runs inside Takeforge with no terminal, and the model can be changed between two messages; feature off → route absent; released. |
+| TF-00030 | Composer tools: select text in the message box → right-click → *Fix spelling* / *Make clearer*, done by a small fast model chosen in Settings (Claude Haiku via the CLI route, or a local Ollama / LM Studio model), shown as a diff and applied only on accept; `/` commands (`/new-video`, `/check`, …) and saved prompt templates. | Spelling fixed in place before sending, with the change visible first; `/` menu works; released. |
+| TF-00016 | Takeforge MCP server (stdio) exposing the worker methods as agent tools (new job, save scenario, check, cast, prepare, add clip, assemble) behind the existing validators; wired into CLI sessions; per-tool permission prompts as in bycoda: read-only tools run without asking, other tools ask once and the answer covers that tool for the rest of the conversation; casting approval asks every time. | The agent creates a job and saves a validated scenario from the chat; the casting gate cannot be skipped; released. |
 | TF-00017 | Conversation cards: topic check, scenario, quality report and cast form re-built as cards in the conversation / stage panels (replacing the wizard screens). | A Short reaches *cast approved* purely through chat and cards; released. |
 
 ## M1 — a full Short inside the app (bridge to the legacy pipeline)
@@ -87,6 +88,10 @@ cast answer).
     of the Studio chunk's 40 kB gzip. Fine while lazy; revisit with TF-00015.
 14. `shorts.new_job` allows the same unproduced topic twice in a row (the duplicate check only
     knows produced topics). Warn about open jobs with the same topic.
+
+Ideas from bycoda (MIT) deliberately **not** taken: a host process that keeps running when the window
+closes (PERFORMANCE.md: no idle processes), theme generator, Jira, SSH, social-media tools. Later,
+with M2: quota and context-fill indicator (PanelUI `usage`) and a usage budget.
 
 ## M2 — native text pipeline
 Provider adapters (Anthropic, OpenAI, Gemini with user API keys), OS keychain, rules ported into `packs/`, Rust expanders, response cache, token ledger — replacing the bridge for scenario/brief/check. Split into TF items when M1 is released.
