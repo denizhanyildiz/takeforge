@@ -1,7 +1,7 @@
 # Takeforge
 
 AI-native desktop studio for producing short-form social video — YouTube Shorts first.
-macOS (Apple Silicon) and Windows. Tauri 2 + Rust core, Svelte 5 UI, on-demand Python media worker.
+macOS (Apple Silicon) and Windows. Tauri 2 + Rust core, React + PanelUI UI, on-demand Python media worker.
 
 > Status: **M0 — scaffold.** Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 > Agents & contributors: [AGENTS.md](AGENTS.md) · Branches: [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md) ·
@@ -28,7 +28,7 @@ cd workers/media && python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]
 
 ## Layout
 ```
-apps/desktop/     Tauri shell (src-tauri/) + Svelte UI (src/)
+apps/desktop/     Tauri shell (src-tauri/) + React UI (src/, PanelUI components)
 crates/           core · providers · mcp-host · packs · store
 workers/media/    Python JSON-RPC worker (TTS, STT, FFmpeg)
 packs/            product knowledge as data (rules, schemas, risk guards)

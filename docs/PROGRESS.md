@@ -24,3 +24,4 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-12 08:30 | TF-00009 | released | #19 → #21 → #22 | Docs only.
 - 2026-12-12 09:00 | TF-00010 | in dev | (this PR) | Hardening list 1–9 + TF-00008 notes 3–4; next: test dev, promote to sandbox, tester → release. Then TF-00011.
 - 2026-12-12 12:00 | TF-00012 | in dev | (this PR) | ADR-0008 chat-first studio + personal CLI sessions; backlog re-planned (Studio TF-00013–00017 before the rest of M1). Next: design prototype for user approval, then TF-00013.
+- 2026-12-12 15:30 | TF-00013 | in dev | (this PR) | UI moved to React 19 + Tailwind v4 + PanelUI web (ADR-0009); screens ported 1:1; next: test dev, promote with TF-00012 to sandbox, tester → release.

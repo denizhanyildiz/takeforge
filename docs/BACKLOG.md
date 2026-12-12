@@ -8,13 +8,12 @@ Steps refer to [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md); product shape and model r
 
 ## Studio — chat-first redesign (ADR-0008, planned 2026-12-12) — comes first
 
-Every UI item: prototype approved by the user first, built with the design system, reviewed by the
-UI-designer agent.
+Every UI item: prototype approved by the user first, built from PanelUI web components (ADR-0009).
 
 | TF | Goal | Done when |
 |---|---|---|
 | TF-00012 | ADR-0008: chat-first studio, four model routes (personal CLI sessions), re-plan. | Docs merged; released. |
-| TF-00013 | Design system + logo: tokens (colour, type, spacing, radius, motion, dark theme) in `app.css`, base components, app icon set, `.claude/agents/ui-designer.md` and `.claude/skills/takeforge-design/` written from the approved prototype. | Prototype approved; tokens and icon in the app; agent + skill committed; released. |
+| TF-00013 | UI on React + PanelUI (ADR-0009): Svelte screens ported 1:1 to React 19 + Tailwind v4 + PanelUI web components, ember theme tokens, dark by default, NavRail shell, logo mark (direction A until the user picks), PanelUI skill vendored in `.claude/skills/panelui-web/`, AGENTS.md UI rules. | All screens work as before on PanelUI; check + build green; released. Final logo + app icon set follow the user's pick. |
 | TF-00014 | Studio shell + library: three-area window (library / conversation / stage), library grid of all jobs with thumbnail, status, date and a built-in player for finished videos; Settings → Pipeline moved to *Advanced* with auto-detection of the legacy folder and venv. | No developer path visible on first run; past videos play in the app; released. |
 | TF-00015 | CLI session route (Cargo feature `personal-cli`): detect `claude` / `codex`, install and sign-in buttons (provider's own login), run headless with streamed output into the conversation, cancel, resume; guardrail tests (no credential file access, token env vars scrubbed). | A conversation with Claude Code runs inside Takeforge with no terminal; feature off → route absent; released. |
 | TF-00016 | Takeforge MCP server (stdio) exposing the worker methods as agent tools (new job, save scenario, check, cast, prepare, add clip, assemble) behind the existing validators; wired into CLI sessions; per-tool permission prompts. | The agent creates a job and saves a validated scenario from the chat; the casting gate cannot be skipped; released. |
