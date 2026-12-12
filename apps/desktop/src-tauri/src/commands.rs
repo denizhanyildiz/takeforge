@@ -1,6 +1,7 @@
 //! IPC commands exposed to the UI. Each one has a typed twin in `src/lib/ipc.ts`.
 //! Errors are returned as plain-language strings the UI shows as-is.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -115,6 +116,43 @@ pub async fn save_scenario(
         &state,
         "shorts.save_scenario",
         json!({ "job": job, "scenario": scenario }),
+    )
+    .await
+}
+
+/// Quality report for a job: cast status, AI-slop findings and Veo realism risks.
+#[tauri::command]
+pub async fn check_job(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job: PathBuf,
+) -> Result<Value, String> {
+    call_worker(&app, &state, "shorts.check", json!({ "job": job })).await
+}
+
+/// Every visible entity the user must approve, for the cast form.
+#[tauri::command]
+pub async fn cast_entities(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job: PathBuf,
+) -> Result<Value, String> {
+    call_worker(&app, &state, "shorts.cast", json!({ "job": job })).await
+}
+
+/// Write the approved looks into the scenario and approve the cast.
+#[tauri::command]
+pub async fn save_cast(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job: PathBuf,
+    answers: HashMap<String, String>,
+) -> Result<Value, String> {
+    call_worker(
+        &app,
+        &state,
+        "shorts.save_cast",
+        json!({ "job": job, "answers": answers }),
     )
     .await
 }

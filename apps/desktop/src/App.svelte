@@ -8,16 +8,19 @@
   import Videos from "./screens/Videos.svelte";
   import Topic from "./screens/Topic.svelte";
   import Scenario from "./screens/Scenario.svelte";
+  import Quality from "./screens/Quality.svelte";
+  import Cast from "./screens/Cast.svelte";
 
-  type Screen = "videos" | "settings" | "topic" | "scenario";
+  type Screen = "videos" | "settings" | "topic" | "scenario" | "quality" | "cast";
   let screen = $state<Screen>("videos");
-  /** The job the Scenario screen works on. */
+  /** The job the Scenario, Quality and Cast screens work on. */
   let job = $state<{ path: string; title: string } | null>(null);
 
-  function openScenario(path: string, title: string) {
+  function openJob(path: string, title: string, at: "scenario" | "quality") {
     job = { path, title };
-    screen = "scenario";
+    screen = at;
   }
+  const openScenario = (path: string, title: string) => openJob(path, title, "scenario");
   let info = $state<AppInfo | null>(null);
 
   appInfo().then((i) => (info = i)).catch(() => (info = null));
@@ -38,13 +41,38 @@
         <Topic onCreated={openScenario} onCancel={() => (screen = "videos")} />
       {:else if screen === "scenario" && job}
         {#key job.path}
-          <Scenario job={job.path} title={job.title} onBack={() => (screen = "videos")} />
+          <Scenario
+            job={job.path}
+            title={job.title}
+            onBack={() => (screen = "videos")}
+            onSaved={(title) => job && (job = { ...job, title })}
+            onNext={() => (screen = "quality")}
+          />
+        {/key}
+      {:else if screen === "quality" && job}
+        {#key job.path}
+          <Quality
+            job={job.path}
+            title={job.title}
+            onBack={() => (screen = "videos")}
+            onFixScenario={() => (screen = "scenario")}
+            onOpenCast={() => (screen = "cast")}
+          />
+        {/key}
+      {:else if screen === "cast" && job}
+        {#key job.path}
+          <Cast
+            job={job.path}
+            title={job.title}
+            onBack={() => (screen = "quality")}
+            onApproved={() => (screen = "quality")}
+          />
         {/key}
       {:else}
         <Videos
           onOpenSettings={() => (screen = "settings")}
           onNewVideo={() => (screen = "topic")}
-          onOpenScenario={openScenario}
+          onOpenJob={openJob}
         />
       {/if}
     {/if}

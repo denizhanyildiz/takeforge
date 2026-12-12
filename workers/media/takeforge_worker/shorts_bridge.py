@@ -45,6 +45,13 @@ PROMPT_BLOCKS = (
 #: Upper bound on pasted scenario text; a real scenario is a few kilobytes.
 MAX_SCENARIO_CHARS = 200_000
 
+#: Entity name ``casting.cast_list`` uses for the channel-wide presenter hands. An edited answer
+#: becomes a per-video ``visual_bible["hands"]`` override; the unchanged default is not copied.
+HANDS_DEFAULT_ENTITY = "hands (channel default)"
+
+#: Upper bound on one cast answer (a look is a sentence or two).
+MAX_ANSWER_CHARS = 2_000
+
 _FENCE = re.compile(r"```[ \t]*(?:json|JSON)?[ \t]*\r?\n(.*?)```", re.S)
 
 
@@ -105,6 +112,21 @@ def extract_scenario_json(text: str) -> dict[str, Any]:
     )
 
 
+def scene_prompts(data: dict[str, Any]) -> list[tuple[str, str]]:
+    """``(label, veo_prompt)`` for every scene and the outro, labelled like the legacy reports."""
+    items = [
+        (f"scene {i}", s.get("veo_prompt") or "") for i, s in enumerate(data.get("scenes") or [], 1)
+    ]
+    if data.get("outro"):
+        items.append(("outro", data["outro"].get("veo_prompt") or ""))
+    return items
+
+
+def _entity_word(word: str) -> re.Pattern[str]:
+    """Whole-word match with a plural, the way ``casting`` recognises an entity in a prompt."""
+    return re.compile(rf"\b{re.escape(word)}(?:e?s)?\b", re.I)
+
+
 def describe_validation_error(exc: Exception) -> str:
     """Turn a pydantic ``ValidationError`` (or plain ``ValueError``) into one readable line."""
     errors = getattr(exc, "errors", None)
@@ -133,6 +155,7 @@ class ShortsBridge:
             "save_scenario",
             "check",
             "cast",
+            "save_cast",
             "prepare",
             "brief",
             "add_clip",
@@ -179,17 +202,21 @@ class ShortsBridge:
             {"severity": s, "where": w, "message": m} for s, w, m in slop.slop_findings(data)
         ]
         bible = data.get("visual_bible") or {}
-        items = [
-            (f"scene {i}", s.get("veo_prompt")) for i, s in enumerate(data.get("scenes") or [], 1)
-        ]
-        if data.get("outro"):
-            items.append(("outro", data["outro"].get("veo_prompt")))
         realism = [
             {"where": where, "message": msg}
-            for where, prompt in items
+            for where, prompt in scene_prompts(data)
             for msg in script.lint_veo_prompt(prompt, bible)
         ]
         return findings, realism
+
+    @staticmethod
+    def _write_scenario(job: Path, scenario: dict[str, Any]) -> None:
+        """Keep the current file as ``scenario.prev.json``, then replace it atomically."""
+        current_file = job / "scenario.json"
+        shutil.copyfile(current_file, job / "scenario.prev.json")
+        tmp = job / "scenario.json.tmp"
+        tmp.write_text(json.dumps(scenario, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, current_file)
 
     def _run_stage(self, job: Path, stage: str, fn: Any, *args: Any, **kwargs: Any) -> Any:
         self.server.notify("progress", {"job": str(job), "stage": stage, "state": "started"})
@@ -331,10 +358,7 @@ class ShortsBridge:
             raise BridgeError(
                 f"The scenario does not fit the required shape: {describe_validation_error(exc)}"
             ) from exc
-        shutil.copyfile(current_file, job / "scenario.prev.json")
-        tmp = job / "scenario.json.tmp"
-        tmp.write_text(json.dumps(scenario, indent=2, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, current_file)
+        self._write_scenario(job, scenario)
         findings, realism = self._findings(scenario)
         return {"job": str(job), "scenario": scenario, "slop": findings, "realism": realism}
 
@@ -359,11 +383,91 @@ class ShortsBridge:
         data = self._scenario(job)
         config, casting = self._module("config"), self._module("casting")
         ok, problems = casting.casting_status(data, config.VEO_HANDS)
-        return {
-            "ok": ok,
-            "problems": problems,
-            "entities": casting.cast_list(data, config.VEO_HANDS),
-        }
+        entities = casting.cast_list(data, config.VEO_HANDS)
+        prompts = scene_prompts(data)
+        for row in entities:
+            row.setdefault("scenes", self._scenes_of(casting, row, prompts))
+        return {"ok": ok, "problems": problems, "entities": entities}
+
+    @staticmethod
+    def _scenes_of(casting: Any, row: dict[str, Any], prompts: list[tuple[str, str]]) -> list[str]:
+        """Scene labels whose video prompt shows this entity (every scene for the setting)."""
+        if row["category"] == "setting":
+            return [label for label, _ in prompts]
+        if row["entity"] == HANDS_DEFAULT_ENTITY:
+            return [
+                label
+                for label, prompt in prompts
+                if "hands" in casting.entities_in(prompt).values()
+            ]
+        words = list(casting.entities_in(row["entity"])) or [row["entity"]]
+        patterns = [_entity_word(w) for w in words]
+        return [label for label, prompt in prompts if any(p.search(prompt) for p in patterns)]
+
+    def save_cast(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Write the approved looks into ``visual_bible`` and approve the cast.
+
+        ``answers`` maps each entity of :meth:`cast` to its description. Living beings
+        (``ask_always``) must be answered explicitly; an empty answer for an object keeps its
+        current description. ``casting_confirmed`` is set only when the legacy
+        ``casting.uncovered`` reports nothing missing; otherwise nothing is written and the
+        error lists what is still missing.
+        """
+        job = self._job(params)
+        answers = params.get("answers")
+        if not isinstance(answers, dict):
+            raise BridgeError("Missing 'answers' (one description per cast entry).")
+        data = self._scenario(job)
+        config, casting = self._module("config"), self._module("casting")
+        rows = {row["entity"]: row for row in casting.cast_list(data, config.VEO_HANDS)}
+        unknown = sorted(set(answers) - set(rows))
+        if unknown:
+            raise BridgeError(
+                "These are not in this video's cast (re-open the cast form): " + ", ".join(unknown)
+            )
+
+        bible = dict(data.get("visual_bible") or {})
+        must_decide: list[str] = []
+        for entity, row in rows.items():
+            answer = answers.get(entity)
+            text = answer.strip() if isinstance(answer, str) else ""
+            if len(text) > MAX_ANSWER_CHARS:
+                raise BridgeError(f"The description of '{entity}' is too long; keep it short.")
+            if not text:
+                if row.get("ask_always") and entity != HANDS_DEFAULT_ENTITY:
+                    must_decide.append(entity)
+                continue
+            if entity == HANDS_DEFAULT_ENTITY:
+                if text != (row.get("description") or "").strip():
+                    bible["hands"] = text
+                continue
+            bible[entity] = text
+        if must_decide:
+            raise BridgeError(
+                "You must decide how these look (people and animals are never chosen for you): "
+                + ", ".join(must_decide)
+            )
+
+        updated = {**data, "visual_bible": bible}
+        missing = casting.uncovered(updated, config.VEO_HANDS)
+        if missing:
+            raise BridgeError(
+                "Still missing a description: "
+                + ", ".join(
+                    f"{word} ({info['category']}, {', '.join(info['scenes'])})"
+                    for word, info in missing.items()
+                )
+            )
+        updated["casting_confirmed"] = True
+        try:
+            scenario = self._module("script").validate_scenario(updated)
+        except ValueError as exc:
+            raise BridgeError(
+                f"The cast could not be saved: {describe_validation_error(exc)}"
+            ) from exc
+        self._write_scenario(job, scenario)
+        ok, problems = casting.casting_status(scenario, config.VEO_HANDS)
+        return {"job": str(job), "ok": ok, "problems": problems, "visual_bible": bible}
 
     # ---- heavy methods ---------------------------------------------------
     def prepare(self, params: dict[str, Any]) -> dict[str, Any]:
