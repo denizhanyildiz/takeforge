@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00028** (TF-00011 in progress on its branch; TF-00013–00023 are assigned below; TF-00024–00027 used for fixes/records)
+**Next free TF number: TF-00029** (TF-00011 in progress on its branch; TF-00013–00023 are assigned below; TF-00024–00028 used for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -62,13 +62,31 @@ cast answer).
 4. Measured (debug build, after playing a video): shell 83 MB + WebKit content 107 MB + GPU 74 MB +
    network 12 MB; Python worker 32 MB while warm. A release-build idle figure is still to record.
 5. Partly done: real-pipeline walk in the bundled app covered Library, player, Review and Cast
-   (read-only). Creating a job and saving a scenario/cast in the window remain for the tester.
+   (read-only). Tester (TF-00014 release) walked create → save scenario → approve cast on a temp
+   pipeline copy, both through the worker RPC and in the UI with mocked IPC; still not done in the
+   real window (`tauri dev` reads the user's pipeline.json).
 6. Done: the Scenario prompt is selected from an effect after its box renders.
 7. Done: `list_jobs` sorts newest first (covered by `lists_newest_first_and_skips_non_jobs`).
 
 ### Open notes from TF-00014
 8. On a Finder launch macOS asks for access to the Documents folder; until it is answered the
    library spins, and if it is denied the library looks empty. Show a clear "Allow access" message.
+
+### Tester notes from the TF-00014 release (non-blocking)
+9. `commands::allow_output` only adds to the asset scope: after the engine folder changes in
+   Settings, the old `output/` stays readable until restart; its error is also dropped (`let _`).
+   Use `forbid_directory` on the old root (or rebuild the scope) and log the failure.
+10. `reveal` on Windows passes a canonicalised `\\?\C:\...` path to `explorer /select,`, which may
+    not select the file. Strip the verbatim prefix (e.g. `dunce`) and test on Windows. The button
+    says "Show in Finder" on every OS.
+11. Check that the Tauri asset scope refuses a symlink inside `output/` that points outside it
+    (`reveal_target` already does; the asset protocol was not tested with a real webview).
+12. The stage's `Steps` triggers are focusable buttons that do nothing; at ~1000 px wide the labels
+    "Scenario" and "Review" run together. Make them non-interactive or navigate.
+13. `Message` pulls in `citations` and `thinking-orbs` (~2.2k lines) for one placeholder bubble; most
+    of the Studio chunk's 40 kB gzip. Fine while lazy; revisit with TF-00015.
+14. `shorts.new_job` allows the same unproduced topic twice in a row (the duplicate check only
+    knows produced topics). Warn about open jobs with the same topic.
 
 ## M2 — native text pipeline
 Provider adapters (Anthropic, OpenAI, Gemini with user API keys), OS keychain, rules ported into `packs/`, Rust expanders, response cache, token ledger — replacing the bridge for scenario/brief/check. Split into TF items when M1 is released.
