@@ -292,7 +292,9 @@ mod tests {
     fn casting_confirmed_follows_python_truthiness() {
         let root = temp("truthy");
         let scenario = |v: &str| {
-            format!(r#"{{"topic":"t","title":"T","casting_confirmed":{v},"scenes":[{{"narration":"a"}}]}}"#)
+            format!(
+                r#"{{"topic":"t","title":"T","casting_confirmed":{v},"scenes":[{{"narration":"a"}}]}}"#
+            )
         };
         for (v, expected) in [
             ("true", Step::Narration),
