@@ -33,3 +33,4 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-12 17:30 | TF-00025 | released | #30 → #31 → #33 | Icon set verified.
 - 2026-12-12 17:30 | TF-00026 | in dev | (this PR) | Docs: release record + tester notes; next free TF-00027.
 - 2026-12-12 17:30 | TF-00027 | in dev | (this PR) | CI: macOS jobs were cancelled (macos-14 runner unsupported) → macos-latest, and macOS now runs only for PRs/pushes to release or main (or a manual run) to save Actions minutes; added workflow_dispatch. ci.yml had produced no run before 2026-12-12 ~07:00 UTC; Actions works now (probe verified).
+- 2026-12-12 21:30 | TF-00014 | in dev | (this PR) | Studio shell (conversation + stage with progress), library grid with covers and built-in player, Settings → Video engine with details hidden; tester notes 3/6/7 fixed. Prototype approved by the user.

@@ -41,6 +41,7 @@ pub async fn get_pipeline_settings(state: State<'_, AppState>) -> Result<Pipelin
 /// Save pipeline settings and point the worker at them.
 #[tauri::command]
 pub async fn save_pipeline_settings(
+    app: AppHandle,
     state: State<'_, AppState>,
     settings: PipelineSettings,
 ) -> Result<(), String> {
@@ -56,6 +57,7 @@ pub async fn save_pipeline_settings(
         .worker
         .configure(settings.worker_spec(&state.worker_package_dir))
         .await;
+    allow_output(&app, &settings);
     *state.settings.lock().await = settings;
     Ok(())
 }
@@ -188,6 +190,50 @@ pub async fn list_jobs(state: State<'_, AppState>) -> Result<JobsList, String> {
         .await
         .map_err(|e| format!("Could not read the videos folder: {e}"))?;
     Ok(JobsList { jobs, hint: None })
+}
+
+/// Show a job in the OS file manager (Finder / Explorer), selecting its video when done.
+///
+/// Only folders inside the configured `output/` are accepted (`jobs::reveal_target`).
+#[tauri::command]
+pub async fn reveal_job(state: State<'_, AppState>, job: PathBuf) -> Result<(), String> {
+    let root = state.settings.lock().await.shorts_root.clone();
+    let target = root
+        .and_then(|r| jobs::reveal_target(&r, &job))
+        .ok_or("That video is not in your videos folder.")?;
+    reveal(&target).map_err(|e| format!("Could not open the file manager: {e}"))
+}
+
+/// Ask the OS file manager to show `path`. Spawns and does not wait (no process kept).
+fn reveal(path: &Path) -> std::io::Result<()> {
+    use std::process::Command;
+    let mut cmd = if cfg!(target_os = "macos") {
+        let mut c = Command::new("open");
+        c.arg("-R").arg(path);
+        c
+    } else if cfg!(target_os = "windows") {
+        let mut c = Command::new("explorer");
+        c.arg(format!("/select,{}", path.display()));
+        c
+    } else {
+        let mut c = Command::new("xdg-open");
+        c.arg(path.parent().unwrap_or(path));
+        c
+    };
+    cmd.spawn().map(drop)
+}
+
+/// Let the webview load pictures and videos from the pipeline's `output/` folder.
+///
+/// The asset protocol starts with an empty scope (tauri.conf.json); only this folder is added,
+/// read-only, when settings are loaded or saved.
+pub fn allow_output(app: &AppHandle, settings: &PipelineSettings) {
+    use tauri::Manager;
+    if let Some(root) = &settings.shorts_root {
+        let _ = app
+            .asset_protocol_scope()
+            .allow_directory(root.join("output"), true);
+    }
 }
 
 /// Call a worker method, forwarding its notifications to the UI as `worker-progress` events.

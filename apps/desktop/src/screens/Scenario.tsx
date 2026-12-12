@@ -31,6 +31,15 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedScenario | null>(null);
   const promptBox = useRef<HTMLTextAreaElement>(null);
+  // Set when copying failed: select the prompt once React has rendered its box (an animation
+  // frame right after `setShowPrompt` can run before the commit).
+  const [selectPrompt, setSelectPrompt] = useState(false);
+  useEffect(() => {
+    if (selectPrompt && promptBox.current) {
+      promptBox.current.select();
+      setSelectPrompt(false);
+    }
+  }, [selectPrompt, showPrompt]);
 
   // The screen is keyed by job in App, so this runs once per job.
   useEffect(() => {
@@ -53,7 +62,7 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
       setShowPrompt(true);
       setCopied(false);
       setPromptError("Copying was blocked — the prompt is selected below; press Cmd/Ctrl+C.");
-      requestAnimationFrame(() => promptBox.current?.select());
+      setSelectPrompt(true);
     }
   }
 
@@ -76,7 +85,7 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
 
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-5">
-      <ScreenHeader title="Scenario" subtitle={title} back={{ label: "Videos", onClick: onBack }} />
+      <ScreenHeader title="Scenario" subtitle={title} back={{ label: "Library", onClick: onBack }} />
 
       <Card>
         <Card.Header>

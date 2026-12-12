@@ -112,7 +112,7 @@ export function Topic({ onCreated, onCancel }: Props) {
       <ScreenHeader
         title="New video"
         subtitle="What should the video teach? One how-to topic, in English or Turkish."
-        back={{ label: "Videos", onClick: onCancel }}
+        back={{ label: "Library", onClick: onCancel }}
       />
       <Card>
         <Card.Content>

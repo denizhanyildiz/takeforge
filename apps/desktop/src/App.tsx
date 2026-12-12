@@ -1,93 +1,119 @@
 /**
- * App shell: PanelUI NavRail on the left, the active screen on the right. Screens are switched by
- * state (no router dependency) and each loads its own data when it opens. Owns only navigation
- * state; every call to the core goes through `lib/ipc`.
+ * App shell: PanelUI NavRail (new video, library, recent videos, settings) and the active view —
+ * the Library grid, the Studio (conversation + stage) or Settings. Views are switched by state
+ * (no router). The shell owns the jobs list: it loads once at start and again on Refresh or when
+ * a job changes, never on a timer (PERFORMANCE.md rule 5). Every call to the core goes through
+ * `lib/ipc`.
  */
-import { lazy, Suspense, useEffect, useState } from "react";
-import { FilmIcon, SettingsIcon } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { FilmIcon, PlusIcon, SettingsIcon } from "lucide-react";
 import { NavRail } from "@/components/panelui/nav-rail";
+import { Spinner } from "@/components/panelui/spinner";
 import { LogoMark } from "@/components/Logo";
-import { appInfo, type AppInfo } from "@/lib/ipc";
-import { Videos } from "@/screens/Videos";
+import { appInfo, listJobs, type AppInfo, type JobSummary } from "@/lib/ipc";
+import { STEP_BADGE, stageIndex } from "@/lib/jobs";
+import { Library } from "@/screens/Library";
 
-// Screens other than the home screen load on first use (PERFORMANCE.md rule 6).
+// Views other than the home screen load on first use (PERFORMANCE.md rule 6).
+const Studio = lazy(() => import("@/screens/Studio").then((m) => ({ default: m.Studio })));
+const FinishedStage = lazy(() => import("@/screens/Studio").then((m) => ({ default: m.FinishedStage })));
+const PipelineStage = lazy(() => import("@/screens/Studio").then((m) => ({ default: m.PipelineStage })));
 const Topic = lazy(() => import("@/screens/Topic").then((m) => ({ default: m.Topic })));
 const Scenario = lazy(() => import("@/screens/Scenario").then((m) => ({ default: m.Scenario })));
 const Quality = lazy(() => import("@/screens/Quality").then((m) => ({ default: m.Quality })));
 const Cast = lazy(() => import("@/screens/Cast").then((m) => ({ default: m.Cast })));
-const PipelineSettings = lazy(() =>
-  import("@/screens/PipelineSettings").then((m) => ({ default: m.PipelineSettings })),
-);
+const Settings = lazy(() => import("@/screens/Settings").then((m) => ({ default: m.Settings })));
 
-type Screen = "videos" | "settings" | "topic" | "scenario" | "quality" | "cast";
+/** What the stage shows for the open job. */
+type StageScreen = "topic" | "scenario" | "quality" | "cast" | "job";
 
-/** The job the Scenario, Quality and Cast screens work on. */
-interface OpenJob {
-  path: string;
-  title: string;
+type View =
+  | { kind: "library" }
+  | { kind: "settings" }
+  | { kind: "studio"; screen: StageScreen; job: JobSummary | null };
+
+/** How many recent videos the rail lists. */
+const RECENT = 4;
+
+/** Stand-in summary for a job that was just created and is not in the list yet. */
+function freshJob(path: string, title: string): JobSummary {
+  const id = path.split(/[\\/]/).pop() ?? path;
+  return { id, path, title, step: "scenario", clipsDone: 0, clipsTotal: 0, thumbnail: null, video: null };
 }
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>("videos");
-  const [job, setJob] = useState<OpenJob | null>(null);
+  const [view, setView] = useState<View>({ kind: "library" });
   const [info, setInfo] = useState<AppInfo | null>(null);
+  const [jobs, setJobs] = useState<JobSummary[]>([]);
+  const [hint, setHint] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const loadJobs = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const list = await listJobs();
+      setJobs(list.jobs);
+      setHint(list.hint);
+    } catch (e) {
+      setJobs([]);
+      setError(String(e));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     appInfo().then(setInfo).catch(() => setInfo(null));
-  }, []);
+    void loadJobs();
+  }, [loadJobs]);
 
-  const openJob = (path: string, title: string, at: "scenario" | "quality") => {
-    setJob({ path, title });
-    setScreen(at);
+  const toLibrary = () => {
+    setView({ kind: "library" });
+    void loadJobs();
   };
-  const toVideos = () => setScreen("videos");
+
+  /** Open a job on the stage at the screen that fits its step. */
+  const openJob = (job: JobSummary) => {
+    const screen: StageScreen = job.step === "scenario" ? "scenario" : job.step === "quality" ? "quality" : "job";
+    setView({ kind: "studio", screen, job });
+  };
+
+  const setScreen = (screen: StageScreen) =>
+    setView((v) => (v.kind === "studio" ? { ...v, screen } : v));
 
   let body;
-  if (screen === "settings") {
-    body = <PipelineSettings />;
-  } else if (screen === "topic") {
-    body = <Topic onCreated={(path, title) => openJob(path, title, "scenario")} onCancel={toVideos} />;
-  } else if (screen === "scenario" && job) {
+  if (view.kind === "settings") {
+    body = <Settings onPathsChanged={loadJobs} />;
+  } else if (view.kind === "studio") {
+    // Prefer the job's latest summary, so the stage follows changes once the list reloads.
+    const job = (view.job && jobs.find((j) => j.path === view.job?.path)) ?? view.job;
     body = (
-      <Scenario
-        key={job.path}
-        job={job.path}
-        title={job.title}
-        onBack={toVideos}
-        onSaved={(title) => setJob((j) => (j ? { ...j, title } : j))}
-        onNext={() => setScreen("quality")}
-      />
-    );
-  } else if (screen === "quality" && job) {
-    body = (
-      <Quality
-        key={job.path}
-        job={job.path}
-        title={job.title}
-        onBack={toVideos}
-        onFixScenario={() => setScreen("scenario")}
-        onOpenCast={() => setScreen("cast")}
-      />
-    );
-  } else if (screen === "cast" && job) {
-    body = (
-      <Cast
-        key={job.path}
-        job={job.path}
-        title={job.title}
-        onBack={() => setScreen("quality")}
-        onApproved={() => setScreen("quality")}
+      <StudioView
+        view={{ ...view, job }}
+        onScreen={setScreen}
+        onOpen={openJob}
+        onBack={toLibrary}
+        onChanged={loadJobs}
       />
     );
   } else {
     body = (
-      <Videos
-        onOpenSettings={() => setScreen("settings")}
-        onNewVideo={() => setScreen("topic")}
+      <Library
+        jobs={jobs}
+        hint={hint}
+        error={error}
+        loading={loading}
+        onRefresh={loadJobs}
+        onNewVideo={() => setView({ kind: "studio", screen: "topic", job: null })}
         onOpenJob={openJob}
+        onOpenSettings={() => setView({ kind: "settings" })}
       />
     );
   }
+
+  const openPath = view.kind === "studio" ? view.job?.path : undefined;
 
   return (
     <NavRail.Provider storageKey="takeforge-rail">
@@ -98,16 +124,37 @@ export default function App() {
           </NavRail.Header>
           <NavRail.Content>
             <NavRail.Group label="Studio">
-              <NavRail.Item active={screen !== "settings"} icon={<FilmIcon />} onClick={toVideos}>
-                Videos
+              <NavRail.Item
+                active={view.kind === "studio" && view.job === null}
+                icon={<PlusIcon />}
+                onClick={() => setView({ kind: "studio", screen: "topic", job: null })}
+              >
+                New video
+              </NavRail.Item>
+              <NavRail.Item active={view.kind === "library"} icon={<FilmIcon />} onClick={toLibrary}>
+                Library
               </NavRail.Item>
             </NavRail.Group>
+            {jobs.length > 0 && (
+              <NavRail.Group label="Recent">
+                {jobs.slice(0, RECENT).map((job) => (
+                  <NavRail.Item
+                    key={job.id}
+                    active={openPath === job.path}
+                    icon={<StepDot job={job} />}
+                    onClick={() => openJob(job)}
+                  >
+                    {(job.title || job.id).replace(/^How to /i, "")}
+                  </NavRail.Item>
+                ))}
+              </NavRail.Group>
+            )}
           </NavRail.Content>
           <NavRail.Footer>
             <NavRail.Item
-              active={screen === "settings"}
+              active={view.kind === "settings"}
               icon={<SettingsIcon />}
-              onClick={() => setScreen("settings")}
+              onClick={() => setView({ kind: "settings" })}
             >
               Settings
             </NavRail.Item>
@@ -116,12 +163,104 @@ export default function App() {
           <NavRail.Rail />
         </NavRail>
         <NavRail.Inset>
-          {/* NavRail.Inset is the page's <main>; this is only its scroll area. */}
-          <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
-            <Suspense fallback={null}>{body}</Suspense>
-          </div>
+          <Suspense
+            fallback={
+              <div className="flex flex-1 items-center justify-center text-muted-foreground">
+                <Spinner className="size-5" />
+              </div>
+            }
+          >
+            {body}
+          </Suspense>
         </NavRail.Inset>
       </div>
     </NavRail.Provider>
+  );
+}
+
+/** A small dot in the step's colour role, for the rail. */
+function StepDot({ job }: { job: JobSummary }) {
+  const tone = {
+    secondary: "bg-muted-foreground/50",
+    warning: "bg-warning",
+    info: "bg-info",
+    success: "bg-success",
+  }[STEP_BADGE[job.step].variant];
+  return <span aria-hidden="true" className={`size-2 rounded-full ${tone}`} />;
+}
+
+interface StudioViewProps {
+  view: Extract<View, { kind: "studio" }>;
+  onScreen: (screen: StageScreen) => void;
+  onOpen: (job: JobSummary) => void;
+  onBack: () => void;
+  onChanged: () => void;
+}
+
+/** The studio with the stage content for the open job and screen. */
+function StudioView({ view, onScreen, onOpen, onBack, onChanged }: StudioViewProps) {
+  const { job, screen } = view;
+  const title = job ? job.title || job.id : "New video";
+
+  let stage: number;
+  let content;
+  if (screen === "topic" || !job) {
+    stage = 0;
+    content = (
+      <Topic
+        onCreated={(path, topic) => {
+          onChanged();
+          onOpen(freshJob(path, topic));
+        }}
+        onCancel={onBack}
+      />
+    );
+  } else if (screen === "scenario") {
+    stage = 1;
+    content = (
+      <Scenario
+        key={job.path}
+        job={job.path}
+        title={title}
+        onBack={onBack}
+        onSaved={onChanged}
+        onNext={() => onScreen("quality")}
+      />
+    );
+  } else if (screen === "quality") {
+    stage = 2;
+    content = (
+      <Quality
+        key={job.path}
+        job={job.path}
+        title={title}
+        onBack={onBack}
+        onFixScenario={() => onScreen("scenario")}
+        onOpenCast={() => onScreen("cast")}
+      />
+    );
+  } else if (screen === "cast") {
+    stage = 3;
+    content = (
+      <Cast
+        key={job.path}
+        job={job.path}
+        title={title}
+        onBack={() => onScreen("quality")}
+        onApproved={() => {
+          onChanged();
+          onScreen("quality");
+        }}
+      />
+    );
+  } else {
+    stage = stageIndex(job.step);
+    content = job.step === "done" ? <FinishedStage job={job} /> : <PipelineStage job={job} />;
+  }
+
+  return (
+    <Studio title={title} badge={job ? STEP_BADGE[job.step] : undefined} stage={stage}>
+      {content}
+    </Studio>
   );
 }

@@ -1,0 +1,172 @@
+/**
+ * Library: the home screen. Every job in the videos folder as a 9:16 card with its cover, step and
+ * date; finished videos play in the built-in player, the rest open on the stage where they were
+ * left. The list comes from the shell (`App`), which loads it once and on Refresh — no polling
+ * (PERFORMANCE.md rule 5). Covers load lazily and off-screen cards skip layout (rule 6).
+ */
+import { useMemo, useState } from "react";
+import { FilmIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon } from "lucide-react";
+import { Badge } from "@/components/panelui/badge";
+import { Button } from "@/components/panelui/button";
+import { Chip } from "@/components/panelui/chip";
+import { Input } from "@/components/panelui/input";
+import { Spinner } from "@/components/panelui/spinner";
+import { ErrorText } from "@/components/ScreenHeader";
+import { Player } from "@/components/Player";
+import { fileUrl, type JobSummary } from "@/lib/ipc";
+import { jobDate, STEP_BADGE } from "@/lib/jobs";
+
+interface Props {
+  jobs: JobSummary[];
+  hint: string | null;
+  error: string | null;
+  loading: boolean;
+  onRefresh: () => void;
+  onNewVideo: () => void;
+  onOpenJob: (job: JobSummary) => void;
+  onOpenSettings: () => void;
+}
+
+export function Library({ jobs, hint, error, loading, onRefresh, onNewVideo, onOpenJob, onOpenSettings }: Props) {
+  const [filter, setFilter] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const [playing, setPlaying] = useState<JobSummary | null>(null);
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return jobs.filter((j) => {
+      const done = j.step === "done";
+      const byStep =
+        filter.length === 0 || (filter.includes("done") && done) || (filter.includes("progress") && !done);
+      return byStep && (q === "" || (j.title || j.id).toLowerCase().includes(q));
+    });
+  }, [jobs, filter, query]);
+
+  const open = (job: JobSummary) => (job.video ? setPlaying(job) : onOpenJob(job));
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
+      <section className="mx-auto flex max-w-6xl flex-col gap-5">
+        <header className="flex flex-wrap items-end gap-4">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-2xl font-semibold tracking-tight">Library</h1>
+            <p className="text-muted-foreground">
+              Every Short you made, newest first. Finished ones play here; the rest open where you left off.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onRefresh} loading={loading}>
+              <RefreshCwIcon />
+              Refresh
+            </Button>
+            <Button onClick={onNewVideo} disabled={hint !== null}>
+              <PlusIcon />
+              New video
+            </Button>
+          </div>
+        </header>
+
+        {error ? (
+          <ErrorText>{error}</ErrorText>
+        ) : loading && jobs.length === 0 ? (
+          <div className="flex justify-center py-16 text-muted-foreground">
+            <Spinner className="size-5" />
+          </div>
+        ) : hint || (!loading && jobs.length === 0) ? (
+          <div className="flex flex-col items-start gap-3 rounded-2xl border border-dashed p-6">
+            <p className="text-muted-foreground">
+              {hint ?? "No videos yet. Start one with New video."}
+            </p>
+            {hint && (
+              <Button variant="outline" onClick={onOpenSettings}>
+                Open Settings
+              </Button>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-3">
+              <Chip.Group value={filter} onValueChange={setFilter} aria-label="Show">
+                <Chip value="done">Finished</Chip>
+                <Chip value="progress">In progress</Chip>
+              </Chip.Group>
+              <Input.Group className="ml-auto w-64">
+                <Input.Addon>
+                  <SearchIcon />
+                </Input.Addon>
+                <Input
+                  placeholder="Search titles"
+                  aria-label="Search titles"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </Input.Group>
+            </div>
+            {shown.length === 0 ? (
+              <p className="text-muted-foreground">No videos match.</p>
+            ) : (
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-4">
+                {shown.map((job) => (
+                  <li key={job.id} className="[content-visibility:auto] [contain-intrinsic-size:auto_22rem]">
+                    <JobCard job={job} onOpen={() => open(job)} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </section>
+      <Player job={playing} onClose={() => setPlaying(null)} />
+    </div>
+  );
+}
+
+function JobCard({ job, onOpen }: { job: JobSummary; onOpen: () => void }) {
+  const badge = STEP_BADGE[job.step];
+  const title = job.title || job.id;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="group flex w-full flex-col gap-2 rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <div className="relative aspect-[9/16] w-full overflow-hidden rounded-2xl border bg-muted">
+        {job.thumbnail ? (
+          <img
+            src={fileUrl(job.thumbnail)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="size-full object-cover"
+          />
+        ) : (
+          <div className="flex size-full items-center justify-center">
+            <FilmIcon className="size-6 text-muted-foreground/60" />
+          </div>
+        )}
+        <Badge
+          variant={badge.variant}
+          size="sm"
+          dot={job.step !== "done"}
+          className="absolute left-2 top-2 bg-background/80 backdrop-blur"
+        >
+          {badge.label}
+        </Badge>
+        {job.video && (
+          <span className="absolute inset-0 flex items-center justify-center opacity-0 transition group-hover:bg-black/30 group-hover:opacity-100 group-focus-visible:opacity-100">
+            <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
+              <PlayIcon className="size-5 fill-current" />
+            </span>
+          </span>
+        )}
+      </div>
+      <div className="px-0.5">
+        <p className="line-clamp-2 text-sm font-medium leading-snug">{title}</p>
+        <p className="text-xs text-muted-foreground">
+          {jobDate(job.id)}
+          {job.step === "clips" && job.clipsTotal > 0 && ` · ${job.clipsDone}/${job.clipsTotal} clips`}
+        </p>
+      </div>
+    </button>
+  );
+}
