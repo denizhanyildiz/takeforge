@@ -1,6 +1,6 @@
 /**
- * Takeforge mark: a T with a small play triangle on an ember tile (logo direction A, pending the
- * user's final choice). Colours come from the theme tokens so it follows light and dark mode.
+ * Takeforge mark "Damga": a T with a small play triangle on an ember tile (chosen 2026-12-12; source
+ * of truth `brand/logo.svg`). Colours come from the theme tokens so it follows light and dark mode.
  */
 export function LogoMark({ className = "size-6" }: { className?: string }) {
   return (
@@ -13,7 +13,12 @@ export function LogoMark({ className = "size-6" }: { className?: string }) {
         strokeLinecap="round"
         fill="none"
       />
-      <path d="M41 37l7 4-7 4z" className="fill-primary-foreground" />
+      <path
+        d="M41 37l7 4-7 4z"
+        className="fill-primary-foreground stroke-primary-foreground"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
