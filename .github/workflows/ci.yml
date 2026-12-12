@@ -6,6 +6,8 @@ on:
     branches: [dev, sandbox, release, main]
   push:
     branches: [dev, sandbox, release, main]
+  # Manual re-run from the Actions tab (e.g. after a runner outage).
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -35,7 +37,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, windows-latest]
+        # macos-latest is Apple Silicon; pinned macOS images get retired (macos-14 was, 2026-12).
+        os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -54,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, windows-latest]
+        os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     defaults: { run: { working-directory: workers/media } }
     steps:

@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00027** (TF-00011 in progress on its branch; TF-00013–00023 are assigned below; TF-00024–00026 used for fixes/docs)
+**Next free TF number: TF-00028** (TF-00011 in progress on its branch; TF-00013–00023 are assigned below; TF-00024–00027 used for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
