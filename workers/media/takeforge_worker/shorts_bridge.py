@@ -23,6 +23,7 @@ import re
 import shutil
 import subprocess
 import sys
+import wave
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +52,9 @@ HANDS_DEFAULT_ENTITY = "hands (channel default)"
 
 #: Upper bound on one cast answer (a look is a sentence or two).
 MAX_ANSWER_CHARS = 2_000
+
+#: Loudness samples returned for the narration waveform (the UI resamples them to its width).
+PEAK_COUNT = 600
 
 _FENCE = re.compile(r"```[ \t]*(?:json|JSON)?[ \t]*\r?\n(.*?)```", re.S)
 
@@ -165,6 +169,31 @@ def describe_validation_error(exc: Exception) -> str:
     return "; ".join(parts) or str(exc)
 
 
+def wav_peaks(path: Path, count: int) -> tuple[list[float], float]:
+    """``count`` loudness peaks (0..1, loudest = 1) and the length in seconds of a PCM WAV file.
+
+    Reads the file in blocks so a long recording never sits in memory as Python integers.
+    """
+    with wave.open(str(path), "rb") as wav:
+        frames, rate = wav.getnframes(), wav.getframerate()
+        width = wav.getsampwidth()  # interleaved channels are measured together
+        if width not in (1, 2, 4) or not frames or not rate:
+            raise ValueError("unsupported WAV format")
+        per_peak = max(1, frames // count)
+        peaks: list[float] = []
+        while len(peaks) < count:
+            block = wav.readframes(per_peak)
+            if not block:
+                break
+            samples = memoryview(block).cast({1: "B", 2: "h", 4: "i"}[width])
+            if width == 1:  # 8-bit WAV is unsigned around 128
+                peaks.append(float(max(abs(v - 128) for v in samples)))
+            else:
+                peaks.append(float(max(abs(v) for v in samples)))
+    loudest = max(peaks, default=0.0) or 1.0
+    return [round(p / loudest, 3) for p in peaks], frames / rate
+
+
 class ShortsBridge:
     """Registers ``shorts.*`` methods on a :class:`Server` for one legacy checkout."""
 
@@ -182,6 +211,7 @@ class ShortsBridge:
             "cast",
             "save_cast",
             "prepare",
+            "narration",
             "brief",
             "add_clip",
             "assemble",
@@ -439,11 +469,27 @@ class ShortsBridge:
         data = self._scenario(job)
         config, casting = self._module("config"), self._module("casting")
         ok, problems = casting.casting_status(data, config.VEO_HANDS)
-        entities = casting.cast_list(data, config.VEO_HANDS)
+        entities = self._cast_rows(casting, data, config.VEO_HANDS)
         prompts = scene_prompts(data)
         for row in entities:
             row.setdefault("scenes", self._scenes_of(casting, row, prompts))
         return {"ok": ok, "problems": problems, "entities": entities}
+
+    @staticmethod
+    def _cast_rows(casting: Any, data: dict[str, Any], hands_default: str) -> list[dict[str, Any]]:
+        """The legacy cast list with one hands card.
+
+        A per-video ``visual_bible["hands"]`` override would otherwise appear twice: as the
+        channel-default card and as a plain ``hands`` entry, both writing ``bible["hands"]``.
+        The default card is kept and shows the override as its current look.
+        """
+        rows = list(casting.cast_list(data, hands_default))
+        default = next((r for r in rows if r["entity"] == HANDS_DEFAULT_ENTITY), None)
+        override = next((r for r in rows if r["entity"].lower() == "hands"), None)
+        if default is None or override is None:
+            return rows
+        merged = {**default, "description": override.get("description") or default["description"]}
+        return [merged if r is default else r for r in rows if r is not override]
 
     @staticmethod
     def _scenes_of(casting: Any, row: dict[str, Any], prompts: list[tuple[str, str]]) -> list[str]:
@@ -475,7 +521,7 @@ class ShortsBridge:
             raise BridgeError("Missing 'answers' (one description per cast entry).")
         data = self._scenario(job)
         config, casting = self._module("config"), self._module("casting")
-        rows = {row["entity"]: row for row in casting.cast_list(data, config.VEO_HANDS)}
+        rows = {row["entity"]: row for row in self._cast_rows(casting, data, config.VEO_HANDS)}
         unknown = sorted(set(answers) - set(rows))
         if unknown:
             raise BridgeError(
@@ -499,7 +545,10 @@ class ShortsBridge:
                 if text != (row.get("description") or "").strip():
                     bible["hands"] = text
                 continue
-            bible[entity] = text
+            # The legacy cast list lowercases names ("Setting" → "setting"): write the look back
+            # under the key the scenario already uses instead of adding a second one.
+            key = next((k for k in bible if k.lower() == entity.lower()), entity)
+            bible[key] = text
         if must_decide:
             raise BridgeError(
                 "You must decide how these look (people and animals are never chosen for you): "
@@ -529,10 +578,88 @@ class ShortsBridge:
 
     # ---- heavy methods ---------------------------------------------------
     def prepare(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Kokoro narration + brief. Gates (cast, slop) are enforced by the pipeline."""
+        """Kokoro narration, scene timing and the clip brief (``BRIEF.md`` / ``veo_brief.json``).
+
+        Replays the legacy ``pipeline.prepare`` step by step instead of calling it, because that
+        function prints its gate results and opens a Finder window when it is done. The gates
+        are checked first and reported in plain words; nothing is written when one fails.
+        Progress: ``narration`` (the slow part), then ``brief``.
+        """
         job = self._job(params)
-        result = self._run_stage(job, "prepare", self._module("pipeline").prepare, job)
-        return {"ok": bool(result), "job": str(job)}
+        report = self.check({"job": str(job)})
+        if not report["cast"]["ok"]:
+            raise BridgeError(
+                "Approve the cast first (Review → Cast): " + "; ".join(report["cast"]["problems"])
+            )
+        blocking = [f for f in report["slop"] if f["severity"] == "block"]
+        if blocking:
+            raise BridgeError(
+                "Fix the lines the review marks as blocking before the narration is made: "
+                + "; ".join(f"{f['where']}: {f['message']}" for f in blocking)
+            )
+        data = self._scenario(job)
+        pipeline, tts, brief = (self._module(m) for m in ("pipeline", "tts", "brief"))
+        topic = data.get("topic") or data.get("title") or job.name
+        scenes = pipeline._full_scenes(data, topic)
+        durations = self._run_stage(job, "narration", tts.make_voice, scenes, job)
+        (job / "timing.json").write_text(
+            json.dumps({"scene_durations": durations}, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        self._run_stage(job, "brief", brief.write_brief, job, data, scenes, durations)
+        (job / self._module("config").VEO_DIR).mkdir(exist_ok=True)
+        return self.narration({"job": str(job)})
+
+    def narration(self, params: dict[str, Any]) -> dict[str, Any]:
+        """What the Voice stage shows: scenes with their lines and lengths, and the recording.
+
+        ``ready`` is false until ``prepare`` has run. ``stale`` is true when the scenario was
+        saved after the narration was recorded, so the audio may not match the text any more.
+        """
+        job = self._job(params)
+        data = self._read_scenario_file(job)
+        lines = [s.get("narration") or "" for s in data.get("scenes") or []]
+        cfg = getattr(self._module("config"), "CFG", {}) or {}
+        audio, timing = job / "narration.wav", job / "timing.json"
+        result: dict[str, Any] = {
+            "job": str(job),
+            "voice": cfg.get("voice") or "",
+            "ready": False,
+            "stale": False,
+            "audio": None,
+            "duration": 0.0,
+            "peaks": [],
+            "scenes": [
+                {"index": i, "label": "Hook" if i == 1 else f"Step {i - 1}", "narration": text}
+                for i, text in enumerate(lines, 1)
+            ],
+        }
+        if not (audio.is_file() and timing.is_file()):
+            return result
+        try:
+            durations = json.loads(timing.read_text(encoding="utf-8"))["scene_durations"]
+            peaks, duration = wav_peaks(audio, PEAK_COUNT)
+        except (OSError, ValueError, KeyError, TypeError, wave.Error, EOFError) as exc:
+            raise BridgeError(
+                "The narration files of this video cannot be read. Make the narration again."
+            ) from exc
+        # The outro is appended by the pipeline, so the recording has one scene more.
+        if len(durations) == len(lines) + 1:
+            outro = (data.get("outro") or {}).get("narration") or ""
+            result["scenes"].append({"index": len(lines) + 1, "label": "Outro", "narration": outro})
+        elif len(durations) != len(lines):
+            result["stale"] = True
+        for scene, length in zip(result["scenes"], durations, strict=False):
+            scene["seconds"] = round(float(length), 3)
+        stale = (job / "scenario.json").stat().st_mtime > audio.stat().st_mtime + 1
+        result.update(
+            ready=True,
+            stale=result["stale"] or stale,
+            audio=str(audio),
+            duration=round(duration, 3),
+            peaks=peaks,
+        )
+        return result
 
     def brief(self, params: dict[str, Any]) -> dict[str, Any]:
         """Rebuild BRIEF.md / veo_brief.json and return the per-scene prompt cards."""

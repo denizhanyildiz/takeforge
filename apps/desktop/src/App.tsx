@@ -22,10 +22,11 @@ const Topic = lazy(() => import("@/screens/Topic").then((m) => ({ default: m.Top
 const Scenario = lazy(() => import("@/screens/Scenario").then((m) => ({ default: m.Scenario })));
 const Quality = lazy(() => import("@/screens/Quality").then((m) => ({ default: m.Quality })));
 const Cast = lazy(() => import("@/screens/Cast").then((m) => ({ default: m.Cast })));
+const Voice = lazy(() => import("@/screens/Voice"));
 const Settings = lazy(() => import("@/screens/Settings").then((m) => ({ default: m.Settings })));
 
 /** What the stage shows for the open job. */
-type StageScreen = "topic" | "scenario" | "quality" | "cast" | "job";
+type StageScreen = "topic" | "scenario" | "quality" | "cast" | "voice" | "job";
 
 type View =
   | { kind: "library" }
@@ -76,7 +77,12 @@ export default function App() {
 
   /** Open a job on the stage at the screen that fits its step. */
   const openJob = (job: JobSummary) => {
-    const screen: StageScreen = job.step === "scenario" ? "scenario" : job.step === "quality" ? "quality" : "job";
+    const byStep: Partial<Record<JobSummary["step"], StageScreen>> = {
+      scenario: "scenario",
+      quality: "quality",
+      narration: "voice",
+    };
+    const screen = byStep[job.step] ?? "job";
     setView({ kind: "studio", screen, job });
   };
 
@@ -253,9 +259,17 @@ function StudioView({ view, onScreen, onOpen, onBack, onChanged }: StudioViewPro
         }}
       />
     );
+  } else if (screen === "voice" || job.step === "narration") {
+    stage = 4;
+    content = <Voice key={job.path} job={job.path} onChanged={onChanged} onNext={() => onScreen("job")} />;
   } else {
     stage = stageIndex(job.step);
-    content = job.step === "done" ? <FinishedStage job={job} /> : <PipelineStage job={job} />;
+    content =
+      job.step === "done" ? (
+        <FinishedStage job={job} />
+      ) : (
+        <PipelineStage job={job} onNarration={() => onScreen("voice")} />
+      );
   }
 
   return (

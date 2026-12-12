@@ -9,6 +9,10 @@
 //! a request is running are handed to the caller's callback. The worker's stderr (legacy logs,
 //! FFmpeg output) is forwarded line by line to the log sink; nothing is buffered.
 //!
+//! A long call can be cancelled (`Worker::cancel`): the worker process is killed and the call
+//! returns `WorkerError::Cancelled`. Every legacy step is restartable, so this is safe; the next
+//! request starts a fresh worker.
+//!
 //! When the app quits, the worker's stdin closes; the worker sees EOF and exits on its own, so no
 //! orphaned Python process is left behind.
 
@@ -21,7 +25,7 @@ use serde_json::{json, Value};
 use thiserror::Error;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, Notify};
 
 /// Seconds the worker may stay idle before it exits by itself.
 const IDLE_TIMEOUT_SECS: u32 = 60;
@@ -81,6 +85,9 @@ pub enum WorkerError {
     /// The worker exited before answering a request that is not safe to resend automatically.
     #[error("The media worker restarted before it answered. Nothing was retried automatically; please try again.")]
     Interrupted,
+    /// The user cancelled the call; the worker was stopped.
+    #[error("Cancelled.")]
+    Cancelled,
     /// Pipe I/O failed.
     #[error("Worker I/O error: {0}")]
     Io(#[from] std::io::Error),
@@ -109,6 +116,8 @@ pub struct Worker {
     state: Mutex<State>,
     next_id: AtomicU64,
     log: LogSink,
+    /// Wakes the running call so it can stop the worker (see `cancel`).
+    cancel: Notify,
 }
 
 impl Worker {
@@ -118,6 +127,7 @@ impl Worker {
             state: Mutex::new(State::default()),
             next_id: AtomicU64::new(1),
             log,
+            cancel: Notify::new(),
         }
     }
 
@@ -159,7 +169,15 @@ impl Worker {
                 return Err(WorkerError::Exited);
             }
             let mut received_any = false;
-            return match Self::read_reply(running, id, on_notify, &mut received_any).await {
+            let outcome = tokio::select! {
+                reply = Self::read_reply(running, id, on_notify, &mut received_any) => Some(reply),
+                () = self.cancel.notified() => None,
+            };
+            let Some(reply) = outcome else {
+                state.running = None; // kill_on_drop stops the process and whatever it was doing
+                return Err(WorkerError::Cancelled);
+            };
+            return match reply {
                 Ok(value) => Ok(value),
                 Err(err) => {
                     if matches!(err, WorkerError::Exited | WorkerError::Io(_)) {
@@ -180,6 +198,12 @@ impl Worker {
             };
         }
         Err(WorkerError::Exited)
+    }
+
+    /// Stop the call that is running now, if any, by killing the worker. Does nothing when no
+    /// call is waiting (a cancel is never remembered for a later call).
+    pub fn cancel(&self) {
+        self.cancel.notify_waiters();
     }
 
     async fn ensure_running<'a>(
@@ -341,5 +365,41 @@ mod tests {
             .await
             .expect("ping after restart");
         assert_eq!(pong, json!("pong"));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn cancel_stops_a_call_that_never_answers() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("tf-cancel-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let fake = dir.join("python");
+        std::fs::write(&fake, "#!/bin/sh\nsleep 30\n").expect("script");
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+
+        let worker = Arc::new(Worker::new(Arc::new(|_| {})));
+        worker
+            .configure(Some(WorkerSpec {
+                python: fake,
+                package_dir: dir.clone(),
+                shorts_root: None,
+            }))
+            .await;
+        let call = {
+            let worker = Arc::clone(&worker);
+            tokio::spawn(async move { worker.call("shorts.prepare", json!({}), &|_, _| {}).await })
+        };
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        worker.cancel();
+        let result = tokio::time::timeout(std::time::Duration::from_secs(5), call)
+            .await
+            .expect("cancel returns promptly")
+            .expect("task");
+        assert!(matches!(result, Err(WorkerError::Cancelled)));
+        assert!(
+            worker.state.lock().await.running.is_none(),
+            "worker process dropped"
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 }
