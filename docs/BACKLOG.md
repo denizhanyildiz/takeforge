@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00031** (TF-00011 in progress on its branch; TF-00013–00023 and TF-00030 are assigned below; TF-00024–00029 used for fixes/records)
+**Next free TF number: TF-00031** (TF-00013–00023 and TF-00030 are assigned below; TF-00024–00029 used for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -26,7 +26,7 @@ From TF-00018 on, "screen" means a card or stage panel of the studio (ADR-0008).
 
 | TF | Goal | Done when |
 |---|---|---|
-| TF-00011 | Narration & brief — Prepare with progress events, per-scene audio playback, brief built (`shorts.prepare`, `shorts.brief`). In progress on its branch; worker/Rust parts carry over, its UI lands as a stage panel. | Prepare runs from the app with visible progress and cancel (terminate worker); audio plays; released. |
+| TF-00011 | Voice stage — make the narration and brief from the app (`shorts.prepare`, replayed step by step so no Finder window opens; gates reported in plain words), progress by part and elapsed time, cancel (worker killed), timeline with scenes over the waveform, per-scene playback, stale warning when the script changed afterwards (`shorts.narration`). | Prepare runs from the app with visible progress and cancel (terminate worker); audio plays; released. |
 | TF-00018 | Clip cards — per-scene full Veo prompt with Copy, target length, filename, persistent "NEW Gemini chat per scene" hint, optional open-in-browser link (never automated). | All cards render from `veo_brief.json`; copy works in the app window; released. |
 | TF-00019 | Clip import — drag & drop onto scene cards, auto-split of merged Gemini videos with a thumbnail strip of the kept segment (`shorts.add_clip`). | Clips import without a terminal; missing scenes highlighted; released. |
 | TF-00020 | Assemble & preview — progress per stage, built-in player (`shorts.assemble`); result appears in the library. | Final `video.mp4` plays in the app; released. |
@@ -51,11 +51,13 @@ undescribed — and `prepare` re-checks the full legacy gate; a Rust copy of the
 TF-00010 also fixed TF-00008 tester notes 3 (temp file left on a failed write) and 4 (non-string
 cast answer).
 
-### Open tester notes (fix with the next worker change, e.g. TF-00011)
-1. `shorts_bridge.py` cast form: a scenario with a `visual_bible["hands"]` override shows two hands
-   cards that both write `bible["hands"]` (the later one wins).
-2. `shorts_bridge.py` cast form: a bible key spelled `Setting` is returned as `setting`, so saving
-   adds a second `setting` key.
+### Tester notes 1–2 (cast form) — resolved in TF-00011
+1. ~~A `visual_bible["hands"]` override showed two hands cards~~ — one card, showing the override.
+2. ~~A bible key spelled `Setting` was saved as a second `setting` key~~ — the existing key is kept.
+
+### Notes from TF-00011
+15. Cancel kills the Python worker only. Narration has no child processes, but assembly runs
+    FFmpeg: TF-00020 must stop its children too (process group / job object) before it offers Cancel.
 
 ### Tester notes from the TF-00012/13/24/25 release — resolved in TF-00014
 3. Done: `Quality.tsx` re-check keeps only the newest reply and ignores replies after unmount
