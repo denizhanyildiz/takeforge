@@ -119,6 +119,7 @@
   {#if saved}
     <div class="step saved" aria-live="polite">
       <h3 class="ok">Saved: {saved.scenario.title || "Untitled"}</h3>
+      {#if saved.topic_warning}<p class="warn">{saved.topic_warning}</p>{/if}
       {#if saved.scenario.verified_steps?.steps?.length}
         <p class="muted">Verified steps</p>
         <ol>
@@ -168,6 +169,7 @@
   .muted { opacity: 0.7; }
   .error { color: #c0392b; white-space: pre-wrap; }
   .ok { color: #2e9e5b; }
+  .warn { color: #b9770e; }
   .findings { padding-left: 1.1rem; }
   .findings li { margin: 0.25rem 0; }
   .findings li.bad { color: #c0392b; }

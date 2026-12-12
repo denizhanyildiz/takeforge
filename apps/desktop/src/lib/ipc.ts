@@ -110,6 +110,8 @@ export interface SavedScenario {
   scenario: Scenario;
   slop: SlopFinding[];
   realism: RealismFinding[];
+  /** Set when the pasted scenario was written for a different subject than the job topic. */
+  topic_warning?: string | null;
 }
 
 export const checkTopic = (topic: string) => invoke<TopicCheck>("check_topic", { topic });

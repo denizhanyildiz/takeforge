@@ -44,6 +44,11 @@ pub async fn save_pipeline_settings(
     state: State<'_, AppState>,
     settings: PipelineSettings,
 ) -> Result<(), String> {
+    // One critical section for file + worker + stored copy, so two saves cannot interleave and
+    // leave the worker pointed at other paths than the stored settings. A dedicated lock (not the
+    // settings mutex) keeps readers such as `list_jobs` responsive while `configure` waits for a
+    // running worker call to finish.
+    let _saving = state.settings_save.lock().await;
     settings
         .save(&state.settings_path)
         .map_err(|e| format!("Could not save settings: {e}"))?;
