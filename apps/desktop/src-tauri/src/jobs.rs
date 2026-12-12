@@ -60,7 +60,19 @@ pub struct JobSummary {
     pub clips_done: usize,
     /// Clips needed (scenes + outro).
     pub clips_total: usize,
+    /// Cover picture the pipeline wrote (`thumbnail_1.png`, …), if any.
+    pub thumbnail: Option<PathBuf>,
+    /// Final video, once the job is done.
+    pub video: Option<PathBuf>,
 }
+
+/// Cover pictures the legacy pipeline may write, in order of preference.
+const THUMBNAILS: [&str; 4] = [
+    "thumbnail_1.png",
+    "thumbnail.png",
+    "thumbnail_1.jpg",
+    "thumbnail.jpg",
+];
 
 /// List the jobs of the pipeline at `shorts_root`, newest first.
 ///
@@ -136,6 +148,11 @@ pub fn summarize(dir: &Path, clip_dir: &str) -> Option<JobSummary> {
         t if t.is_empty() || t == PLACEHOLDER_TITLE => text_of(&scenario, "topic"),
         t => t,
     };
+    let thumbnail = THUMBNAILS
+        .iter()
+        .map(|name| dir.join(name))
+        .find(|p| p.is_file());
+    let video = (step == Step::Done).then(|| dir.join("video.mp4"));
     Some(JobSummary {
         id: dir.file_name()?.to_string_lossy().into_owned(),
         path: dir.to_path_buf(),
@@ -143,7 +160,23 @@ pub fn summarize(dir: &Path, clip_dir: &str) -> Option<JobSummary> {
         step,
         clips_done,
         clips_total,
+        thumbnail,
+        video,
     })
+}
+
+/// What "Show in Finder" selects for `job`: its video if there is one, else the job folder.
+///
+/// `None` unless `job` is a folder directly inside `<shorts_root>/output`, after resolving
+/// links and `..`, so the UI can never make the shell open an arbitrary path.
+pub fn reveal_target(shorts_root: &Path, job: &Path) -> Option<PathBuf> {
+    let output = shorts_root.join("output").canonicalize().ok()?;
+    let job = job.canonicalize().ok()?;
+    if !job.is_dir() || job.parent() != Some(output.as_path()) {
+        return None;
+    }
+    let video = job.join("video.mp4");
+    Some(if video.is_file() { video } else { job })
 }
 
 /// The clip folder name from the pipeline's `settings.json` (`veo_clip_dir`).
@@ -334,6 +367,38 @@ mod tests {
         let ids: Vec<String> = list_jobs(&root).into_iter().map(|j| j.id).collect();
         assert_eq!(ids, ["20261205-0000_new", "20261201-0000_old"]);
         assert!(list_jobs(&root.join("missing")).is_empty());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn reports_thumbnail_and_video_when_present() {
+        let root = temp("media");
+        let d = job(
+            &root,
+            "20260101-0000_a",
+            r#"{"title":"A","scenes":[{"narration":"x"}]}"#,
+        );
+        let s = summarize(&d, DEFAULT_CLIP_DIR).expect("summary");
+        assert_eq!((s.thumbnail, s.video), (None, None));
+        touch(d.join("thumbnail_1.png"));
+        touch(d.join("video.mp4"));
+        let s = summarize(&d, DEFAULT_CLIP_DIR).expect("summary");
+        assert_eq!(s.thumbnail, Some(d.join("thumbnail_1.png")));
+        assert_eq!(s.video, Some(d.join("video.mp4")));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn reveal_only_inside_output() {
+        let root = temp("reveal");
+        let d = job(&root, "20260101-0000_a", "{}");
+        let d = d.canonicalize().expect("canon");
+        assert_eq!(reveal_target(&root, &d), Some(d.clone()));
+        touch(d.join("video.mp4"));
+        assert_eq!(reveal_target(&root, &d), Some(d.join("video.mp4")));
+        assert_eq!(reveal_target(&root, &root), None);
+        assert_eq!(reveal_target(&root, &d.join("..").join("..")), None);
+        assert_eq!(reveal_target(&root, &d.join("video.mp4")), None);
         let _ = std::fs::remove_dir_all(root);
     }
 }
