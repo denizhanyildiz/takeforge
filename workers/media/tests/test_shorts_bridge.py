@@ -22,6 +22,7 @@ from takeforge_worker.shorts_bridge import (
     describe_validation_error,
     extract_scenario_json,
     similar_topics,
+    topic_mismatch,
 )
 
 PRODUCED = [
@@ -372,7 +373,9 @@ def test_scenario_prompt_and_save_against_real_pipeline(tmp_path):
     assert "Accuracy rules" in text and "Physical realism rules" in text
     assert text.count("Accuracy rules") == 1
     result = saved["result"]
-    assert result["scenario"]["title"] and set(result) == {"job", "scenario", "slop", "realism"}
+    assert result["scenario"]["title"]
+    assert set(result) == {"job", "scenario", "slop", "realism", "topic_warning"}
+    assert result["topic_warning"] is None  # same subject: no heads-up
     assert (job / "scenario.prev.json").is_file()
     assert invalid["error"]["code"] == -32000
     assert "Not enough scenes" in invalid["error"]["message"]
@@ -485,3 +488,37 @@ def test_cast_and_save_cast_against_real_pipeline(tmp_path):
     assert written["casting_confirmed"] is True and written["visual_bible"]["dog"]
     assert (job / "scenario.prev.json").is_file()
     assert check["result"]["cast"]["ok"] is True
+
+
+def test_topic_mismatch_warns_only_for_unrelated_subjects():
+    job = "How to poach an egg"
+    same = {"topic": "how to poach eggs", "title": "How to Poach an Egg"}
+    assert topic_mismatch(job, same) is None
+    assert topic_mismatch(job, {"title": "How to ..."}) is None
+    assert topic_mismatch("", {"topic": "How to tie a tie"}) is None
+    warning = topic_mismatch(job, {"topic": "How to tie a tie", "title": "How to Tie a Tie"})
+    assert warning and "How to tie a tie" in warning and job in warning
+
+
+def test_save_scenario_returns_topic_warning_but_still_saves(fake_bridge):
+    bridge, job = fake_bridge
+    pasted = {**GOOD_SCENARIO, "topic": "How to tie a tie", "title": "How to Tie a Tie"}
+    result = bridge.save_scenario({"job": str(job), "scenario": json.dumps(pasted)})
+    assert result["topic_warning"]
+    assert json.loads((job / "scenario.json").read_text())["topic"] == "How to poach an egg"
+
+
+@pytest.mark.parametrize("content", ["{not json", "[1, 2]", b"\xff\xfe\x00bad"])
+def test_damaged_scenario_file_gives_plain_message(fake_bridge, content):
+    bridge, job = fake_bridge
+    target = job / "scenario.json"
+    if isinstance(content, bytes):
+        target.write_bytes(content)
+    else:
+        target.write_text(content)
+    for call in (bridge.scenario_prompt, bridge.check):
+        with pytest.raises(BridgeError) as info:
+            call({"job": str(job)})
+        message = str(info.value)
+        assert "damaged" in message
+        assert "Error" not in message.split(":")[0]  # no Python class prefix

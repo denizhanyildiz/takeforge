@@ -79,9 +79,11 @@ pub fn list_jobs(shorts_root: &Path) -> Vec<JobSummary> {
         .collect();
     // Folder names start with a sortable timestamp, so name order is creation order.
     dirs.sort_unstable_by(|a, b| b.file_name().cmp(&a.file_name()));
-    dirs.truncate(MAX_JOBS);
+    // Cap after skipping unreadable scenarios, so broken folders never push real jobs out of
+    // the list. `take` stops reading folders once the cap is reached.
     dirs.iter()
         .filter_map(|d| summarize(d, &clip_dir))
+        .take(MAX_JOBS)
         .collect()
 }
 
@@ -106,10 +108,12 @@ pub fn summarize(dir: &Path, clip_dir: &str) -> Option<JobSummary> {
         .count();
 
     let written = !scenes.is_empty() && scenes.iter().all(|s| !text_of(s, "narration").is_empty());
-    let cast_ok = scenario
-        .get("casting_confirmed")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
+    // The legacy gate is `if not data.get("casting_confirmed")`: mirror Python truthiness.
+    // The "every visible entity described" half of that gate is kept true by the app itself:
+    // `shorts.save_scenario` clears the approval and `shorts.save_cast` sets it only when
+    // nothing is undescribed. Re-implementing the entity lexicon here would drift from
+    // `casting.py`; `prepare` re-checks the full gate before it runs.
+    let cast_ok = scenario.get("casting_confirmed").is_some_and(truthy);
 
     let step = if dir.join("video.mp4").is_file() {
         Step::Done
@@ -155,6 +159,18 @@ fn clip_dir_name(shorts_root: &Path) -> String {
             !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\'])
         })
         .unwrap_or_else(|| DEFAULT_CLIP_DIR.to_owned())
+}
+
+/// Python truthiness of a JSON value (`bool(x)` after `json.loads`).
+fn truthy(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
+        Value::String(s) => !s.is_empty(),
+        Value::Array(a) => !a.is_empty(),
+        Value::Object(o) => !o.is_empty(),
+    }
 }
 
 fn text_of(v: &Value, key: &str) -> String {
@@ -269,6 +285,40 @@ mod tests {
         assert_eq!(clip_dir_name(&root), DEFAULT_CLIP_DIR);
         std::fs::remove_file(root.join("settings.json")).expect("rm");
         assert_eq!(clip_dir_name(&root), DEFAULT_CLIP_DIR);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn casting_confirmed_follows_python_truthiness() {
+        let root = temp("truthy");
+        let scenario = |v: &str| {
+            format!(r#"{{"topic":"t","title":"T","casting_confirmed":{v},"scenes":[{{"narration":"a"}}]}}"#)
+        };
+        for (v, expected) in [
+            ("true", Step::Narration),
+            ("1", Step::Narration),
+            ("\"yes\"", Step::Narration),
+            ("false", Step::Quality),
+            ("0", Step::Quality),
+            ("\"\"", Step::Quality),
+            ("null", Step::Quality),
+        ] {
+            let d = job(&root, "20261204-0000_t", &scenario(v));
+            assert_eq!(step(&d), expected, "casting_confirmed = {v}");
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn cap_applies_after_skipping_broken_jobs() {
+        let root = temp("cap");
+        // MAX_JOBS broken folders newer than one real job: the real job must still be listed.
+        for i in 0..MAX_JOBS {
+            job(&root, &format!("20261231-{i:04}_broken"), "{not json");
+        }
+        job(&root, "20261201-0000_real", WRITTEN);
+        let ids: Vec<String> = list_jobs(&root).into_iter().map(|j| j.id).collect();
+        assert_eq!(ids, ["20261201-0000_real"]);
         let _ = std::fs::remove_dir_all(root);
     }
 

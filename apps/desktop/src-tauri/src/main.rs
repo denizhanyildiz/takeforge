@@ -23,6 +23,8 @@ use worker::Worker;
 /// State shared by all commands. Holds no heavy resources: the worker starts on demand.
 pub struct AppState {
     settings: Mutex<PipelineSettings>,
+    /// Serialises `save_pipeline_settings` (file write + worker reconfigure + stored copy).
+    settings_save: Mutex<()>,
     settings_path: PathBuf,
     worker: Worker,
     worker_package_dir: PathBuf,
@@ -53,6 +55,7 @@ fn main() {
             tauri::async_runtime::block_on(worker.configure(spec));
             app.manage(AppState {
                 settings: Mutex::new(settings),
+                settings_save: Mutex::new(()),
                 settings_path,
                 worker,
                 worker_package_dir: package_dir,
