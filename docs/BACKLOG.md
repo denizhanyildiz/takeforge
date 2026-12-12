@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00031** (TF-00013–00023 and TF-00030 are assigned below; TF-00024–00029 used for fixes/records)
+**Next free TF number: TF-00032** (TF-00013–00023 and TF-00030 are assigned below; TF-00024–00029 and TF-00031 used for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -55,7 +55,17 @@ cast answer).
 1. ~~A `visual_bible["hands"]` override showed two hands cards~~ — one card, showing the override.
 2. ~~A bible key spelled `Setting` was saved as a second `setting` key~~ — the existing key is kept.
 
-### Notes from TF-00011
+### Notes from TF-00011 and its tester (16–22 resolved in TF-00031)
+16. ~~Damaged values in timing.json gave a raw Python error~~ — plain "make it again" message.
+17. ~~A WAV cut off after its header passed as full length~~ — refused as unreadable.
+18. ~~Cancel could stop a light call, or miss a long job queued behind one~~ — only long jobs are
+    cancelled; a cancel waits for a queued long job and is forgotten when the next one starts.
+19. While a long job runs, other worker calls (Review/Cast checks) wait for the single worker.
+    Accepted for M1 (one Python process by design, PERFORMANCE.md); the list is read in Rust.
+20. ~~A failure was lost when the Voice screen was left during the run~~ — shown on return, once.
+21. ~~"The script changed" after only re-saving the cast~~ — compares the recorded words
+    (`narration_lines.json`); older recordings fall back to file times.
+22. ~~Make again with clips gave no warning~~ — asks first, saying the clip lengths may change.
 15. Cancel kills the Python worker only. Narration has no child processes, but assembly runs
     FFmpeg: TF-00020 must stop its children too (process group / job object) before it offers Cancel.
 

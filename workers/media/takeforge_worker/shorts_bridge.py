@@ -53,6 +53,10 @@ HANDS_DEFAULT_ENTITY = "hands (channel default)"
 #: Upper bound on one cast answer (a look is a sentence or two).
 MAX_ANSWER_CHARS = 2_000
 
+#: Sidecar written by ``prepare``: the lines that were read aloud, so ``narration`` can tell
+#: whether the words changed since (a re-saved cast changes the file, not the words).
+NARRATION_LINES = "narration_lines.json"
+
 #: Loudness samples returned for the narration waveform (the UI resamples them to its width).
 PEAK_COUNT = 600
 
@@ -169,6 +173,12 @@ def describe_validation_error(exc: Exception) -> str:
     return "; ".join(parts) or str(exc)
 
 
+def narration_lines(data: dict[str, Any]) -> list[str]:
+    """The words the narration reads, scene by scene, then the outro."""
+    lines = [str(s.get("narration") or "") for s in data.get("scenes") or []]
+    return [*lines, str((data.get("outro") or {}).get("narration") or "")]
+
+
 def wav_peaks(path: Path, count: int) -> tuple[list[float], float]:
     """``count`` loudness peaks (0..1, loudest = 1) and the length in seconds of a PCM WAV file.
 
@@ -181,15 +191,20 @@ def wav_peaks(path: Path, count: int) -> tuple[list[float], float]:
             raise ValueError("unsupported WAV format")
         per_peak = max(1, frames // count)
         peaks: list[float] = []
+        read = 0
         while len(peaks) < count:
             block = wav.readframes(per_peak)
             if not block:
                 break
+            read += len(block) // (width * wav.getnchannels())
             samples = memoryview(block).cast({1: "B", 2: "h", 4: "i"}[width])
             if width == 1:  # 8-bit WAV is unsigned around 128
                 peaks.append(float(max(abs(v - 128) for v in samples)))
             else:
                 peaks.append(float(max(abs(v) for v in samples)))
+    # The header promises `frames`; a file cut off after it must not pass for the full length.
+    if read < min(frames, per_peak * count) * 0.98:
+        raise ValueError("WAV data is shorter than its header says")
     loudest = max(peaks, default=0.0) or 1.0
     return [round(p / loudest, 3) for p in peaks], frames / rate
 
@@ -606,6 +621,9 @@ class ShortsBridge:
             json.dumps({"scene_durations": durations}, indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
+        (job / NARRATION_LINES).write_text(
+            json.dumps(narration_lines(data), indent=2, ensure_ascii=False), encoding="utf-8"
+        )
         self._run_stage(job, "brief", brief.write_brief, job, data, scenes, durations)
         (job / self._module("config").VEO_DIR).mkdir(exist_ok=True)
         return self.narration({"job": str(job)})
@@ -637,29 +655,41 @@ class ShortsBridge:
         if not (audio.is_file() and timing.is_file()):
             return result
         try:
-            durations = json.loads(timing.read_text(encoding="utf-8"))["scene_durations"]
+            raw = json.loads(timing.read_text(encoding="utf-8"))["scene_durations"]
+            durations = [float(length) for length in raw]
             peaks, duration = wav_peaks(audio, PEAK_COUNT)
         except (OSError, ValueError, KeyError, TypeError, wave.Error, EOFError) as exc:
             raise BridgeError(
                 "The narration files of this video cannot be read. Make the narration again."
             ) from exc
         # The outro is appended by the pipeline, so the recording has one scene more.
+        stale = False
         if len(durations) == len(lines) + 1:
             outro = (data.get("outro") or {}).get("narration") or ""
             result["scenes"].append({"index": len(lines) + 1, "label": "Outro", "narration": outro})
         elif len(durations) != len(lines):
-            result["stale"] = True
+            stale = True
         for scene, length in zip(result["scenes"], durations, strict=False):
-            scene["seconds"] = round(float(length), 3)
-        stale = (job / "scenario.json").stat().st_mtime > audio.stat().st_mtime + 1
+            scene["seconds"] = round(length, 3)
+        stale = stale or self._words_changed(job, data, audio)
         result.update(
             ready=True,
-            stale=result["stale"] or stale,
+            stale=stale,
             audio=str(audio),
             duration=round(duration, 3),
             peaks=peaks,
         )
         return result
+
+    @staticmethod
+    def _words_changed(job: Path, data: dict[str, Any], audio: Path) -> bool:
+        """Whether the lines differ from the recorded ones (by the sidecar; recordings made
+        before it existed fall back to "scenario saved after the recording")."""
+        try:
+            recorded = json.loads((job / NARRATION_LINES).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return (job / "scenario.json").stat().st_mtime > audio.stat().st_mtime + 1
+        return recorded != narration_lines(data)
 
     def brief(self, params: dict[str, Any]) -> dict[str, Any]:
         """Rebuild BRIEF.md / veo_brief.json and return the per-scene prompt cards."""

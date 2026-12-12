@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { MicIcon, PauseIcon, PlayIcon, RotateCcwIcon, XIcon } from "lucide-react";
 import { Alert } from "@/components/panelui/alert";
+import { AlertDialog } from "@/components/panelui/alert-dialog";
 import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
 import { Frame } from "@/components/panelui/frame";
@@ -21,10 +22,12 @@ import { Timeline } from "@/components/panelui/timeline";
 import { ErrorText } from "@/components/ScreenHeader";
 import { Loading } from "@/screens/Studio";
 import { CANCELLED, cancelJob, fileUrl, narration, prepareJob, type Narration } from "@/lib/ipc";
-import { runHeavy, useHeavyRun, type HeavyRun } from "@/lib/heavy";
+import { runHeavy, takeFailure, useHeavyRun, type HeavyRun } from "@/lib/heavy";
 
 interface Props {
   job: string;
+  /** Clips already imported: making the narration again changes the lengths they were made for. */
+  clipsDone: number;
   /** The job's files changed (narration made): refresh the jobs list. */
   onChanged: () => void;
   /** Go on to the Clips stage. */
@@ -33,10 +36,20 @@ interface Props {
 
 const secs = (s: number) => `${s.toFixed(1)} s`;
 
-export default function Voice({ job, onChanged, onNext }: Props) {
+export default function Voice({ job, clipsDone, onChanged, onNext }: Props) {
   const run = useHeavyRun();
   const [data, setData] = useState<Narration | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // A run that failed while this screen was closed still says why when it opens again.
+  const [error, setError] = useState<string | null>(() => takeFailure(job, "narration"));
+  const [confirmAgain, setConfirmAgain] = useState(false);
+  // A run outlives the screen: only a screen that is still open may take its failure message.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
   // Changes after every new recording so the audio element does not replay a cached file.
   const [version, setVersion] = useState(0);
 
@@ -51,16 +64,31 @@ export default function Voice({ job, onChanged, onNext }: Props) {
   const busy = run !== null;
   const mine = run?.job === job;
 
+  // Opened while a run was going: when it ends, pick up its result or why it failed.
+  const wasMine = useRef(mine);
+  useEffect(() => {
+    if (wasMine.current && !mine) {
+      const failure = takeFailure(job, "narration");
+      if (failure) setError(failure);
+      load();
+    }
+    wasMine.current = mine;
+  }, [mine, job, load]);
+
   const make = () => {
     setError(null);
-    runHeavy(job, "narration", () => prepareJob(job))
+    runHeavy(job, "narration", () => prepareJob(job), CANCELLED)
       .then((n) => {
         setData(n);
         setVersion((v) => v + 1);
         onChanged();
       })
       .catch((e) => {
-        if (String(e) !== CANCELLED) setError(String(e));
+        if (!open.current) return; // the next Voice screen for this job shows it
+        if (String(e) !== CANCELLED) {
+          setError(String(e));
+          takeFailure(job, "narration"); // shown here; do not show it again on the next visit
+        }
         load();
       });
   };
@@ -107,7 +135,7 @@ export default function Voice({ job, onChanged, onNext }: Props) {
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
-          <Button variant="secondary" onClick={make} disabled={busy}>
+          <Button variant="secondary" onClick={() => (clipsDone > 0 ? setConfirmAgain(true) : make())} disabled={busy}>
             <RotateCcwIcon />
             Make again
           </Button>
@@ -124,6 +152,27 @@ export default function Voice({ job, onChanged, onNext }: Props) {
       {blocked && <p className="text-sm text-muted-foreground">{blocked}</p>}
       {error && <ErrorText>{error}</ErrorText>}
       {data.audio && <Listen key={version} data={data} src={`${fileUrl(data.audio)}?v=${version}`} />}
+      <AlertDialog open={confirmAgain} onOpenChange={setConfirmAgain}>
+        <AlertDialog.Content tone="warning">
+          <AlertDialog.Title>Make the narration again?</AlertDialog.Title>
+          <AlertDialog.Description>
+            {clipsDone} {clipsDone === 1 ? "clip was" : "clips were"} made for the current scene lengths. A new
+            recording can change them, so check the clip lengths on the Clips stage afterwards. The clips
+            themselves are kept.
+          </AlertDialog.Description>
+          <AlertDialog.Footer>
+            <AlertDialog.Cancel />
+            <AlertDialog.Action
+              onClick={() => {
+                setConfirmAgain(false);
+                make();
+              }}
+            >
+              Make again
+            </AlertDialog.Action>
+          </AlertDialog.Footer>
+        </AlertDialog.Content>
+      </AlertDialog>
     </div>
   );
 }

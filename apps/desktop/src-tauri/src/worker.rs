@@ -18,7 +18,7 @@
 
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use serde_json::{json, Value};
@@ -40,6 +40,9 @@ const NON_IDEMPOTENT: &[&str] = &[
     "shorts.prepare",
     "shorts.assemble",
 ];
+
+/// Long media steps that `Worker::cancel` may stop. Light calls are never cancelled.
+const CANCELLABLE: &[&str] = &["shorts.prepare", "shorts.add_clip", "shorts.assemble"];
 
 /// Whether `method` may be resent after the worker exited without answering.
 fn safe_to_resend(method: &str) -> bool {
@@ -116,8 +119,13 @@ pub struct Worker {
     state: Mutex<State>,
     next_id: AtomicU64,
     log: LogSink,
-    /// Wakes the running call so it can stop the worker (see `cancel`).
+    /// Wakes the running long call so it can stop the worker (see `cancel`).
     cancel: Notify,
+    /// A cancel arrived for the current long job; consumed when that job reaches the worker
+    /// (it may still be queued behind a light call). Cleared by `begin_long_job`.
+    cancel_pending: AtomicBool,
+    /// A long call is reading the worker's reply right now.
+    long_running: AtomicBool,
 }
 
 impl Worker {
@@ -128,6 +136,8 @@ impl Worker {
             next_id: AtomicU64::new(1),
             log,
             cancel: Notify::new(),
+            cancel_pending: AtomicBool::new(false),
+            long_running: AtomicBool::new(false),
         }
     }
 
@@ -169,13 +179,30 @@ impl Worker {
                 return Err(WorkerError::Exited);
             }
             let mut received_any = false;
-            let outcome = tokio::select! {
-                reply = Self::read_reply(running, id, on_notify, &mut received_any) => Some(reply),
-                () = self.cancel.notified() => None,
-            };
-            let Some(reply) = outcome else {
-                state.running = None; // kill_on_drop stops the process and whatever it was doing
-                return Err(WorkerError::Cancelled);
+            let reply = if CANCELLABLE.contains(&method) {
+                // Register for the wake-up before looking at the flag, so a cancel that lands
+                // in between is never lost.
+                let woken = self.cancel.notified();
+                tokio::pin!(woken);
+                woken.as_mut().enable();
+                self.long_running.store(true, Ordering::SeqCst);
+                let outcome = if self.cancel_pending.swap(false, Ordering::SeqCst) {
+                    None
+                } else {
+                    tokio::select! {
+                        reply = Self::read_reply(running, id, on_notify, &mut received_any) => Some(reply),
+                        () = &mut woken => None,
+                    }
+                };
+                self.long_running.store(false, Ordering::SeqCst);
+                let Some(reply) = outcome else {
+                    self.cancel_pending.store(false, Ordering::SeqCst);
+                    state.running = None; // kill_on_drop stops the process and its work
+                    return Err(WorkerError::Cancelled);
+                };
+                reply
+            } else {
+                Self::read_reply(running, id, on_notify, &mut received_any).await
             };
             return match reply {
                 Ok(value) => Ok(value),
@@ -200,10 +227,20 @@ impl Worker {
         Err(WorkerError::Exited)
     }
 
-    /// Stop the call that is running now, if any, by killing the worker. Does nothing when no
-    /// call is waiting (a cancel is never remembered for a later call).
+    /// Start of a long job (prepare, clip import, assembly): forget a cancel left over from an
+    /// earlier one. Call it once the heavy-job permit is held, before `call`.
+    pub fn begin_long_job(&self) {
+        self.cancel_pending.store(false, Ordering::SeqCst);
+    }
+
+    /// Stop the long job of this permit: if its call is reading the worker's reply, the worker
+    /// is killed now; if it is still queued behind a light call, it stops as soon as it reaches
+    /// the worker. Light calls are never cancelled.
     pub fn cancel(&self) {
-        self.cancel.notify_waiters();
+        self.cancel_pending.store(true, Ordering::SeqCst);
+        if self.long_running.load(Ordering::SeqCst) {
+            self.cancel.notify_waiters();
+        }
     }
 
     async fn ensure_running<'a>(
@@ -400,6 +437,54 @@ mod tests {
             worker.state.lock().await.running.is_none(),
             "worker process dropped"
         );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(unix)]
+    fn silent_worker(tag: &str) -> (Arc<Worker>, PathBuf) {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("tf-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let fake = dir.join("python");
+        std::fs::write(&fake, "#!/bin/sh\nsleep 30\n").expect("script");
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        (Arc::new(Worker::new(Arc::new(|_| {}))), dir)
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn cancel_never_stops_a_light_call_and_reaches_a_queued_long_job() {
+        let (worker, dir) = silent_worker("queued");
+        worker
+            .configure(Some(WorkerSpec {
+                python: dir.join("python"),
+                package_dir: dir.clone(),
+                shorts_root: None,
+            }))
+            .await;
+        // A light call holds the worker (it never answers); the long job queues behind it.
+        let light = {
+            let worker = Arc::clone(&worker);
+            tokio::spawn(async move { worker.call("shorts.check", json!({}), &|_, _| {}).await })
+        };
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        worker.begin_long_job();
+        let long = {
+            let worker = Arc::clone(&worker);
+            tokio::spawn(async move { worker.call("shorts.prepare", json!({}), &|_, _| {}).await })
+        };
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        worker.cancel();
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        assert!(!light.is_finished(), "the light call is not cancelled");
+        light.abort(); // releases the worker lock; the queued long job now reaches the worker
+        let result = tokio::time::timeout(std::time::Duration::from_secs(5), long)
+            .await
+            .expect("queued long job stops promptly")
+            .expect("task");
+        assert!(matches!(result, Err(WorkerError::Cancelled)));
+        // The cancel was consumed: the next long job is not stopped by it.
+        assert!(!worker.cancel_pending.load(Ordering::SeqCst));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

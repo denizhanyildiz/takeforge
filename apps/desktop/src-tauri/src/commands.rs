@@ -179,6 +179,7 @@ pub async fn prepare_job(
         .ok_or_else(|| {
             "Another long job is running. Wait for it to finish, then try again.".to_owned()
         })?;
+    state.worker.begin_long_job();
     call_worker(&app, &state, "shorts.prepare", json!({ "job": job })).await
 }
 

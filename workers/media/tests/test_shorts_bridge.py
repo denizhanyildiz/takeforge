@@ -661,10 +661,25 @@ def test_prepare_records_voice_timing_and_brief_without_opening_finder(fake_brid
     assert max(result["peaks"][450:]) > max(result["peaks"][:150])
 
 
-def test_narration_is_stale_after_the_scenario_changes(fake_bridge):
+def test_narration_is_stale_only_when_the_words_change(fake_bridge):
     bridge, job = fake_bridge
     _approved(job)
     bridge.prepare({"job": str(job)})
+    later = (job / "narration.wav").stat().st_mtime + 60
+    os.utime(job / "scenario.json", (later, later))  # e.g. the cast saved again
+    assert bridge.narration({"job": str(job)})["stale"] is False
+    data = json.loads((job / "scenario.json").read_text())
+    data["scenes"][1]["narration"] = "a different line"
+    (job / "scenario.json").write_text(json.dumps(data))
+    assert bridge.narration({"job": str(job)})["stale"] is True
+
+
+def test_recordings_without_the_sidecar_fall_back_to_file_times(fake_bridge):
+    bridge, job = fake_bridge
+    _approved(job)
+    bridge.prepare({"job": str(job)})
+    (job / "narration_lines.json").unlink()
+    assert bridge.narration({"job": str(job)})["stale"] is False
     later = (job / "narration.wav").stat().st_mtime + 60
     os.utime(job / "scenario.json", (later, later))
     assert bridge.narration({"job": str(job)})["stale"] is True
@@ -678,12 +693,23 @@ def test_narration_scene_count_mismatch_is_stale(fake_bridge):
     assert bridge.narration({"job": str(job)})["stale"] is True
 
 
-@pytest.mark.parametrize("damage", ["timing", "audio"])
+@pytest.mark.parametrize(
+    "damage", ["timing", "audio", "timing-values", "timing-null", "audio-truncated"]
+)
 def test_damaged_narration_files_give_plain_message(fake_bridge, damage):
     bridge, job = fake_bridge
     _approved(job)
     bridge.prepare({"job": str(job)})
-    target = job / ("timing.json" if damage == "timing" else "narration.wav")
-    target.write_text("{oops")
+    timing, audio = job / "timing.json", job / "narration.wav"
+    if damage == "timing":
+        timing.write_text("{oops")
+    elif damage == "timing-values":
+        timing.write_text(json.dumps({"scene_durations": ["x", 1]}))
+    elif damage == "timing-null":
+        timing.write_text(json.dumps({"scene_durations": None}))
+    elif damage == "audio":
+        audio.write_text("{oops")
+    else:  # header intact, samples cut off
+        audio.write_bytes(audio.read_bytes()[:100])
     with pytest.raises(BridgeError, match="Make the narration again"):
         bridge.narration({"job": str(job)})
