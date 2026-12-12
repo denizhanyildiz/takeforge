@@ -1,4 +1,7 @@
 # CI for every PR and push to the long-lived branches (docs/GIT_WORKFLOW.md).
+# Windows (and the UI on Linux) run every time. macOS runs only when code heads for release or main
+# (PR into them, push to them, or a manual run): agents already run the full suite on a Mac before
+# every PR, and macOS minutes cost ~10x Linux on a private repo.
 name: CI
 
 on:
@@ -37,8 +40,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-latest is Apple Silicon; pinned macOS images get retired (macos-14 was, 2026-12).
-        os: [macos-latest, windows-latest]
+        # macOS only towards release/main (see header). macos-latest is Apple Silicon; pinned
+        # macOS images get retired (macos-14 was, 2026-12).
+        os: ${{ fromJSON((github.base_ref == 'release' || github.base_ref == 'main' || github.ref == 'refs/heads/release' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["macos-latest","windows-latest"]' || '["windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -57,7 +61,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        # Same OS rule as the Rust job.
+        os: ${{ fromJSON((github.base_ref == 'release' || github.base_ref == 'main' || github.ref == 'refs/heads/release' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["macos-latest","windows-latest"]' || '["windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     defaults: { run: { working-directory: workers/media } }
     steps:
