@@ -56,17 +56,19 @@ cast answer).
 2. `shorts_bridge.py` cast form: a bible key spelled `Setting` is returned as `setting`, so saving
    adds a second `setting` key.
 
-### Open tester notes from the TF-00012/13/24/25 release (UI, fix with TF-00014)
-3. `<StrictMode>` runs effects twice in dev, so each screen open calls `check_job` / `cast_entities`
-   twice under `tauri dev`; `Quality.tsx` `recheck` has no unmount/stale guard (Cast and Scenario
-   use a `live` flag). Add a guard.
-4. PERFORMANCE rule 6: the React shell is 141 kB gzip JS (accepted by ADR-0009) — measure idle RSS
-   and record it in the TF-00014 PR.
-5. PR #27's real-pipeline walk (Topic → Scenario → Quality → Cast in the Tauri window) was only
-   checked with mocked IPC by the tester; walk it against the real pipeline in TF-00014's acceptance.
-6. `Scenario.tsx` clipboard fallback selects the prompt in a `requestAnimationFrame` right after
-   showing it; the selection can race the React commit. Select from an effect / ref callback.
-7. Videos subtitle says "newest first": confirm `list_jobs` sorts that way or change the copy.
+### Tester notes from the TF-00012/13/24/25 release — resolved in TF-00014
+3. Done: `Quality.tsx` re-check keeps only the newest reply and ignores replies after unmount
+   (StrictMode still double-calls in dev only).
+4. Measured (debug build, after playing a video): shell 83 MB + WebKit content 107 MB + GPU 74 MB +
+   network 12 MB; Python worker 32 MB while warm. A release-build idle figure is still to record.
+5. Partly done: real-pipeline walk in the bundled app covered Library, player, Review and Cast
+   (read-only). Creating a job and saving a scenario/cast in the window remain for the tester.
+6. Done: the Scenario prompt is selected from an effect after its box renders.
+7. Done: `list_jobs` sorts newest first (covered by `lists_newest_first_and_skips_non_jobs`).
+
+### Open notes from TF-00014
+8. On a Finder launch macOS asks for access to the Documents folder; until it is answered the
+   library spins, and if it is denied the library looks empty. Show a clear "Allow access" message.
 
 ## M2 — native text pipeline
 Provider adapters (Anthropic, OpenAI, Gemini with user API keys), OS keychain, rules ported into `packs/`, Rust expanders, response cache, token ledger — replacing the bridge for scenario/brief/check. Split into TF items when M1 is released.
