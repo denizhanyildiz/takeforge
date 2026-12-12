@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00032** (TF-00013–00023 and TF-00030 are assigned below; TF-00024–00029 and TF-00031 used for fixes/records)
+**Next free TF number: TF-00033** (TF-00013–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031 and TF-00032 used for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -66,6 +66,18 @@ cast answer).
 21. ~~"The script changed" after only re-saving the cast~~ — compares the recorded words
     (`narration_lines.json`); older recordings fall back to file times.
 22. ~~Make again with clips gave no warning~~ — asks first, saying the clip lengths may change.
+23. ~~NaN, Infinity, negative, dict or string durations passed~~ — only finite positive numbers (TF-00032).
+24. The truncation check tolerates 2% and samples only the frames it reads. Accepted: a small
+    cut at the end is caught by the player's error message.
+25. Every new long-job command (`add_clip`, `assemble`) must call `Worker::begin_long_job` after
+    taking the heavy-job permit, or a leftover cancel stops it. **TF-00019 / TF-00020.**
+26. ~~A pending cancel was checked only after the request was sent~~ — checked before (TF-00032).
+27. ~~Any new run cleared another job's unseen failure; read during render~~ — per job and kind,
+    read in an effect (TF-00032).
+28. ~~A run killed before the word record was written left an older record~~ — removed before
+    recording (TF-00032).
+- Issue #44 (stale right after recording a scenario that is not yet in cleaned form) — fixed in
+  TF-00032: `narration` compares the cleaned words, like `prepare` records them.
 15. Cancel kills the Python worker only. Narration has no child processes, but assembly runs
     FFmpeg: TF-00020 must stop its children too (process group / job object) before it offers Cancel.
 

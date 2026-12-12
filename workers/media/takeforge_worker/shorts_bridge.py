@@ -18,6 +18,7 @@ from __future__ import annotations
 import difflib
 import importlib
 import json
+import math
 import os
 import re
 import shutil
@@ -171,6 +172,20 @@ def describe_validation_error(exc: Exception) -> str:
         msg = str(err.get("msg", "invalid")).removeprefix("Value error, ")
         parts.append(f"{where}: {msg}")
     return "; ".join(parts) or str(exc)
+
+
+def scene_durations(timing: Any) -> list[float]:
+    """The ``scene_durations`` of a ``timing.json`` object: a list of finite positive seconds.
+
+    Raises ``ValueError`` for anything else (NaN would even break the JSON reply to the app).
+    """
+    raw = timing.get("scene_durations") if isinstance(timing, dict) else None
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("scene_durations must be a non-empty list")
+    values = [float(v) for v in raw if not isinstance(v, (bool, str))]
+    if len(values) != len(raw) or not all(math.isfinite(v) and v > 0 for v in values):
+        raise ValueError("scene_durations must hold positive numbers of seconds")
+    return values
 
 
 def narration_lines(data: dict[str, Any]) -> list[str]:
@@ -616,11 +631,14 @@ class ShortsBridge:
         pipeline, tts, brief = (self._module(m) for m in ("pipeline", "tts", "brief"))
         topic = data.get("topic") or data.get("title") or job.name
         scenes = pipeline._full_scenes(data, topic)
+        # An old record of the words must never vouch for a new recording that is cut short.
+        (job / NARRATION_LINES).unlink(missing_ok=True)
         durations = self._run_stage(job, "narration", tts.make_voice, scenes, job)
         (job / "timing.json").write_text(
             json.dumps({"scene_durations": durations}, indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
+        # The words as read aloud: after the legacy clean-up (hype words, spacing), like `data`.
         (job / NARRATION_LINES).write_text(
             json.dumps(narration_lines(data), indent=2, ensure_ascii=False), encoding="utf-8"
         )
@@ -655,8 +673,7 @@ class ShortsBridge:
         if not (audio.is_file() and timing.is_file()):
             return result
         try:
-            raw = json.loads(timing.read_text(encoding="utf-8"))["scene_durations"]
-            durations = [float(length) for length in raw]
+            durations = scene_durations(json.loads(timing.read_text(encoding="utf-8")))
             peaks, duration = wav_peaks(audio, PEAK_COUNT)
         except (OSError, ValueError, KeyError, TypeError, wave.Error, EOFError) as exc:
             raise BridgeError(
@@ -671,7 +688,7 @@ class ShortsBridge:
             stale = True
         for scene, length in zip(result["scenes"], durations, strict=False):
             scene["seconds"] = round(length, 3)
-        stale = stale or self._words_changed(job, data, audio)
+        stale = stale or self._words_changed(job, self._spoken(job, data), audio)
         result.update(
             ready=True,
             stale=stale,
@@ -680,6 +697,14 @@ class ShortsBridge:
             peaks=peaks,
         )
         return result
+
+    def _spoken(self, job: Path, data: dict[str, Any]) -> dict[str, Any]:
+        """The scenario as the narration reads it: after the legacy clean-up, which ``prepare``
+        recorded. A scenario that does not validate (being edited) is compared as written."""
+        try:
+            return self._scenario(job)
+        except BridgeError:
+            return data
 
     @staticmethod
     def _words_changed(job: Path, data: dict[str, Any], audio: Path) -> bool:

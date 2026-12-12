@@ -160,6 +160,10 @@ impl Worker {
         on_notify: &(dyn Fn(&str, &Value) + Send + Sync),
     ) -> Result<Value, WorkerError> {
         let mut state = self.state.lock().await;
+        // Cancelled while queued behind another call: do not start it just to kill it.
+        if CANCELLABLE.contains(&method) && self.cancel_pending.swap(false, Ordering::SeqCst) {
+            return Err(WorkerError::Cancelled);
+        }
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let line = format!(
             "{}\n",
