@@ -421,6 +421,8 @@ def test_save_cast_requires_living_beings_and_writes_nothing(fake_bridge):
         BridgeError, match=r"not in this video's cast \(re-open the cast form\): cat"
     ):
         bridge.save_cast({"job": str(job), "answers": {"cat": "grey"}})
+    with pytest.raises(BridgeError, match=r"'dog' must be text"):
+        bridge.save_cast({"job": str(job), "answers": {"dog": 3, "jar": "a clear jar"}})
     assert (job / "scenario.json").read_text() == before
     assert not (job / "scenario.prev.json").exists()
 
@@ -522,3 +524,17 @@ def test_damaged_scenario_file_gives_plain_message(fake_bridge, content):
         message = str(info.value)
         assert "damaged" in message
         assert "Error" not in message.split(":")[0]  # no Python class prefix
+
+
+def test_failed_scenario_write_leaves_no_temp_file(fake_bridge, monkeypatch):
+    bridge, job = fake_bridge
+    before = (job / "scenario.json").read_text()
+
+    def boom(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("takeforge_worker.shorts_bridge.os.replace", boom)
+    with pytest.raises(OSError):
+        bridge._write_scenario(job, {"topic": "x"})
+    assert not (job / "scenario.json.tmp").exists()
+    assert (job / "scenario.json").read_text() == before

@@ -262,8 +262,11 @@ class ShortsBridge:
         current_file = job / "scenario.json"
         shutil.copyfile(current_file, job / "scenario.prev.json")
         tmp = job / "scenario.json.tmp"
-        tmp.write_text(json.dumps(scenario, indent=2, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, current_file)
+        try:
+            tmp.write_text(json.dumps(scenario, indent=2, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, current_file)
+        finally:
+            tmp.unlink(missing_ok=True)  # never leave a half-written temp file behind
 
     def _run_stage(self, job: Path, stage: str, fn: Any, *args: Any, **kwargs: Any) -> Any:
         self.server.notify("progress", {"job": str(job), "stage": stage, "state": "started"})
@@ -483,7 +486,9 @@ class ShortsBridge:
         must_decide: list[str] = []
         for entity, row in rows.items():
             answer = answers.get(entity)
-            text = answer.strip() if isinstance(answer, str) else ""
+            if answer is not None and not isinstance(answer, str):
+                raise BridgeError(f"The description of '{entity}' must be text.")
+            text = (answer or "").strip()
             if len(text) > MAX_ANSWER_CHARS:
                 raise BridgeError(f"The description of '{entity}' is too long; keep it short.")
             if not text:
