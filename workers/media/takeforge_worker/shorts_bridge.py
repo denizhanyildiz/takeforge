@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import difflib
 import importlib
+import itertools
 import json
 import math
 import os
@@ -57,6 +58,9 @@ MAX_ANSWER_CHARS = 2_000
 #: Sidecar written by ``prepare``: the lines that were read aloud, so ``narration`` can tell
 #: whether the words changed since (a re-saved cast changes the file, not the words).
 NARRATION_LINES = "narration_lines.json"
+
+#: Preview frames of a dropped clip's shots live here until the clip is imported.
+IMPORT_DIR = ".import"
 
 #: Loudness samples returned for the narration waveform (the UI resamples them to its width).
 PEAK_COUNT = 600
@@ -188,10 +192,19 @@ def scene_durations(timing: Any) -> list[float]:
     return values
 
 
+def _as_dict(value: Any) -> dict[str, Any]:
+    """``value`` if it is a JSON object, else an empty one (a hand-edited file may be malformed)."""
+    return value if isinstance(value, dict) else {}
+
+
 def narration_lines(data: dict[str, Any]) -> list[str]:
     """The words the narration reads, scene by scene, then the outro."""
-    lines = [str(s.get("narration") or "") for s in data.get("scenes") or []]
-    return [*lines, str((data.get("outro") or {}).get("narration") or "")]
+    scenes = data.get("scenes")
+    lines = [
+        str(_as_dict(s).get("narration") or "")
+        for s in (scenes if isinstance(scenes, list) else [])
+    ]
+    return [*lines, str(_as_dict(data.get("outro")).get("narration") or "")]
 
 
 def wav_peaks(path: Path, count: int) -> tuple[list[float], float]:
@@ -243,6 +256,8 @@ class ShortsBridge:
             "prepare",
             "narration",
             "brief",
+            "clips",
+            "clip_segments",
             "add_clip",
             "assemble",
         ):
@@ -654,7 +669,7 @@ class ShortsBridge:
         """
         job = self._job(params)
         data = self._read_scenario_file(job)
-        lines = [s.get("narration") or "" for s in data.get("scenes") or []]
+        lines = narration_lines(data)[:-1]
         cfg = getattr(self._module("config"), "CFG", {}) or {}
         audio, timing = job / "narration.wav", job / "timing.json"
         result: dict[str, Any] = {
@@ -675,14 +690,22 @@ class ShortsBridge:
         try:
             durations = scene_durations(json.loads(timing.read_text(encoding="utf-8")))
             peaks, duration = wav_peaks(audio, PEAK_COUNT)
-        except (OSError, ValueError, KeyError, TypeError, wave.Error, EOFError) as exc:
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            TypeError,
+            OverflowError,
+            wave.Error,
+            EOFError,
+        ) as exc:
             raise BridgeError(
                 "The narration files of this video cannot be read. Make the narration again."
             ) from exc
         # The outro is appended by the pipeline, so the recording has one scene more.
         stale = False
         if len(durations) == len(lines) + 1:
-            outro = (data.get("outro") or {}).get("narration") or ""
+            outro = narration_lines(data)[-1]
             result["scenes"].append({"index": len(lines) + 1, "label": "Outro", "narration": outro})
         elif len(durations) != len(lines):
             stale = True
@@ -728,24 +751,169 @@ class ShortsBridge:
             cards = json.loads(cards_file.read_text(encoding="utf-8"))
         return {"ok": bool(result), "cards": cards}
 
-    def add_clip(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Import a downloaded clip for one scene; merged Gemini videos are split automatically."""
+    # ---- clips (TF-00018/19) ---------------------------------------------
+    def clips(self, params: dict[str, Any]) -> dict[str, Any]:
+        """The Clips stage: one card per scene with the full Veo prompt, the length to ask for,
+        the expected file name, and the imported clip if there is one.
+
+        ``ready`` is false until the narration (and with it ``veo_brief.json``) exists. The
+        prompt is built by the legacy ``brief.veo_full_prompt``, so it is exactly the text of
+        ``BRIEF.md``.
+        """
         job = self._job(params)
+        brief_file = job / "veo_brief.json"
+        empty = {
+            "job": str(job),
+            "ready": False,
+            "stale": False,
+            "done": 0,
+            "total": 0,
+            "cards": [],
+        }
+        if not brief_file.is_file():
+            return empty
+        try:
+            info = json.loads(brief_file.read_text(encoding="utf-8"))
+            planned = [c for c in info["clips"] if isinstance(c, dict) and c.get("file")]
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise BridgeError(
+                "The clip list of this video cannot be read. Make the narration again."
+            ) from exc
+        data = self._spoken(job, self._read_scenario_file(job))
+        pipeline, brief, config = (self._module(m) for m in ("pipeline", "brief", "config"))
+        topic = data.get("topic") or data.get("title") or job.name
+        scenes = pipeline._full_scenes(data, topic)
+        bible = _as_dict(data.get("visual_bible"))
+        veo_name = Path(str(info.get("veo_dir") or config.VEO_DIR)).name
+        veo_dir = job / (veo_name if veo_name not in ("", ".", "..") else config.VEO_DIR)
+        cards = []
+        for i, (scene, clip) in enumerate(zip(scenes, planned, strict=False), 1):
+            scene = _as_dict(scene)
+            target = clip.get("target_veo_s")
+            path = veo_dir / Path(str(clip["file"])).name
+            cards.append(
+                {
+                    "index": i,
+                    "label": "Outro"
+                    if scene.get("_outro")
+                    else "Hook"
+                    if i == 1
+                    else f"Step {i - 1}",
+                    "file": path.name,
+                    "narration": str(scene.get("narration") or ""),
+                    "seconds": clip.get("narration_s"),
+                    "target": target,
+                    "prompt": brief.veo_full_prompt(
+                        scene.get("veo_prompt") or scene.get("image_prompt"),
+                        target,
+                        i,
+                        len(scenes),
+                        bible.get("hands"),
+                        bible.get("setting"),
+                        bible,
+                    ),
+                    "clip": str(path) if path.is_file() else None,
+                }
+            )
+        done = sum(1 for c in cards if c["clip"])
+        return {
+            **empty,
+            "ready": True,
+            "stale": len(scenes) != len(planned) or self._words_changed(job, data, brief_file),
+            "done": done,
+            "total": len(cards),
+            "cards": cards,
+        }
+
+    def _source(self, params: dict[str, Any]) -> Path:
+        """The dropped or chosen file, checked to be a readable video."""
         src = Path(str(self._require(params, "src"))).expanduser()
         if not src.is_file():
             raise BridgeError(f"File not found: {src}")
+        return src
+
+    def _scene_of(self, job: Path, params: dict[str, Any]) -> int:
+        """The 1-based scene number of the request, checked against this video's clip list."""
+        scene = self._scene_number(params)
+        total = self.clips({"job": str(job)})["total"]
+        if not 1 <= scene <= total:
+            raise BridgeError(f"This video has scenes 1 to {total}; there is no scene {scene}.")
+        return scene
+
+    def clip_segments(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Split a downloaded clip at its hard cuts (the same detection ``add_clip`` uses) and
+        make one preview frame per shot in ``<job>/.import/``, so the user can pick the shot
+        when Gemini joined several scenes into one file."""
+        job = self._job(params)
+        src = self._source(params)
+        ff = self._module("ffmpeg_utils")
+        total = float(ff.dur(src) or 0.0)
+        if total <= 0:
+            raise BridgeError(
+                f"{src.name} is not a video Takeforge can read. Choose the .mp4 file Gemini "
+                "downloaded."
+            )
+        cuts = [c for c in ff.scene_cuts(src) if 0.5 < c < total - 0.5]
+        bounds = [0.0, *cuts, total]
+        previews = job / IMPORT_DIR
+        shutil.rmtree(previews, ignore_errors=True)
+        previews.mkdir()
+        segments = []
+        for n, (start, end) in enumerate(itertools.pairwise(bounds), 1):
+            frame = previews / f"{src.stem[:40]}-{n}.jpg"
+            try:
+                ff.ffmpeg(
+                    [
+                        "-ss",
+                        f"{(start + end) / 2:.3f}",
+                        "-i",
+                        str(src),
+                        "-frames:v",
+                        "1",
+                        "-vf",
+                        "scale=240:-2",
+                        str(frame),
+                    ]
+                )
+            except RuntimeError:
+                frame = None  # a missing preview never blocks the import
+            segments.append(
+                {
+                    "n": n,
+                    "start": round(start, 3),
+                    "end": round(end, 3),
+                    "seconds": round(end - start, 3),
+                    "preview": str(frame) if frame and frame.is_file() else None,
+                }
+            )
+        return {"src": str(src), "duration": round(total, 3), "segments": segments}
+
+    def add_clip(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Import a downloaded clip as one scene's video (legacy ``pipeline.add_clip``).
+
+        A file with several shots keeps shot ``segment`` (1-based; default the last one, the
+        scene Gemini added). A clip already in place moves to ``old_clips/``. Returns the
+        updated Clips stage.
+        """
+        job = self._job(params)
+        src = self._source(params)
+        scene = self._scene_of(job, params)
+        segment = params.get("segment")
+        if segment is not None:
+            try:
+                segment = int(segment)
+            except (TypeError, ValueError) as exc:
+                raise BridgeError("Shot must be a number, e.g. 2.") from exc
         out = self._run_stage(
-            job,
-            "add_clip",
-            self._module("pipeline").add_clip,
-            job,
-            src,
-            int(params["scene"]),
-            params.get("segment"),
+            job, "add_clip", self._module("pipeline").add_clip, job, src, scene, segment
         )
         if out is None:
-            raise BridgeError("The clip could not be imported (see the log for details).")
-        return {"clip": str(out)}
+            raise BridgeError(
+                f"{src.name} could not be used for scene {scene}. Choose the .mp4 Gemini "
+                "downloaded and try again."
+            )
+        shutil.rmtree(job / IMPORT_DIR, ignore_errors=True)
+        return {**self.clips({"job": str(job)}), "imported": scene}
 
     def assemble(self, params: dict[str, Any]) -> dict[str, Any]:
         """Final video, thumbnails and upload text."""
