@@ -261,7 +261,7 @@ function StudioView({ view, onScreen, onOpen, onBack, onChanged }: StudioViewPro
     );
   } else if (screen === "voice" || job.step === "narration") {
     stage = 4;
-    content = <Voice key={job.path} job={job.path} onChanged={onChanged} onNext={() => onScreen("job")} />;
+    content = <Voice key={job.path} job={job.path} clipsDone={job.clipsDone} onChanged={onChanged} onNext={() => onScreen("job")} />;
   } else {
     stage = stageIndex(job.step);
     content =

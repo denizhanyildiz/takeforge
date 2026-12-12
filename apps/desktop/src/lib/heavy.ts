@@ -20,6 +20,8 @@ export interface HeavyRun {
 }
 
 let current: HeavyRun | null = null;
+/** Why the last run failed, kept until its screen reads it (it may have been left meanwhile). */
+let lastFailure: { job: string; kind: string; message: string } | null = null;
 const listeners = new Set<() => void>();
 let listening = false;
 
@@ -40,15 +42,36 @@ function ensureListening() {
   });
 }
 
-/** Run `work` as the job's long task; the store shows it until it settles either way. */
-export async function runHeavy<T>(job: string, kind: string, work: () => Promise<T>): Promise<T> {
+/**
+ * Run `work` as the job's long task; the store shows it until it settles either way. A failure
+ * other than `ignore` (the cancel message) is also kept for `takeFailure`, so a screen opened
+ * after the run ended can still say why.
+ */
+export async function runHeavy<T>(
+  job: string,
+  kind: string,
+  work: () => Promise<T>,
+  ignore?: string,
+): Promise<T> {
   ensureListening();
+  lastFailure = null;
   set({ job, kind, stage: null, startedAt: Date.now() });
   try {
     return await work();
+  } catch (e) {
+    if (String(e) !== ignore) lastFailure = { job, kind, message: String(e) };
+    throw e;
   } finally {
     set(null);
   }
+}
+
+/** The failure message of the last `kind` run for `job`, once; null if it did not fail. */
+export function takeFailure(job: string, kind: string): string | null {
+  if (!lastFailure || lastFailure.job !== job || lastFailure.kind !== kind) return null;
+  const { message } = lastFailure;
+  lastFailure = null;
+  return message;
 }
 
 /** The running long job, or null. Re-renders when it starts, moves on or ends. */
