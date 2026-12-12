@@ -240,7 +240,33 @@ FAKE_LEGACY = {
         "    return [] if prompt else ['empty veo_prompt']\n"
     ),
     "slop.py": "def slop_findings(data):\n    return [('warn', 'scene 1', 'stiff')]\n",
-    "config.py": 'VEO_HANDS = "default hands"\n',
+    "config.py": (
+        'VEO_HANDS = "default hands"\nVEO_DIR = "veo_clips"\nCFG = {"voice": "af_bella"}\n'
+    ),
+    "pipeline.py": (
+        "def _full_scenes(data, topic):\n    return [*data['scenes'], data['outro']]\n"
+    ),
+    # Writes a real 16-bit WAV (one tone burst per scene, 0.5 s each) like Kokoro would.
+    "tts.py": (
+        "import math, struct, wave\n"
+        "def make_voice(scenes, job):\n"
+        "    rate, frames = 8000, b''\n"
+        "    for i, _ in enumerate(scenes, 1):\n"
+        "        frames += b''.join(struct.pack('<h', int(1000 * i * math.sin(n / 5)))\n"
+        "                           for n in range(rate // 2))\n"
+        "    with wave.open(str(job / 'narration.wav'), 'wb') as w:\n"
+        "        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)\n"
+        "        w.writeframes(frames)\n"
+        "    return [0.5] * len(scenes)\n"
+    ),
+    "brief.py": (
+        "import json\n"
+        "def write_brief(job, data, scenes, durs):\n"
+        "    (job / 'BRIEF.md').write_text('# brief')\n"
+        "    clips = [{'index': i, 'file': f'{i:02d}.mp4'} for i in range(1, len(scenes) + 1)]\n"
+        "    (job / 'veo_brief.json').write_text(json.dumps({'clips': clips}))\n"
+        "    return clips\n"
+    ),
     # A small stand-in with the same public contract as the legacy casting module.
     "casting.py": (
         "import re\n"
@@ -462,6 +488,36 @@ def test_save_cast_edited_hands_become_a_video_override(fake_bridge):
     assert saved["visual_bible"]["hands"] == "an older man's hands"
 
 
+def test_hands_override_shows_one_hands_card(fake_bridge):
+    bridge, job = fake_bridge
+    scenario = {**CAST_SCENARIO, "visual_bible": {**CAST_SCENARIO["visual_bible"], "hands": "old"}}
+    (job / "scenario.json").write_text(json.dumps(scenario))
+    rows = bridge.cast({"job": str(job)})["entities"]
+    hands = [r for r in rows if "hands" in r["entity"]]
+    assert [(r["entity"], r["description"]) for r in hands] == [("hands (channel default)", "old")]
+    answers = {"hands (channel default)": "young hands", "dog": "a pug", "jar": "a jar"}
+    bridge.save_cast({"job": str(job), "answers": answers})
+    bible = json.loads((job / "scenario.json").read_text())["visual_bible"]
+    assert bible["hands"] == "young hands" and "hands (channel default)" not in bible
+
+
+def test_save_cast_keeps_the_scenarios_key_spelling(fake_bridge, monkeypatch):
+    bridge, job = fake_bridge
+    scenario = {**CAST_SCENARIO, "visual_bible": {"Setting": "a kitchen", "mug": "a black mug"}}
+    (job / "scenario.json").write_text(json.dumps(scenario))
+    casting = bridge._module("casting")
+    original = casting.cast_list
+
+    def lowercased(data, hands_default=""):  # like the legacy module
+        return [{**r, "entity": r["entity"].lower()} for r in original(data, hands_default)]
+
+    monkeypatch.setattr(casting, "cast_list", lowercased)
+    answers = {"setting": "a sunny kitchen", "dog": "a pug", "jar": "a jar"}
+    bridge.save_cast({"job": str(job), "answers": answers})
+    bible = json.loads((job / "scenario.json").read_text())["visual_bible"]
+    assert bible["Setting"] == "a sunny kitchen" and "setting" not in bible
+
+
 @needs_legacy
 def test_cast_and_save_cast_against_real_pipeline(tmp_path):
     job = _real_job(tmp_path)
@@ -538,3 +594,96 @@ def test_failed_scenario_write_leaves_no_temp_file(fake_bridge, monkeypatch):
         bridge._write_scenario(job, {"topic": "x"})
     assert not (job / "scenario.json.tmp").exists()
     assert (job / "scenario.json").read_text() == before
+
+
+# ---- narration (TF-00011) -------------------------------------------------------------------
+
+
+def _approved(job: Path) -> None:
+    approved = {**GOOD_SCENARIO, "topic": "How to poach an egg"}
+    (job / "scenario.json").write_text(json.dumps(approved))
+
+
+def _capture(bridge: ShortsBridge) -> list[tuple[str, str]]:
+    events: list[tuple[str, str]] = []
+    bridge.server.notify = lambda _m, p: events.append((p["stage"], p["state"]))  # type: ignore[method-assign]
+    return events
+
+
+def test_narration_before_prepare_lists_scenes_only(fake_bridge):
+    bridge, job = fake_bridge
+    _approved(job)
+    result = bridge.narration({"job": str(job)})
+    assert result["ready"] is False and result["audio"] is None and result["voice"] == "af_bella"
+    assert [s["label"] for s in result["scenes"]] == ["Hook", "Step 1", "Step 2"]
+
+
+def test_prepare_refuses_without_approved_cast_and_writes_nothing(fake_bridge):
+    bridge, job = fake_bridge
+    (job / "scenario.json").write_text(json.dumps({**GOOD_SCENARIO, "casting_confirmed": False}))
+    with pytest.raises(BridgeError, match="Approve the cast first"):
+        bridge.prepare({"job": str(job)})
+    assert not (job / "narration.wav").exists() and not (job / "timing.json").exists()
+
+
+def test_prepare_refuses_blocking_review_findings(fake_bridge):
+    bridge, job = fake_bridge
+    _approved(job)
+    bridge._module("slop").slop_findings = lambda _d: [("block", "scene 2", "hype word")]
+    with pytest.raises(BridgeError, match="scene 2: hype word"):
+        bridge.prepare({"job": str(job)})
+    assert not (job / "narration.wav").exists()
+
+
+def test_prepare_records_voice_timing_and_brief_without_opening_finder(fake_bridge, monkeypatch):
+    bridge, job = fake_bridge
+    _approved(job)
+    events = _capture(bridge)
+    opened: list[object] = []
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: opened.append(a))
+    result = bridge.prepare({"job": str(job)})
+    assert events == [
+        ("narration", "started"),
+        ("narration", "finished"),
+        ("brief", "started"),
+        ("brief", "finished"),
+    ]
+    assert opened == []
+    assert json.loads((job / "timing.json").read_text())["scene_durations"] == [0.5] * 4
+    assert (job / "BRIEF.md").is_file() and (job / "veo_clips").is_dir()
+    assert result["ready"] and not result["stale"]
+    assert result["audio"] == str(job / "narration.wav")
+    assert result["duration"] == pytest.approx(2.0)
+    assert [s["label"] for s in result["scenes"]][-1] == "Outro"
+    assert [s["seconds"] for s in result["scenes"]] == [0.5] * 4
+    assert len(result["peaks"]) == 600 and max(result["peaks"]) == 1.0
+    # Louder scenes later in the fake recording: the last quarter peaks higher than the first.
+    assert max(result["peaks"][450:]) > max(result["peaks"][:150])
+
+
+def test_narration_is_stale_after_the_scenario_changes(fake_bridge):
+    bridge, job = fake_bridge
+    _approved(job)
+    bridge.prepare({"job": str(job)})
+    later = (job / "narration.wav").stat().st_mtime + 60
+    os.utime(job / "scenario.json", (later, later))
+    assert bridge.narration({"job": str(job)})["stale"] is True
+
+
+def test_narration_scene_count_mismatch_is_stale(fake_bridge):
+    bridge, job = fake_bridge
+    _approved(job)
+    bridge.prepare({"job": str(job)})
+    (job / "timing.json").write_text(json.dumps({"scene_durations": [1.0, 1.0]}))
+    assert bridge.narration({"job": str(job)})["stale"] is True
+
+
+@pytest.mark.parametrize("damage", ["timing", "audio"])
+def test_damaged_narration_files_give_plain_message(fake_bridge, damage):
+    bridge, job = fake_bridge
+    _approved(job)
+    bridge.prepare({"job": str(job)})
+    target = job / ("timing.json" if damage == "timing" else "narration.wav")
+    target.write_text("{oops")
+    with pytest.raises(BridgeError, match="Make the narration again"):
+        bridge.narration({"job": str(job)})
