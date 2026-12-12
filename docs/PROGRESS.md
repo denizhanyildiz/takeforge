@@ -27,3 +27,9 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-12 15:30 | TF-00013 | in dev | (this PR) | UI moved to React 19 + Tailwind v4 + PanelUI web (ADR-0009); screens ported 1:1; next: test dev, promote with TF-00012 to sandbox, tester → release.
 - 2026-12-12 16:00 | TF-00024 | in dev | (this PR) | Docs: next free TF number was wrong (TF-00018 is assigned); now TF-00025. Note: local builds need Node 22 (.nvmrc) — Node 20 skips rolldown's native binding.
 - 2026-12-12 16:30 | TF-00025 | in dev | (this PR) | User chose logo A (Damga); final mark in `apps/desktop/brand/`, app icon set regenerated with `tauri icon`.
+- 2026-12-12 17:30 | TF-00012 | released | #26 → #29 → #33 | Docs only.
+- 2026-12-12 17:30 | TF-00013 | released | #27 → #29 → #33 | Tester (fresh subagent) passed full suite, diff review, Vite smoke + mocked-IPC walk, tauri dev launch; notes 3–7 queued in BACKLOG.
+- 2026-12-12 17:30 | TF-00024 | released | #28 → #29 → #33 | Docs only.
+- 2026-12-12 17:30 | TF-00025 | released | #30 → #31 → #33 | Icon set verified.
+- 2026-12-12 17:30 | TF-00026 | in dev | (this PR) | Docs: release record + tester notes; next free TF-00027.
+- 2026-12-12 17:30 | TF-00027 | in dev | (this PR) | CI: macOS jobs were cancelled (macos-14 runner unsupported) → macos-latest, and macOS now runs only for PRs/pushes to release or main (or a manual run) to save Actions minutes; added workflow_dispatch. ci.yml had produced no run before 2026-12-12 ~07:00 UTC; Actions works now (probe verified).
