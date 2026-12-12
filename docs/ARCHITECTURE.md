@@ -16,8 +16,8 @@ Goals (in priority order)
    built-in product knowledge, enforced by code wherever possible, not by long prompts.
 2. **Few tokens per piece** — the LLM writes only what needs judgement; code expands the rest.
 3. **Low CPU/RAM, fast UI** — native-ish shell, heavy work in on-demand workers, one heavy job at a time.
-4. **Use what the user already has** — local models, their own API keys, and a manual hand-off mode
-   for their chat subscriptions (see §4, the honest constraint).
+4. **Use what the user already has** — local models, their own API keys, a manual hand-off mode,
+   and (personal builds) their own signed-in Claude Code / Codex CLI (see §4 and ADR-0008).
 5. **MCP** — users add MCP servers; cloud and local models can both call their tools.
 6. **No terminal, ever, for making a video** — every step is a screen or button with progress;
    setup is an in-app wizard (ADR-0006, [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md)).
@@ -31,7 +31,7 @@ automatic browser driving of Gemini/ChatGPT (rejected: token cost + provider ter
 
 ```
 ┌──────────────────────── Takeforge.app (one process, ~40–80 MB RAM) ────────────────────────┐
-│  UI (WebView): Svelte 5 + TypeScript, static build, no Node at runtime                   │
+│  UI (WebView): React 19 + TS + PanelUI (ADR-0009), static build, no Node at runtime      │
 │     Projects · Recipe runner · Scene editor · Casting sheet · Hand-off · MCP · Settings  │
 │                         ▲  Tauri commands / events (typed, serde)                        │
 │  Rust core (crates/)                                                                     │
@@ -53,7 +53,7 @@ automatic browser driving of Gemini/ChatGPT (rejected: token cost + provider ter
 | Module | Language | Why |
 |---|---|---|
 | Shell + core | **Rust** (Tauri 2) | Small binary (~10–15 MB), system WebView (WebKit on Mac, WebView2 on Windows), low idle RAM vs Electron (~200 MB+). Native keychain, sidecar processes, updater, signed bundles. |
-| UI | **Svelte 5 + TS** | Compiles away; tiny runtime; fast. |
+| UI | **React 19 + TS, Tailwind v4, PanelUI web** | One accessible component library for every screen (ADR-0009); screens lazy-loaded. |
 | Provider adapters, MCP host, caching | **Rust** | All network I/O in one async runtime (tokio + reqwest); official Rust MCP SDK `rmcp`. No Python needed just to chat. |
 | Media/ML workers | **Python 3.12** | Kokoro, Whisper, existing `shorts` code. Only spawned when a media step runs. |
 | Heavy native tools | FFmpeg binary | Downloaded on first run (see §8 licensing). |
@@ -91,7 +91,7 @@ Consumer chat subscriptions are **not** an API. Findings:
 | OpenAI (ChatGPT Plus) | **Not officially cleared** for third-party products. Codex "Sign in with ChatGPT" is for OpenAI's Codex clients; App Server integrations are asked to contact OpenAI. | **BYOK** OpenAI API key. Revisit only with written confirmation from OpenAI. |
 | Local | n/a | Any OpenAI-compatible localhost server (Ollama, LM Studio, llama.cpp `llama-server`, `mlx_lm.server`). |
 
-Therefore the app ships **three ways to use a model**:
+Therefore the app ships **four ways to use a model** (route 4 added by ADR-0008, 2026-12-12):
 1. **Local** — free, private, default drafter.
 2. **API key (BYOK)** — user pastes their own key; stored in the OS keychain; never leaves the machine
    except to that provider. Pay-per-use, but the token strategy (§6) keeps it to cents per Short.
@@ -100,9 +100,16 @@ Therefore the app ships **three ways to use a model**:
    the answer back; the app validates it against the schema and continues. 100% within terms,
    zero API cost. This is how today's Veo flow already works (one new chat per scene).
 
-**Not shipped:** wrapping `claude`, `gemini` or `codex` CLIs with the user's consumer login inside our
-product, cookie/session reuse, or browser automation of chat sites. (A user may of course run those
-CLIs themselves alongside the app; our app will not proxy them.)
+4. **CLI session (personal builds only)** — Takeforge starts the user's own unmodified `claude`
+   (Claude Code) or `codex` CLI in its documented non-interactive mode and renders the conversation
+   in its UI; the user signs in through the CLI's own login. Takeforge never touches the CLI's
+   credentials. Behind a Cargo feature that is off in any build given to other people. Guardrails
+   and the research behind it: ADR-0008.
+
+**Not shipped:** reading, copying or proxying subscription tokens, cookie/session reuse, offering
+claude.ai login to other users, the Gemini CLI (its terms forbid third-party use), or browser
+automation of chat sites. Anthropic *linked billing* (OAuth for Console API orgs) is the candidate
+route if Takeforge is ever distributed.
 
 ### Adapter interface (Rust)
 ```rust
@@ -212,7 +219,7 @@ just another adapter whose `complete()` waits for a human paste.
 takeforge/
 ├─ apps/desktop/            Tauri app
 │  ├─ src-tauri/            Rust: main.rs, commands, sidecar mgmt (Cargo workspace member)
-│  └─ ui/                   Svelte 5 + TS (Vite)
+│  └─ src/                  React 19 + TS + PanelUI (Vite)
 ├─ crates/
 │  ├─ core/                 job graph, scheduler, events, budgets
 │  ├─ providers/            LlmProvider + adapters (anthropic, openai, gemini, openai_compat, manual)
@@ -233,6 +240,11 @@ The existing `~/Documents/shorts` stays untouched and keeps working. Porting is 
 
 ## 10. Milestones
 
+Re-planned 2026-12-12 by ADR-0008: the chat-first **Studio** milestone (design system, three-area
+window, library, conversation with tool cards, CLI sessions, Takeforge MCP server) comes before the
+rest of M1. M1's worker methods are reused as agent tools. Ordered items live in
+[BACKLOG.md](BACKLOG.md).
+
 - **M0 — Scaffold:** done (v0.0.1).
 - **M1 — Shorts flow in the app (bridge):** the nine screens in [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md)
   wrapping the legacy `shorts` package through the media worker; manual hand-off + one local
@@ -251,7 +263,7 @@ The existing `~/Documents/shorts` stays untouched and keeps working. Porting is 
 1. Name: **Takeforge** (no same-name GitHub repo or product found by web search; run an official
    trademark search before a public launch).
 2. Repo: `~/Documents/myApplications/takeforge` (moved there 2026-12-11), **private** GitHub repo.
-3. Stack: as in §2 (Tauri 2 + Rust core, Svelte 5 + TS UI, on-demand Python worker).
+3. Stack: as in §2 (Tauri 2 + Rust core, React 19 + PanelUI UI since ADR-0009, on-demand Python worker).
 4. App licence: proprietary, all rights reserved.
 5. Branch model: see [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
 
