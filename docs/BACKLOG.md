@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00026** (TF-00011 in progress on its branch; TF-00013–00023 are assigned below; TF-00024–00025 used for fixes)
+**Next free TF number: TF-00028** (TF-00011 in progress on its branch; TF-00013–00023 are assigned below; TF-00024–00027 used for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -55,6 +55,18 @@ cast answer).
    cards that both write `bible["hands"]` (the later one wins).
 2. `shorts_bridge.py` cast form: a bible key spelled `Setting` is returned as `setting`, so saving
    adds a second `setting` key.
+
+### Open tester notes from the TF-00012/13/24/25 release (UI, fix with TF-00014)
+3. `<StrictMode>` runs effects twice in dev, so each screen open calls `check_job` / `cast_entities`
+   twice under `tauri dev`; `Quality.tsx` `recheck` has no unmount/stale guard (Cast and Scenario
+   use a `live` flag). Add a guard.
+4. PERFORMANCE rule 6: the React shell is 141 kB gzip JS (accepted by ADR-0009) — measure idle RSS
+   and record it in the TF-00014 PR.
+5. PR #27's real-pipeline walk (Topic → Scenario → Quality → Cast in the Tauri window) was only
+   checked with mocked IPC by the tester; walk it against the real pipeline in TF-00014's acceptance.
+6. `Scenario.tsx` clipboard fallback selects the prompt in a `requestAnimationFrame` right after
+   showing it; the selection can race the React commit. Select from an effect / ref callback.
+7. Videos subtitle says "newest first": confirm `list_jobs` sorts that way or change the copy.
 
 ## M2 — native text pipeline
 Provider adapters (Anthropic, OpenAI, Gemini with user API keys), OS keychain, rules ported into `packs/`, Rust expanders, response cache, token ledger — replacing the bridge for scenario/brief/check. Split into TF items when M1 is released.
