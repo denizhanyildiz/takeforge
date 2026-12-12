@@ -7,7 +7,19 @@
 <script lang="ts">
   import { saveScenario, scenarioPrompt, type SavedScenario } from "../lib/ipc";
 
-  let { job, title, onBack }: { job: string; title: string; onBack: () => void } = $props();
+  let {
+    job,
+    title,
+    onBack,
+    onSaved,
+    onNext,
+  }: {
+    job: string;
+    title: string;
+    onBack: () => void;
+    onSaved: (title: string) => void;
+    onNext: () => void;
+  } = $props();
 
   let prompt = $state<string | null>(null);
   let promptError = $state<string | null>(null);
@@ -51,6 +63,7 @@
     saved = null;
     try {
       saved = await saveScenario(job, reply);
+      if (saved.scenario.title) onSaved(saved.scenario.title);
     } catch (e) {
       saveError = String(e);
     } finally {
@@ -138,6 +151,7 @@
       {:else}
         <p class="ok">No findings.</p>
       {/if}
+      <button class="primary next" onclick={onNext}>Continue to quality report →</button>
     </div>
   {/if}
 </section>
@@ -158,4 +172,5 @@
   .findings li { margin: 0.25rem 0; }
   .findings li.bad { color: #c0392b; }
   .scenes li { margin: 0.2rem 0; }
+  .next { margin-top: 1rem; }
 </style>
