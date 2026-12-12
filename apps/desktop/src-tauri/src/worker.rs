@@ -26,6 +26,22 @@ use tokio::sync::Mutex;
 /// Seconds the worker may stay idle before it exits by itself.
 const IDLE_TIMEOUT_SECS: u32 = 60;
 
+/// Methods with side effects (they create or write files, or run long media jobs). They are
+/// never resent automatically: if the worker dies after reading one, it may already have acted.
+const NON_IDEMPOTENT: &[&str] = &[
+    "shorts.new_job",
+    "shorts.save_scenario",
+    "shorts.save_cast",
+    "shorts.add_clip",
+    "shorts.prepare",
+    "shorts.assemble",
+];
+
+/// Whether `method` may be resent after the worker exited without answering.
+fn safe_to_resend(method: &str) -> bool {
+    !NON_IDEMPOTENT.contains(&method) && !method.starts_with("shorts.save_")
+}
+
 /// How to launch the worker.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorkerSpec {
@@ -62,6 +78,9 @@ pub enum WorkerError {
         /// Message from the worker.
         message: String,
     },
+    /// The worker exited before answering a request that is not safe to resend automatically.
+    #[error("The media worker restarted before it answered. Nothing was retried automatically; please try again.")]
+    Interrupted,
     /// Pipe I/O failed.
     #[error("Worker I/O error: {0}")]
     Io(#[from] std::io::Error),
@@ -149,6 +168,10 @@ impl Worker {
                         // request, so it was never executed and resending is safe. Once any
                         // output arrived, the request may have had effects: never resend.
                         if attempt == 0 && !received_any {
+                            if !safe_to_resend(method) {
+                                // It may have been read and acted on: let the user retry.
+                                return Err(WorkerError::Interrupted);
+                            }
                             continue;
                         }
                     }
@@ -274,6 +297,17 @@ mod tests {
                     .output()
                     .is_ok_and(|o| o.status.success())
             })
+    }
+
+    #[test]
+    fn side_effect_methods_are_never_resent() {
+        for m in NON_IDEMPOTENT {
+            assert!(!safe_to_resend(m), "{m}");
+        }
+        assert!(!safe_to_resend("shorts.save_anything_new"));
+        assert!(safe_to_resend("ping"));
+        assert!(safe_to_resend("shorts.check"));
+        assert!(safe_to_resend("shorts.duplicates"));
     }
 
     #[tokio::test]

@@ -79,6 +79,31 @@ def similar_topics(topic: str, produced: list[dict[str, Any]], limit: int = 3) -
     return scored[:limit]
 
 
+#: Below this similarity the pasted scenario is probably about another subject (warn only).
+TOPIC_MISMATCH_BELOW = 0.5
+
+
+def topic_mismatch(job_topic: str, pasted: dict[str, Any]) -> str | None:
+    """A warning when the pasted scenario's topic/title look unrelated to the job topic.
+
+    Never blocks: the job topic is kept either way, the user just gets a heads-up that the chat
+    may have answered a different question.
+    """
+    if not job_topic.strip():
+        return None
+    candidates = [str(pasted.get(k) or "") for k in ("topic", "title")]
+    candidates = [c for c in candidates if c.strip() and c.strip() != "How to ..."]
+    if not candidates:
+        return None
+    best = similar_topics(job_topic, [{"topic": c} for c in candidates], limit=1)[0]
+    if best["score"] >= TOPIC_MISMATCH_BELOW:
+        return None
+    return (
+        f"Heads-up: the pasted scenario looks like it is about “{best['topic']}”, but this video "
+        f"is “{job_topic}”. It was saved anyway — check it is the right reply."
+    )
+
+
 def extract_scenario_json(text: str) -> dict[str, Any]:
     """Parse a scenario pasted from a chat reply.
 
@@ -188,8 +213,30 @@ class ShortsBridge:
             raise BridgeError(f"Job folder {job} has no scenario.json.")
         return job
 
+    @staticmethod
+    def _read_scenario_file(job: Path) -> dict[str, Any]:
+        """The raw ``scenario.json`` object, or a plain-language BridgeError if it is unreadable."""
+        path = job / "scenario.json"
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except OSError as exc:
+            raise BridgeError(
+                f"Could not read {path}: {exc.strerror or 'permission or disk problem'}."
+            ) from exc
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            line = getattr(exc, "lineno", None)
+            where = f" (near line {line})" if line else ""
+            raise BridgeError(
+                f"{path} is damaged and cannot be read{where}. Restore scenario.prev.json "
+                "or paste the scenario again."
+            ) from exc
+        if not isinstance(data, dict):
+            raise BridgeError(f"{path} is damaged: it must hold one JSON object.")
+        return data
+
     def _scenario(self, job: Path) -> dict[str, Any]:
         """Validated, hype-cleaned scenario (raises BridgeError with the schema problem)."""
+        self._read_scenario_file(job)  # plain message for a damaged file before validation
         try:
             return self._module("script").load_scenario(job)
         except ValueError as exc:  # pydantic ValidationError subclasses ValueError
@@ -215,8 +262,11 @@ class ShortsBridge:
         current_file = job / "scenario.json"
         shutil.copyfile(current_file, job / "scenario.prev.json")
         tmp = job / "scenario.json.tmp"
-        tmp.write_text(json.dumps(scenario, indent=2, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, current_file)
+        try:
+            tmp.write_text(json.dumps(scenario, indent=2, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, current_file)
+        finally:
+            tmp.unlink(missing_ok=True)  # never leave a half-written temp file behind
 
     def _run_stage(self, job: Path, stage: str, fn: Any, *args: Any, **kwargs: Any) -> Any:
         self.server.notify("progress", {"job": str(job), "stage": stage, "state": "started"})
@@ -299,7 +349,7 @@ class ShortsBridge:
     def scenario_prompt(self, params: dict[str, Any]) -> dict[str, Any]:
         """The full hand-off prompt for the user's own chat model (screen 2, manual writer)."""
         job = self._job(params)
-        current = json.loads((job / "scenario.json").read_text(encoding="utf-8"))
+        current = self._read_scenario_file(job)
         topic = str(current.get("topic") or "").strip()
         if not topic:
             raise BridgeError(f"Job folder {job} has no topic in scenario.json.")
@@ -348,8 +398,8 @@ class ShortsBridge:
         job = self._job(params)
         raw = params.get("scenario")
         data = raw if isinstance(raw, dict) else extract_scenario_json(str(raw or ""))
-        current_file = job / "scenario.json"
-        current = json.loads(current_file.read_text(encoding="utf-8"))
+        current = self._read_scenario_file(job)
+        warning = topic_mismatch(str(current.get("topic") or ""), data)
         data = {**data, "topic": current.get("topic") or data.get("topic") or ""}
         data.pop("casting_confirmed", None)
         try:
@@ -360,7 +410,13 @@ class ShortsBridge:
             ) from exc
         self._write_scenario(job, scenario)
         findings, realism = self._findings(scenario)
-        return {"job": str(job), "scenario": scenario, "slop": findings, "realism": realism}
+        return {
+            "job": str(job),
+            "scenario": scenario,
+            "slop": findings,
+            "realism": realism,
+            "topic_warning": warning,
+        }
 
     def check(self, params: dict[str, Any]) -> dict[str, Any]:
         """Quality report: cast status, AI-slop findings and Veo realism risks."""
@@ -430,7 +486,9 @@ class ShortsBridge:
         must_decide: list[str] = []
         for entity, row in rows.items():
             answer = answers.get(entity)
-            text = answer.strip() if isinstance(answer, str) else ""
+            if answer is not None and not isinstance(answer, str):
+                raise BridgeError(f"The description of '{entity}' must be text.")
+            text = (answer or "").strip()
             if len(text) > MAX_ANSWER_CHARS:
                 raise BridgeError(f"The description of '{entity}' is too long; keep it short.")
             if not text:

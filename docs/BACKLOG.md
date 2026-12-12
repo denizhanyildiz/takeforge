@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00010**
+**Next free TF number: TF-00011**
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -30,6 +30,18 @@ Screens refer to [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md).
 7. Topic screen: show "Checking…" only after the debounce pause, as documented.
 8. Scenario save: warn (not block) when the pasted scenario's subject differs from the job topic.
 9. `docs/GIT_WORKFLOW.md`: remove the double blank line.
+
+All nine done in TF-00010 (item 5's "every cast item described" half closed with a reason: the app
+keeps the invariant — `save_scenario` clears the approval, `save_cast` sets it only when nothing is
+undescribed — and `prepare` re-checks the full legacy gate; a Rust copy of the lexicon would drift).
+TF-00010 also fixed TF-00008 tester notes 3 (temp file left on a failed write) and 4 (non-string
+cast answer).
+
+### Open tester notes (fix with the next worker change, e.g. TF-00011)
+1. `shorts_bridge.py` cast form: a scenario with a `visual_bible["hands"]` override shows two hands
+   cards that both write `bible["hands"]` (the later one wins).
+2. `shorts_bridge.py` cast form: a bible key spelled `Setting` is returned as `setting`, so saving
+   adds a second `setting` key.
 
 ## M2 — native text pipeline
 Provider adapters (Anthropic, OpenAI, Gemini with user API keys), OS keychain, rules ported into `packs/`, Rust expanders, response cache, token ledger — replacing the bridge for scenario/brief/check. Split into TF items when M1 is released.

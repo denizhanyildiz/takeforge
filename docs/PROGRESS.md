@@ -20,3 +20,6 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-11 23:50 | TF-00009 | in dev | (this PR) | BACKLOG, PROGRESS and the autopilot section in AGENTS.md; rides to sandbox with TF-00008's promotion.
 - 2026-12-11 23:50 | TF-00010 | planned | — | Hardening from tester notes (list in BACKLOG.md). Next after TF-00008.
 - 2026-12-12 07:40 | TF-00008 | in dev | #20 | Quality report + cast approval screens (shorts.save_cast); next: test dev, promote with TF-00009.
+- 2026-12-12 08:30 | TF-00008 | released | #20 → #21 → #22 | Tester (fresh subagent) passed all checks incl. legacy integration; notes 3–4 fixed in TF-00010, 1–2 queued in BACKLOG.
+- 2026-12-12 08:30 | TF-00009 | released | #19 → #21 → #22 | Docs only.
+- 2026-12-12 09:00 | TF-00010 | in dev | (this PR) | Hardening list 1–9 + TF-00008 notes 3–4; next: test dev, promote to sandbox, tester → release. Then TF-00011.

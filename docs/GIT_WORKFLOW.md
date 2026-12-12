@@ -5,7 +5,6 @@
 Protection rules are a convention that agents follow; GitHub enforces them only once the repo
 is on GitHub Pro (see *Branch protection* below).
 
-
 | Branch | Meaning | Who merges into it | Protection |
 |---|---|---|---|
 | `main` | Record of published versions only. Every commit is a tagged release (`vX.Y.Z`). | release manager, from `release` | no direct push, no force push, no deletion |
