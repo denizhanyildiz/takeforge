@@ -3,14 +3,14 @@
 Read this first. It is the single source of truth for how to work in this repository.
 
 ## What Takeforge is
-An AI-native desktop studio (Tauri 2 + Rust core, Svelte 5 UI, on-demand Python media worker) that
+An AI-native desktop studio (Tauri 2 + Rust core, React + PanelUI UI, on-demand Python media worker) that
 turns a topic into a finished short-form video. Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Map
 | Path | Owns | Never |
 |---|---|---|
 | `apps/desktop/src-tauri` | Tauri shell: windows, IPC commands, process supervision | business logic (call crates) |
-| `apps/desktop/src` | Svelte UI | direct network calls to providers (go through Rust) |
+| `apps/desktop/src` | React UI on PanelUI (ADR-0009) | direct network calls to providers (go through Rust); custom components where a PanelUI one exists |
 | `crates/core` | recipes, job graph, scheduler, budgets, events | provider-specific code |
 | `crates/providers` | `LlmProvider` trait + adapters | storing secrets, UI concerns |
 | `crates/mcp-host` | MCP client manager, tool bridge, permissions | executing tools without a permission decision |
@@ -21,8 +21,9 @@ turns a topic into a finished short-form video. Architecture: [docs/ARCHITECTURE
 
 ## Non-negotiables
 1. **Accuracy first** for generated how-to content; rules live in `packs/` and are enforced by code.
-2. **Provider terms:** only API keys (BYOK), local OpenAI-compatible servers, or the manual hand-off.
-   Never reuse consumer-subscription logins, cookies, or CLI OAuth tokens. See ARCHITECTURE §4.
+2. **Provider terms:** API keys (BYOK), local OpenAI-compatible servers, the manual hand-off, or —
+   in personal builds only — the user's own unmodified, signed-in `claude`/`codex` CLI (ADR-0008).
+   Never read, copy, store or proxy subscription logins, cookies or CLI tokens. See ARCHITECTURE §4.
 3. **Performance:** follow [docs/PERFORMANCE.md](docs/PERFORMANCE.md). Never keep memory or a process
    you are not using.
 4. **Licensing:** every dependency, model, font, voice or binary must allow commercial use; record it
@@ -42,9 +43,15 @@ turns a topic into a finished short-form video. Architecture: [docs/ARCHITECTURE
 
 ```bash
 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
-npm --prefix apps/desktop run check && npm --prefix apps/desktop run build
+npm --prefix apps/desktop run check && npm --prefix apps/desktop run build   # tsc + vite
 cd workers/media && python -m pytest -q && ruff check .
 ```
+
+## UI design
+- Every screen is built from **PanelUI web** components (`src/components/panelui/`, added with
+  `npx shadcn@latest add @panelui/<name>`). Read `.claude/skills/panelui-web/` and the component's own
+  file before using it; colours are roles (`primary`, `success`, `warning`, `info`, `destructive`).
+- New screens are prototyped and approved by the user before they are coded (ADR-0008).
 
 ## Code quality
 - Every module starts with a doc comment: purpose, ownership, invariants.
