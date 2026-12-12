@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00025** (TF-00011 in progress on its branch; TF-00013–00023 are assigned below; TF-00024 = this numbering fix)
+**Next free TF number: TF-00026** (TF-00011 in progress on its branch; TF-00013–00023 are assigned below; TF-00024–00025 used for fixes)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -13,7 +13,7 @@ Every UI item: prototype approved by the user first, built from PanelUI web comp
 | TF | Goal | Done when |
 |---|---|---|
 | TF-00012 | ADR-0008: chat-first studio, four model routes (personal CLI sessions), re-plan. | Docs merged; released. |
-| TF-00013 | UI on React + PanelUI (ADR-0009): Svelte screens ported 1:1 to React 19 + Tailwind v4 + PanelUI web components, ember theme tokens, dark by default, NavRail shell, logo mark (direction A until the user picks), PanelUI skill vendored in `.claude/skills/panelui-web/`, AGENTS.md UI rules. | All screens work as before on PanelUI; check + build green; released. Final logo + app icon set follow the user's pick. |
+| TF-00013 | UI on React + PanelUI (ADR-0009): Svelte screens ported 1:1 to React 19 + Tailwind v4 + PanelUI web components, ember theme tokens, dark by default, NavRail shell, logo mark, PanelUI skill vendored in `.claude/skills/panelui-web/`, AGENTS.md UI rules. | All screens work as before on PanelUI; check + build green; released. |
 | TF-00014 | Studio shell + library: three-area window (library / conversation / stage), library grid of all jobs with thumbnail, status, date and a built-in player for finished videos; Settings → Pipeline moved to *Advanced* with auto-detection of the legacy folder and venv. | No developer path visible on first run; past videos play in the app; released. |
 | TF-00015 | CLI session route (Cargo feature `personal-cli`): detect `claude` / `codex`, install and sign-in buttons (provider's own login), run headless with streamed output into the conversation, cancel, resume; guardrail tests (no credential file access, token env vars scrubbed). | A conversation with Claude Code runs inside Takeforge with no terminal; feature off → route absent; released. |
 | TF-00016 | Takeforge MCP server (stdio) exposing the worker methods as agent tools (new job, save scenario, check, cast, prepare, add clip, assemble) behind the existing validators; wired into CLI sessions; per-tool permission prompts. | The agent creates a job and saves a validated scenario from the chat; the casting gate cannot be skipped; released. |

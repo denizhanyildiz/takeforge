@@ -26,3 +26,4 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-12 12:00 | TF-00012 | in dev | (this PR) | ADR-0008 chat-first studio + personal CLI sessions; backlog re-planned (Studio TF-00013–00017 before the rest of M1). Next: design prototype for user approval, then TF-00013.
 - 2026-12-12 15:30 | TF-00013 | in dev | (this PR) | UI moved to React 19 + Tailwind v4 + PanelUI web (ADR-0009); screens ported 1:1; next: test dev, promote with TF-00012 to sandbox, tester → release.
 - 2026-12-12 16:00 | TF-00024 | in dev | (this PR) | Docs: next free TF number was wrong (TF-00018 is assigned); now TF-00025. Note: local builds need Node 22 (.nvmrc) — Node 20 skips rolldown's native binding.
+- 2026-12-12 16:30 | TF-00025 | in dev | (this PR) | User chose logo A (Damga); final mark in `apps/desktop/brand/`, app icon set regenerated with `tauri icon`.

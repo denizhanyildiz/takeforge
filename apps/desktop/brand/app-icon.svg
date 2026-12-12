@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- App icon source: the logo mark on the macOS icon grid (824 px tile, 100 px margin). Render to app-icon.png, then `npx tauri icon`. -->
+  <g transform="translate(41.143 41.143) scale(14.7143)">
+    <rect x="4" y="4" width="56" height="56" rx="12.6" fill="#FB803C"/>
+    <path d="M18 22h28M32 22v24" stroke="#2A140A" stroke-width="6.4" stroke-linecap="round" fill="none"/>
+    <path d="M41 37l7 4-7 4z" fill="#2A140A" stroke="#2A140A" stroke-width="1.6" stroke-linejoin="round"/>
+  </g>
+</svg>
