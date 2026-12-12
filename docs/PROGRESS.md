@@ -44,3 +44,5 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-13 02:45 | TF-00031 | in review | (this PR) | Tester notes 16–22 of TF-00011: plain errors for damaged timing/truncated WAV, cancel targets only long jobs, failures survive leaving the screen, stale by words, confirm before re-recording over clips.
 - 2026-12-13 03:15 | TF-00031 | failed | #43 | Tester (fresh subagent) on 6a8696a: suite green, notes 16–22 verified, but issue #44 (stale right after recording an uncleaned scenario). Notes 23–28.
 - 2026-12-13 03:40 | TF-00032 | in review | (this PR) | Fixes #44 and notes 23, 26–28 (25 queued for TF-00019/20, 24 accepted).
+- 2026-12-12 17:06 | TF-00032 | released | #45 | Tester (fresh subagent) passed on afffdcd: full suite (Rust 28, desktop tsc+vite, Python worker 57 incl. legacy), diff review, #44 and notes 23, 26–28 verified.
+- 2026-12-12 17:06 | TF-00033 | released | (this PR) | Docs: record TF-00032 release; next free TF-00034.
