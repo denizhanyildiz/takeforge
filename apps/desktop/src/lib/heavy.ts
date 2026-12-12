@@ -75,3 +75,14 @@ export function takeFailure(job: string, kind: string): string | null {
   failures.delete(key);
   return message;
 }
+
+/** The running long job, or null. Re-renders when it starts, moves on or ends. */
+export function useHeavyRun(): HeavyRun | null {
+  return useSyncExternalStore(
+    (onChange) => {
+      listeners.add(onChange);
+      return () => listeners.delete(onChange);
+    },
+    () => current,
+  );
+}
