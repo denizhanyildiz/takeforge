@@ -168,3 +168,40 @@ export const checkJob = (job: string) => invoke<QualityReport>("check_job", { jo
 export const castEntities = (job: string) => invoke<CastForm>("cast_entities", { job });
 export const saveCast = (job: string, answers: Record<string, string>) =>
   invoke<SavedCast>("save_cast", { job, answers });
+
+/** One scene of the narration (mirrors `shorts.narration` in the worker). */
+export interface NarrationScene {
+  index: number;
+  label: string;
+  narration: string;
+  /** Length in the recording, once it exists. */
+  seconds?: number;
+}
+
+/** Mirrors the result of `shorts.narration` / `shorts.prepare`. */
+export interface Narration {
+  job: string;
+  voice: string;
+  /** False until the narration has been made. */
+  ready: boolean;
+  /** The scenario changed after the recording: voice and captions may not match it. */
+  stale: boolean;
+  audio: string | null;
+  duration: number;
+  /** Loudness 0..1 across the recording. */
+  peaks: number[];
+  scenes: NarrationScene[];
+}
+
+/** Payload of the `worker-progress` event. */
+export interface WorkerProgress {
+  job: string;
+  stage: string;
+  state: "started" | "finished";
+}
+
+export const narration = (job: string) => invoke<Narration>("narration", { job });
+export const prepareJob = (job: string) => invoke<Narration>("prepare_job", { job });
+export const cancelJob = () => invoke<void>("cancel_job");
+/** Rejection message of a call stopped with `cancelJob` (WorkerError::Cancelled). */
+export const CANCELLED = "Cancelled.";

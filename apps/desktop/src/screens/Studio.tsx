@@ -1,13 +1,13 @@
 /**
  * Studio: the conversation on the left, the stage on the right (ADR-0008). The stage shows where
- * the job is in the flow and hosts the step's screen (Topic, Scenario, Review, Cast), the player
+ * the job is in the flow and hosts the step's screen (Topic, Scenario, Review, Cast, Voice), the player
  * for a finished video, or a note for steps that still run in the legacy pipeline.
  *
  * The conversation pane is in place but not wired yet: talking to the user's own AI arrives with
  * TF-00015 (CLI sessions). Until then it says so plainly instead of offering a dead input.
  */
 import { Suspense, useState, type ReactNode } from "react";
-import { FolderIcon } from "lucide-react";
+import { FolderIcon, PlayIcon } from "lucide-react";
 import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
@@ -104,8 +104,8 @@ export function FinishedStage({ job }: { job: JobSummary }) {
   );
 }
 
-/** Stage content for narration, clips and assembly, which still run in the legacy pipeline. */
-export function PipelineStage({ job }: { job: JobSummary }) {
+/** Stage content for clips and assembly, which still run in the legacy pipeline. */
+export function PipelineStage({ job, onNarration }: { job: JobSummary; onNarration: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const step = STEP_BADGE[job.step].label.toLowerCase();
   return (
@@ -113,16 +113,22 @@ export function PipelineStage({ job }: { job: JobSummary }) {
       <Card.Header>
         <Card.Title>This video is at the {step} step</Card.Title>
         <Card.Description>
-          Narration, clips and assembly come to Takeforge in a later update. This page shows the new
+          Clips and assembly come to Takeforge in a later update. This page shows the new
           state whenever you open it again.
           {job.step === "clips" && job.clipsTotal > 0 && ` ${job.clipsDone} of ${job.clipsTotal} clips are in.`}
         </Card.Description>
       </Card.Header>
       <Card.Content className="flex flex-col items-start gap-3">
-        <Button variant="secondary" onClick={() => revealJob(job.path).catch((e) => setError(String(e)))}>
-          <FolderIcon />
-          Show in Finder
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={onNarration}>
+            <PlayIcon />
+            Listen to the narration
+          </Button>
+          <Button variant="secondary" onClick={() => revealJob(job.path).catch((e) => setError(String(e)))}>
+            <FolderIcon />
+            Show in Finder
+          </Button>
+        </div>
         {error && <ErrorText>{error}</ErrorText>}
       </Card.Content>
     </Card>
