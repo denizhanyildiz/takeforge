@@ -21,8 +21,9 @@ turns a topic into a finished short-form video. Architecture: [docs/ARCHITECTURE
 
 ## Non-negotiables
 1. **Accuracy first** for generated how-to content; rules live in `packs/` and are enforced by code.
-2. **Provider terms:** only API keys (BYOK), local OpenAI-compatible servers, or the manual hand-off.
-   Never reuse consumer-subscription logins, cookies, or CLI OAuth tokens. See ARCHITECTURE §4.
+2. **Provider terms:** API keys (BYOK), local OpenAI-compatible servers, the manual hand-off, or —
+   in personal builds only — the user's own unmodified, signed-in `claude`/`codex` CLI (ADR-0008).
+   Never read, copy, store or proxy subscription logins, cookies or CLI tokens. See ARCHITECTURE §4.
 3. **Performance:** follow [docs/PERFORMANCE.md](docs/PERFORMANCE.md). Never keep memory or a process
    you are not using.
 4. **Licensing:** every dependency, model, font, voice or binary must allow commercial use; record it
