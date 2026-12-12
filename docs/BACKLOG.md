@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00011**
+**Next free TF number: TF-00012** (TF-00011 in progress)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -42,6 +42,12 @@ cast answer).
    cards that both write `bible["hands"]` (the later one wins).
 2. `shorts_bridge.py` cast form: a bible key spelled `Setting` is returned as `setting`, so saving
    adds a second `setting` key.
+3. `Topic.svelte` (~l.42): the short-input branch does not bump `seq`; an in-flight reply for
+   "abcd" can land after deleting back to "abc" (shows "Looks new…"; Create stays disabled).
+4. `shorts_bridge.py` `topic_mismatch`: character similarity — a Turkish job topic always warns,
+   paraphrases warn, "make coffee" vs "make tea" does not. Warn-only; consider word/keyword overlap.
+5. `worker.rs`: new side-effect methods outside `shorts.save_*` must be added to `NON_IDEMPOTENT`
+   by hand — keep that in mind for `shorts.prepare`-style additions.
 
 ## M2 — native text pipeline
 Provider adapters (Anthropic, OpenAI, Gemini with user API keys), OS keychain, rules ported into `packs/`, Rust expanders, response cache, token ledger — replacing the bridge for scenario/brief/check. Split into TF items when M1 is released.
