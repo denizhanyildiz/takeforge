@@ -104,8 +104,16 @@ export function FinishedStage({ job }: { job: JobSummary }) {
   );
 }
 
-/** Stage content for clips and assembly, which still run in the legacy pipeline. */
-export function PipelineStage({ job, onNarration }: { job: JobSummary; onNarration: () => void }) {
+/** Stage content for assembly, which still runs in the legacy pipeline until TF-00020. */
+export function PipelineStage({
+  job,
+  onNarration,
+  onClips,
+}: {
+  job: JobSummary;
+  onNarration: () => void;
+  onClips: () => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const step = STEP_BADGE[job.step].label.toLowerCase();
   return (
@@ -113,13 +121,16 @@ export function PipelineStage({ job, onNarration }: { job: JobSummary; onNarrati
       <Card.Header>
         <Card.Title>This video is at the {step} step</Card.Title>
         <Card.Description>
-          Clips and assembly come to Takeforge in a later update. This page shows the new
+          Video assembly comes to Takeforge in a later update. This page shows the new
           state whenever you open it again.
-          {job.step === "clips" && job.clipsTotal > 0 && ` ${job.clipsDone} of ${job.clipsTotal} clips are in.`}
+          {job.clipsTotal > 0 && ` ${job.clipsDone} of ${job.clipsTotal} clips are in.`}
         </Card.Description>
       </Card.Header>
       <Card.Content className="flex flex-col items-start gap-3">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={onClips}>
+            View clip cards
+          </Button>
           <Button variant="secondary" onClick={onNarration}>
             <PlayIcon />
             Listen to the narration

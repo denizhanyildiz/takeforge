@@ -80,6 +80,8 @@ fn main() {
             commands::reveal_job,
             commands::prepare_job,
             commands::narration,
+            commands::clips,
+            commands::open_gemini,
             commands::cancel_job,
         ])
         .run(tauri::generate_context!())

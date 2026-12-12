@@ -244,7 +244,31 @@ FAKE_LEGACY = {
         'VEO_HANDS = "default hands"\nVEO_DIR = "veo_clips"\nCFG = {"voice": "af_bella"}\n'
     ),
     "pipeline.py": (
-        "def _full_scenes(data, topic):\n    return [*data['scenes'], data['outro']]\n"
+        "import json\n"
+        "def _full_scenes(data, topic):\n"
+        "    return [*data['scenes'], {**data['outro'], '_outro': True}]\n"
+        "def add_clip(job, src, scene, segment=None):\n"
+        "    info = json.loads(src.read_text())\n"
+        "    if info.get('broken'):\n"
+        "        return None\n"
+        "    out = job / 'veo_clips' / f'{scene:02d}.mp4'\n"
+        "    out.parent.mkdir(exist_ok=True)\n"
+        "    shots = len(info.get('cuts', [])) + 1\n"
+        "    out.write_text(json.dumps({'from': src.name, 'segment': segment or shots}))\n"
+        "    return out\n"
+    ),
+    # Fake media: a "video" is a JSON file with its length and hard cuts.
+    "ffmpeg_utils.py": (
+        "import json\n"
+        "def dur(p):\n"
+        "    try:\n"
+        "        return float(json.loads(open(p).read()).get('duration', 0))\n"
+        "    except ValueError:\n"
+        "        return 0.0\n"
+        "def scene_cuts(p):\n"
+        "    return json.loads(open(p).read()).get('cuts', [])\n"
+        "def ffmpeg(args, cwd=None):\n"
+        "    open(args[-1], 'w').write('jpg')\n"
     ),
     # Writes a real 16-bit WAV (one tone burst per scene, 0.5 s each) like Kokoro would.
     "tts.py": (
@@ -263,9 +287,13 @@ FAKE_LEGACY = {
         "import json\n"
         "def write_brief(job, data, scenes, durs):\n"
         "    (job / 'BRIEF.md').write_text('# brief')\n"
-        "    clips = [{'index': i, 'file': f'{i:02d}.mp4'} for i in range(1, len(scenes) + 1)]\n"
+        "    clips = [{'index': i, 'file': f'{i:02d}.mp4', 'narration_s': d,\n"
+        "              'target_veo_s': 4} for i, d in enumerate(durs, 1)]\n"
         "    (job / 'veo_brief.json').write_text(json.dumps({'clips': clips}))\n"
         "    return clips\n"
+        "def veo_full_prompt(veo_prompt, seconds=None, index=None, total=None, hands=None,\n"
+        "                    setting=None, bible=None):\n"
+        "    return f'Clip {index} of {total}, {seconds} s: {veo_prompt or \"\"}'\n"
     ),
     # A small stand-in with the same public contract as the legacy casting module.
     "casting.py": (
@@ -768,3 +796,142 @@ def test_prepare_drops_an_old_word_record_before_recording(fake_bridge):
     with pytest.raises(RuntimeError):
         bridge.prepare({"job": str(job)})
     assert not (job / "narration_lines.json").exists()
+
+
+# ---- clips (TF-00018/19) --------------------------------------------------------------------
+
+
+def _video(folder: Path, name: str, duration: float, cuts: list[float] | None = None) -> Path:
+    path = folder / name
+    path.write_text(json.dumps({"duration": duration, "cuts": cuts or []}))
+    return path
+
+
+@pytest.fixture
+def prepared(fake_bridge):
+    bridge, job = fake_bridge
+    _approved(job)
+    bridge.prepare({"job": str(job)})
+    downloads = job.parent / "downloads"
+    downloads.mkdir()
+    return bridge, job, downloads
+
+
+def test_clips_before_narration_is_not_ready(fake_bridge):
+    bridge, job = fake_bridge
+    _approved(job)
+    assert bridge.clips({"job": str(job)}) == {
+        "job": str(job),
+        "ready": False,
+        "stale": False,
+        "done": 0,
+        "total": 0,
+        "cards": [],
+    }
+
+
+def test_clip_cards_carry_prompt_length_file_and_status(prepared):
+    bridge, job, _ = prepared
+    result = bridge.clips({"job": str(job)})
+    assert result["ready"] and (result["done"], result["total"]) == (0, 4)
+    first, last = result["cards"][0], result["cards"][-1]
+    assert (first["label"], first["file"], first["target"], first["seconds"]) == (
+        "Hook",
+        "01.mp4",
+        4,
+        0.5,
+    )
+    assert first["prompt"].startswith("Clip 1 of 4, 4 s:") and first["clip"] is None
+    assert last["label"] == "Outro" and last["narration"] == "thanks"
+
+
+def test_single_shot_clip_is_imported_and_counted(prepared):
+    bridge, job, downloads = prepared
+    src = _video(downloads, "gemini.mp4", 6.0)
+    seg = bridge.clip_segments({"job": str(job), "src": str(src)})
+    assert [s["n"] for s in seg["segments"]] == [1] and seg["segments"][0]["preview"]
+    result = bridge.add_clip({"job": str(job), "src": str(src), "scene": 2})
+    assert result["imported"] == 2 and result["done"] == 1
+    assert result["cards"][1]["clip"] == str(job / "veo_clips" / "02.mp4")
+    assert not (job / ".import").exists(), "previews are removed after the import"
+
+
+def test_merged_gemini_video_is_split_and_the_chosen_shot_kept(prepared):
+    bridge, job, downloads = prepared
+    src = _video(downloads, "merged.mp4", 18.0, cuts=[0.2, 6.0, 12.0, 17.8])
+    seg = bridge.clip_segments({"job": str(job), "src": str(src)})
+    # Cuts within half a second of either end are ignored, like the legacy add_clip does.
+    assert [(s["start"], s["end"]) for s in seg["segments"]] == [(0, 6), (6, 12), (12, 18)]
+    assert all(Path(s["preview"]).parent == job / ".import" for s in seg["segments"])
+    bridge.add_clip({"job": str(job), "src": str(src), "scene": 3, "segment": 2})
+    saved = json.loads((job / "veo_clips" / "03.mp4").read_text())
+    assert saved == {"from": "merged.mp4", "segment": 2}
+
+
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [
+        ({"scene": 9}, "there is no scene 9"),
+        ({"scene": 0}, "there is no scene 0"),
+        ({"scene": "two"}, "Scene must be a number"),
+        ({"scene": 1, "segment": "x"}, "Shot must be a number"),
+        ({"scene": 1, "src": "/nonexistent/clip.mp4"}, "File not found"),
+    ],
+)
+def test_add_clip_refuses_bad_requests(prepared, params, expected):
+    bridge, job, downloads = prepared
+    src = _video(downloads, "ok.mp4", 5.0)
+    with pytest.raises(BridgeError, match=expected):
+        bridge.add_clip({"job": str(job), "src": str(src), **params})
+    assert not (job / "veo_clips" / "01.mp4").exists()
+
+
+def test_unreadable_files_are_explained(prepared):
+    bridge, job, downloads = prepared
+    notes = downloads / "notes.txt"
+    notes.write_text("not a video")
+    with pytest.raises(BridgeError, match="not a video Takeforge can read"):
+        bridge.clip_segments({"job": str(job), "src": str(notes)})
+    broken = downloads / "broken.mp4"
+    broken.write_text(json.dumps({"duration": 3, "broken": True}))
+    with pytest.raises(BridgeError, match="could not be used for scene 1"):
+        bridge.add_clip({"job": str(job), "src": str(broken), "scene": 1})
+
+
+def test_damaged_clip_list_gives_plain_message(prepared):
+    bridge, job, _ = prepared
+    (job / "veo_brief.json").write_text("{nope")
+    with pytest.raises(BridgeError, match="Make the narration again"):
+        bridge.clips({"job": str(job)})
+
+
+def test_clips_becomes_stale_when_narration_words_change(prepared):
+    bridge, job, _ = prepared
+    assert bridge.clips({"job": str(job)})["stale"] is False
+    data = json.loads((job / "scenario.json").read_text())
+    data["scenes"][0]["narration"] = "completely new words"
+    (job / "scenario.json").write_text(json.dumps(data))
+    assert bridge.clips({"job": str(job)})["stale"] is True
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        {"scenes": ["a string", {"narration": "b"}], "outro": "thanks"},
+        {"scenes": "nope", "outro": None},
+    ],
+)
+def test_narration_survives_a_malformed_scenario(fake_bridge, scenario):
+    """Tester note 29: a hand-edited file with the wrong shape must not crash with a raw error."""
+    bridge, job = fake_bridge
+    (job / "scenario.json").write_text(json.dumps({"topic": "How to poach an egg", **scenario}))
+    result = bridge.narration({"job": str(job)})
+    assert result["ready"] is False
+
+
+def test_huge_duration_numbers_give_plain_message(prepared):
+    """Tester note 30: a 400-digit integer overflows float() — still the plain message."""
+    bridge, job, _ = prepared
+    (job / "timing.json").write_text('{"scene_durations": [' + "9" * 400 + ", 1, 1, 1]}")
+    with pytest.raises(BridgeError, match="Make the narration again"):
+        bridge.narration({"job": str(job)})

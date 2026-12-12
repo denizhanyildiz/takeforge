@@ -194,6 +194,44 @@ pub async fn narration(
     call_worker(&app, &state, "shorts.narration", json!({ "job": job })).await
 }
 
+/// Clip cards for the Clips stage (`shorts.clips`): per-scene full Veo prompt, target length,
+/// expected filename and imported clip path if present (`ready` is false before `prepare_job`).
+#[tauri::command]
+pub async fn clips(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job: PathBuf,
+) -> Result<Value, String> {
+    call_worker(&app, &state, "shorts.clips", json!({ "job": job })).await
+}
+
+/// Fixed Gemini web app URL opened by the Clips stage ("Open Gemini").
+const GEMINI_URL: &str = "https://gemini.google.com/app";
+
+/// Open Gemini in the user's default browser (the app never automates it).
+#[tauri::command]
+pub fn open_gemini() -> Result<(), String> {
+    open_url(GEMINI_URL).map_err(|e| format!("Could not open Gemini in your browser: {e}"))
+}
+
+fn open_url(url: &str) -> std::io::Result<()> {
+    use std::process::Command;
+    let mut cmd = if cfg!(target_os = "macos") {
+        let mut c = Command::new("open");
+        c.arg(url);
+        c
+    } else if cfg!(target_os = "windows") {
+        let mut c = Command::new("cmd");
+        c.args(["/C", "start", "", url]);
+        c
+    } else {
+        let mut c = Command::new("xdg-open");
+        c.arg(url);
+        c
+    };
+    cmd.spawn().map(drop)
+}
+
 /// Stop the long job that is running (narration now; clips and assembly later). The worker is
 /// stopped and restarts on the next request; the job's files stay as the step left them.
 #[tauri::command]

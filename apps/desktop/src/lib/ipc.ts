@@ -205,3 +205,28 @@ export const prepareJob = (job: string) => invoke<Narration>("prepare_job", { jo
 export const cancelJob = () => invoke<void>("cancel_job");
 /** Rejection message of a call stopped with `cancelJob` (WorkerError::Cancelled). */
 export const CANCELLED = "Cancelled.";
+
+/** One scene card on the Clips stage (mirrors `shorts.clips` in the worker). */
+export interface ClipCard {
+  index: number;
+  label: string;
+  file: string;
+  narration: string;
+  seconds: number | null;
+  target: number | null;
+  prompt: string;
+  clip: string | null;
+}
+
+/** Mirrors the result of `shorts.clips`. */
+export interface ClipsData {
+  job: string;
+  ready: boolean;
+  stale: boolean;
+  done: number;
+  total: number;
+  cards: ClipCard[];
+}
+
+export const clips = (job: string) => invoke<ClipsData>("clips", { job });
+export const openGemini = () => invoke<void>("open_gemini");
