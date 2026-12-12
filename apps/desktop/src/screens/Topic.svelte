@@ -43,12 +43,16 @@
       checking = false;
       return;
     }
-    checking = true;
+    // "Checking…" appears only once the pause is over and the check really starts; Create stays
+    // disabled meanwhile because `result` is null.
+    checking = false;
+    seq++; // a reply still in flight for older text must not land
     timer = setTimeout(runCheck, DEBOUNCE_MS);
   }
 
   async function runCheck() {
     timer = undefined;
+    checking = true;
     const mine = ++seq;
     const text = topic.trim();
     try {

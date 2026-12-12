@@ -29,14 +29,20 @@ impl PipelineSettings {
             .unwrap_or_else(|| home_dir().map(|h| Self::detect_in(&h)).unwrap_or_default())
     }
 
-    /// Write settings atomically (temp file + rename), creating the directory if needed.
+    /// Write settings atomically (temp file, fsync, rename), creating the directory if needed.
     pub fn save(&self, path: &Path) -> io::Result<()> {
+        use std::io::Write;
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
         let tmp = path.with_extension("json.tmp");
         let text = serde_json::to_string_pretty(self).map_err(io::Error::other)?;
-        std::fs::write(&tmp, text)?;
+        {
+            let mut file = std::fs::File::create(&tmp)?;
+            file.write_all(text.as_bytes())?;
+            // Flush to disk before the rename so a crash never leaves an empty settings file.
+            file.sync_all()?;
+        }
         std::fs::rename(tmp, path)
     }
 

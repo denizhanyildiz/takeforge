@@ -33,17 +33,27 @@
   }
 
   async function chooseFolder() {
-    const dir = await open({ directory: true, title: "Choose the shorts pipeline folder" });
-    if (typeof dir !== "string") return;
-    settings.shortsRoot = dir;
-    settings.python = (await suggestPython(dir)) ?? settings.python;
+    try {
+      const dir = await open({ directory: true, title: "Choose the shorts pipeline folder" });
+      if (typeof dir !== "string") return;
+      settings.shortsRoot = dir;
+      settings.python = (await suggestPython(dir)) ?? settings.python;
+    } catch (e) {
+      error = `Could not open the folder picker: ${e}`;
+      return;
+    }
     await save();
   }
 
   async function choosePython() {
-    const file = await open({ directory: false, title: "Choose the pipeline's Python" });
-    if (typeof file !== "string") return;
-    settings.python = file;
+    try {
+      const file = await open({ directory: false, title: "Choose the pipeline's Python" });
+      if (typeof file !== "string") return;
+      settings.python = file;
+    } catch (e) {
+      error = `Could not open the file picker: ${e}`;
+      return;
+    }
     await save();
   }
 
