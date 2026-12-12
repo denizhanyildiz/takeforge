@@ -2,7 +2,7 @@
   Videos: the home screen. Lists every job in the pipeline's output folder with its current
   step (inferred in Rust from files on disk; the worker is not started). Loads when the screen
   opens — no polling (PERFORMANCE.md rule 5). "New video" opens the Topic screen; a job at the
-  scenario step opens the Scenario screen; other rows only select until their screens exist.
+  scenario or review step opens that screen; other rows only select until their screens exist.
 -->
 <script lang="ts">
   import { listJobs, type JobStep, type JobSummary } from "../lib/ipc";
@@ -10,16 +10,18 @@
   let {
     onOpenSettings,
     onNewVideo,
-    onOpenScenario,
+    onOpenJob,
   }: {
     onOpenSettings: () => void;
     onNewVideo: () => void;
-    onOpenScenario: (job: string, title: string) => void;
+    onOpenJob: (job: string, title: string, at: "scenario" | "quality") => void;
   } = $props();
 
   function openRow(job: JobSummary) {
     selected = job.id;
-    if (job.step === "scenario") onOpenScenario(job.path, job.title || job.id);
+    if (job.step === "scenario" || job.step === "quality") {
+      onOpenJob(job.path, job.title || job.id, job.step);
+    }
   }
 
   let jobs = $state<JobSummary[]>([]);

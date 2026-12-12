@@ -232,10 +232,50 @@ FAKE_LEGACY = {
         "    if len(data.get('scenes') or []) < 3:\n"
         "        raise ValueError('Not enough scenes (>=3)')\n"
         "    return {**data, 'title': data['title'].strip()}\n"
+        "def load_scenario(job):\n"
+        "    import json\n"
+        "    return validate_scenario(json.loads((job / 'scenario.json').read_text()))\n"
         "def lint_veo_prompt(prompt, bible=None):\n"
         "    return [] if prompt else ['empty veo_prompt']\n"
     ),
     "slop.py": "def slop_findings(data):\n    return [('warn', 'scene 1', 'stiff')]\n",
+    "config.py": 'VEO_HANDS = "default hands"\n',
+    # A small stand-in with the same public contract as the legacy casting module.
+    "casting.py": (
+        "import re\n"
+        "LEX = {'woman': ('person', True), 'hand': ('hands', True), 'dog': ('animal', True),\n"
+        "       'jar': ('vessel', False), 'mug': ('vessel', False)}\n"
+        "def entities_in(text):\n"
+        "    return {w: c for w, (c, _) in LEX.items()\n"
+        "            if re.search(rf'\\b{w}s?\\b', text or '', re.I)}\n"
+        "def _prompts(data):\n"
+        "    return [(f'scene {i}', s.get('veo_prompt') or '')\n"
+        "            for i, s in enumerate(data.get('scenes', []), 1)]\n"
+        "def uncovered(data, hands_default=''):\n"
+        "    bible = ' '.join(f'{k} {v}' for k, v in (data.get('visual_bible') or {}).items())\n"
+        "    miss = {}\n"
+        "    for label, p in _prompts(data):\n"
+        "        for w, c in entities_in(p).items():\n"
+        "            if (c == 'hands' and hands_default) or re.search(rf'\\b{w}', bible):\n"
+        "                continue\n"
+        "            miss.setdefault(w, {'category': c, 'scenes': []})['scenes'].append(label)\n"
+        "    return miss\n"
+        "def cast_list(data, hands_default=''):\n"
+        "    rows = [{'entity': k, 'category': 'setting' if k == 'setting' else\n"
+        "             next(iter(entities_in(k).values()), 'other'), 'description': v,\n"
+        "             'ask_always': k == 'woman'} for k, v in data['visual_bible'].items()]\n"
+        "    if any('hands' in entities_in(p).values() for _, p in _prompts(data)):\n"
+        "        rows.insert(0, {'entity': 'hands (channel default)', 'category': 'hands',\n"
+        "                        'description': hands_default, 'ask_always': True})\n"
+        "    for w, i in uncovered(data, hands_default).items():\n"
+        "        rows.append({'entity': w, 'category': i['category'], 'description': None,\n"
+        "                     'scenes': i['scenes'], 'ask_always': LEX[w][1]})\n"
+        "    return rows\n"
+        "def casting_status(data, hands_default=''):\n"
+        "    problems = (['missing'] if uncovered(data, hands_default) else []) + (\n"
+        "        [] if data.get('casting_confirmed') else ['not approved'])\n"
+        "    return not problems, problems\n"
+    ),
 }
 
 
@@ -336,3 +376,112 @@ def test_scenario_prompt_and_save_against_real_pipeline(tmp_path):
     assert (job / "scenario.prev.json").is_file()
     assert invalid["error"]["code"] == -32000
     assert "Not enough scenes" in invalid["error"]["message"]
+
+
+# ---- cast approval (screen 4) --------------------------------------------------
+
+CAST_SCENARIO = {
+    "topic": "How to poach an egg",
+    "title": "How to Poach an Egg",
+    "visual_bible": {"setting": "a bright kitchen", "mug": "a black mug"},
+    "scenes": [
+        {"narration": "a", "veo_prompt": "one hand lifts the mug"},
+        {"narration": "b", "veo_prompt": "a dog watches the jar"},
+        {"narration": "c", "veo_prompt": "the mug on the counter"},
+    ],
+}
+
+
+def _cast_job(fake_bridge):
+    bridge, job = fake_bridge
+    (job / "scenario.json").write_text(json.dumps(CAST_SCENARIO))
+    return bridge, job
+
+
+def test_cast_lists_scenes_for_every_entity(fake_bridge):
+    bridge, job = _cast_job(fake_bridge)
+    rows = {r["entity"]: r for r in bridge.cast({"job": str(job)})["entities"]}
+    assert rows["setting"]["scenes"] == ["scene 1", "scene 2", "scene 3"]
+    assert rows["mug"]["scenes"] == ["scene 1", "scene 3"]
+    assert rows["hands (channel default)"]["scenes"] == ["scene 1"]
+    assert rows["dog"]["scenes"] == ["scene 2"] and rows["dog"]["description"] is None
+
+
+def test_save_cast_requires_living_beings_and_writes_nothing(fake_bridge):
+    bridge, job = _cast_job(fake_bridge)
+    before = (job / "scenario.json").read_text()
+    with pytest.raises(BridgeError, match=r"You must decide.*dog"):
+        bridge.save_cast({"job": str(job), "answers": {"jar": "a clear jar", "dog": "  "}})
+    with pytest.raises(BridgeError, match=r"Still missing a description: jar \(vessel, scene 2\)"):
+        bridge.save_cast({"job": str(job), "answers": {"dog": "a small brown terrier"}})
+    with pytest.raises(
+        BridgeError, match=r"not in this video's cast \(re-open the cast form\): cat"
+    ):
+        bridge.save_cast({"job": str(job), "answers": {"cat": "grey"}})
+    assert (job / "scenario.json").read_text() == before
+    assert not (job / "scenario.prev.json").exists()
+
+
+def test_save_cast_writes_bible_backup_and_confirms(fake_bridge):
+    bridge, job = _cast_job(fake_bridge)
+    before = (job / "scenario.json").read_text()
+    result = bridge.save_cast(
+        {
+            "job": str(job),
+            "answers": {
+                "hands (channel default)": "default hands",
+                "setting": "a sunny wooden kitchen",
+                "mug": "",
+                "dog": "a small brown terrier",
+                "jar": "a clear glass jar",
+            },
+        }
+    )
+    saved = json.loads((job / "scenario.json").read_text())
+    assert saved["casting_confirmed"] is True
+    assert saved["visual_bible"] == {
+        "setting": "a sunny wooden kitchen",
+        "mug": "a black mug",
+        "dog": "a small brown terrier",
+        "jar": "a clear glass jar",
+    }, "unchanged default hands are not copied; an empty object answer keeps its look"
+    assert (job / "scenario.prev.json").read_text() == before
+    assert result["ok"] is True and result["problems"] == []
+
+
+def test_save_cast_edited_hands_become_a_video_override(fake_bridge):
+    bridge, job = _cast_job(fake_bridge)
+    answers = {"hands (channel default)": "an older man's hands", "dog": "a pug", "jar": "a jar"}
+    bridge.save_cast({"job": str(job), "answers": answers})
+    saved = json.loads((job / "scenario.json").read_text())
+    assert saved["visual_bible"]["hands"] == "an older man's hands"
+
+
+@needs_legacy
+def test_cast_and_save_cast_against_real_pipeline(tmp_path):
+    job = _real_job(tmp_path)
+    scenario = json.loads((job / "scenario.json").read_text(encoding="utf-8"))
+    scenario.pop("casting_confirmed", None)
+    first = scenario["scenes"][0]
+    first["veo_prompt"] = (first.get("veo_prompt") or "") + " A small dog sits by the counter."
+    (job / "scenario.json").write_text(json.dumps(scenario), encoding="utf-8")
+    (cast,) = _rpc([{"id": 1, "method": "shorts.cast", "params": {"job": str(job)}}])
+    rows = cast["result"]["entities"]
+    dog = next(r for r in rows if r["entity"] == "dog")
+    assert dog["ask_always"] and dog["description"] is None and dog["scenes"] == ["scene 1"]
+    assert all(isinstance(r["scenes"], list) for r in rows)
+    full = {r["entity"]: r["description"] or f"a plain test {r['entity']}" for r in rows}
+    no_dog = {k: v for k, v in full.items() if k != "dog"}
+    refused, saved, check = _rpc(
+        [
+            {"id": 1, "method": "shorts.save_cast", "params": {"job": str(job), "answers": no_dog}},
+            {"id": 2, "method": "shorts.save_cast", "params": {"job": str(job), "answers": full}},
+            {"id": 3, "method": "shorts.check", "params": {"job": str(job)}},
+        ]
+    )
+    assert "You must decide" in refused["error"]["message"] and "dog" in refused["error"]["message"]
+    assert saved["result"]["ok"] is True
+    written = json.loads((job / "scenario.json").read_text(encoding="utf-8"))
+    assert written["casting_confirmed"] is True and written["visual_bible"]["dog"]
+    assert (job / "scenario.prev.json").is_file()
+    assert check["result"]["cast"]["ok"] is True
