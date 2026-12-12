@@ -3,7 +3,7 @@
  * a severity badge. Runs when the screen opens or on "Re-check" — never on a timer
  * (PERFORMANCE.md rule 5). Fixes happen on the Cast and Scenario screens for now.
  */
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { RefreshCwIcon } from "lucide-react";
 import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
@@ -39,22 +39,31 @@ export function Quality({ job, title, onBack, onFixScenario, onOpenCast }: Props
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Only the newest check may update the screen, and none after it closes: a slow reply to an
+  // earlier click (or to StrictMode's second mount in dev) must not overwrite a newer one.
+  const seq = useRef(0);
   const recheck = useCallback(async () => {
+    const mine = ++seq.current;
     setChecking(true);
     setError(null);
     try {
-      setReport(await checkJob(job));
+      const next = await checkJob(job);
+      if (mine === seq.current) setReport(next);
     } catch (e) {
+      if (mine !== seq.current) return;
       setReport(null);
       setError(String(e));
     } finally {
-      setChecking(false);
+      if (mine === seq.current) setChecking(false);
     }
   }, [job]);
 
   // Check once when the screen opens (it is keyed by job in App).
   useEffect(() => {
     void recheck();
+    return () => {
+      seq.current++;
+    };
   }, [recheck]);
 
   const blocking = report?.slop.filter((f) => f.severity === "block") ?? [];
@@ -65,7 +74,7 @@ export function Quality({ job, title, onBack, onFixScenario, onOpenCast }: Props
       <ScreenHeader
         title="Quality report"
         subtitle={title}
-        back={{ label: "Videos", onClick: onBack }}
+        back={{ label: "Library", onClick: onBack }}
         action={
           <Button variant="outline" onClick={recheck} loading={checking}>
             <RefreshCwIcon />

@@ -52,6 +52,7 @@ fn main() {
             }));
             let package_dir = worker_package_dir();
             let spec = settings.worker_spec(&package_dir);
+            commands::allow_output(app.handle(), &settings);
             tauri::async_runtime::block_on(worker.configure(spec));
             app.manage(AppState {
                 settings: Mutex::new(settings),
@@ -76,6 +77,7 @@ fn main() {
             commands::check_job,
             commands::cast_entities,
             commands::save_cast,
+            commands::reveal_job,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start the Takeforge window");
