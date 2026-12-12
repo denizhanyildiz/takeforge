@@ -1,24 +1,37 @@
 # Backlog
 
-**Next free TF number: TF-00011**
+**Next free TF number: TF-00025** (TF-00011 in progress on its branch; TF-00013–00023 are assigned below; TF-00024 = this numbering fix)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
-Screens refer to [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md).
+Steps refer to [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md); product shape and model routes to [ADR-0008](adr/0008-chat-first-studio-and-cli-sessions.md).
 
-## M1 — a full Short inside the app (bridge to the legacy pipeline)
+## Studio — chat-first redesign (ADR-0008, planned 2026-12-12) — comes first
+
+Every UI item: prototype approved by the user first, built from PanelUI web components (ADR-0009).
 
 | TF | Goal | Done when |
 |---|---|---|
-| TF-00008 | Screens 3–4: quality report + cast approval form (`shorts.check`, `shorts.cast`, new `shorts.save_cast`). | Cast can be approved in the app; Quality shows *Ready*; tests incl. legacy integration on temp jobs; released. |
-| TF-00010 | Hardening from tester notes (see list below). | Every note fixed or consciously closed with a reason in the PR; released. |
-| TF-00011 | Screen 5: narration & brief — Prepare button with progress events, per-scene audio playback, brief built (`shorts.prepare`, `shorts.brief`). | Prepare runs from the app with visible progress and cancel (terminate worker); audio plays; released. |
-| TF-00012 | Screen 6: clip cards — per-scene full Veo prompt with Copy, target length, filename, persistent "NEW Gemini chat per scene" hint, optional open-in-browser link (never automated). | All cards render from `veo_brief.json`; copy works in the app window; released. |
-| TF-00013 | Screen 7: clip import — drag & drop onto scene cards, auto-split of merged Gemini videos with a thumbnail strip of the kept segment (`shorts.add_clip`). | Clips import without a terminal; missing scenes highlighted; released. |
-| TF-00014 | Screen 8: assemble & preview — progress per stage, built-in player (`shorts.assemble`). | Final `video.mp4` plays in the app; released. |
-| TF-00015 | Screen 9: upload text — title, description, hashtags, both thumbnails, copy buttons, mark as published (topic log). | Upload text copyable; published flag written; released. |
-| TF-00016 | Local model writer: OpenAI-compatible localhost provider (Ollama / LM Studio) as an alternative to the manual hand-off on the Scenario screen; schema-constrained output. | A scenario can be written by a local model and saved through the same validation; released. |
-| TF-00017 | M1 acceptance: produce one real Short end to end inside the app (user makes the clips in Gemini); record findings. | A Short exists that was made without a terminal; issues filed for anything that blocked. |
+| TF-00012 | ADR-0008: chat-first studio, four model routes (personal CLI sessions), re-plan. | Docs merged; released. |
+| TF-00013 | UI on React + PanelUI (ADR-0009): Svelte screens ported 1:1 to React 19 + Tailwind v4 + PanelUI web components, ember theme tokens, dark by default, NavRail shell, logo mark (direction A until the user picks), PanelUI skill vendored in `.claude/skills/panelui-web/`, AGENTS.md UI rules. | All screens work as before on PanelUI; check + build green; released. Final logo + app icon set follow the user's pick. |
+| TF-00014 | Studio shell + library: three-area window (library / conversation / stage), library grid of all jobs with thumbnail, status, date and a built-in player for finished videos; Settings → Pipeline moved to *Advanced* with auto-detection of the legacy folder and venv. | No developer path visible on first run; past videos play in the app; released. |
+| TF-00015 | CLI session route (Cargo feature `personal-cli`): detect `claude` / `codex`, install and sign-in buttons (provider's own login), run headless with streamed output into the conversation, cancel, resume; guardrail tests (no credential file access, token env vars scrubbed). | A conversation with Claude Code runs inside Takeforge with no terminal; feature off → route absent; released. |
+| TF-00016 | Takeforge MCP server (stdio) exposing the worker methods as agent tools (new job, save scenario, check, cast, prepare, add clip, assemble) behind the existing validators; wired into CLI sessions; per-tool permission prompts. | The agent creates a job and saves a validated scenario from the chat; the casting gate cannot be skipped; released. |
+| TF-00017 | Conversation cards: topic check, scenario, quality report and cast form re-built as cards in the conversation / stage panels (replacing the wizard screens). | A Short reaches *cast approved* purely through chat and cards; released. |
+
+## M1 — a full Short inside the app (bridge to the legacy pipeline)
+
+From TF-00018 on, "screen" means a card or stage panel of the studio (ADR-0008).
+
+| TF | Goal | Done when |
+|---|---|---|
+| TF-00011 | Narration & brief — Prepare with progress events, per-scene audio playback, brief built (`shorts.prepare`, `shorts.brief`). In progress on its branch; worker/Rust parts carry over, its UI lands as a stage panel. | Prepare runs from the app with visible progress and cancel (terminate worker); audio plays; released. |
+| TF-00018 | Clip cards — per-scene full Veo prompt with Copy, target length, filename, persistent "NEW Gemini chat per scene" hint, optional open-in-browser link (never automated). | All cards render from `veo_brief.json`; copy works in the app window; released. |
+| TF-00019 | Clip import — drag & drop onto scene cards, auto-split of merged Gemini videos with a thumbnail strip of the kept segment (`shorts.add_clip`). | Clips import without a terminal; missing scenes highlighted; released. |
+| TF-00020 | Assemble & preview — progress per stage, built-in player (`shorts.assemble`); result appears in the library. | Final `video.mp4` plays in the app; released. |
+| TF-00021 | Upload text — title, description, hashtags, both thumbnails, copy buttons, mark as published (topic log). | Upload text copyable; published flag written; released. |
+| TF-00022 | Local model route in the conversation: OpenAI-compatible localhost provider (Ollama / LM Studio), auto-detected, with tool calling against the Takeforge MCP tools. | A scenario can be written by a local model from the chat and saved through the same validation; released. |
+| TF-00023 | M1 acceptance: produce one real Short end to end inside the app by conversation (user makes the clips in Gemini); record findings. | A Short exists that was made without a terminal; issues filed for anything that blocked. |
 
 ### TF-00010 hardening list (tester notes, non-blocking at the time)
 1. `PipelineSettings.svelte` `chooseFolder()` does not catch a failed dialog → show the error.
@@ -47,4 +60,4 @@ cast answer).
 Provider adapters (Anthropic, OpenAI, Gemini with user API keys), OS keychain, rules ported into `packs/`, Rust expanders, response cache, token ledger — replacing the bridge for scenario/brief/check. Split into TF items when M1 is released.
 
 ## M3 and later
-See [ARCHITECTURE.md §10](ARCHITECTURE.md): media port + first-run setup wizard (M3), MCP host (M4), Windows parity + signed installers (M5), extras (M6).
+See [ARCHITECTURE.md §10](ARCHITECTURE.md): media port + first-run setup wizard (M3), MCP host for third-party servers (M4), Windows parity + signed installers (M5), extras (M6).

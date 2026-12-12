@@ -5,6 +5,10 @@ Setup, generation, import, assembly and upload text all happen inside the Takefo
 Any step that today needs a shell command must become a screen, a button or a background task
 with visible progress. See ADR-0006.
 
+> **2026-12-12, ADR-0008:** the steps below stay, but they are no longer separate wizard screens.
+> They become tools the chat agent calls and cards shown in the conversation and on the stage of the
+> chat-first studio. Read "screen" below as "card / stage panel".
+
 ## Bridge to the existing pipeline (M1)
 The proven Python pipeline in `~/Documents/shorts` (package `shorts`, CLI `shorts`) is wrapped,
 not rewritten, for the first release:
