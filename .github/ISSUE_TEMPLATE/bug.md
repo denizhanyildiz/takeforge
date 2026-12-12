@@ -3,7 +3,7 @@ name: Bug
 about: Something does not work as expected
 labels: bug
 ---
-**Branch / build:** (dev / sandbox / release, version)
+**Branch / build:** (release commit or version)
 **Steps to reproduce:**
 **Expected:**
 **Actual:**

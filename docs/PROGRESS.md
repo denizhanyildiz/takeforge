@@ -1,7 +1,7 @@
 # Progress log
 
 Append-only. Newest entry at the bottom. One entry per state change of a TF item
-(started, in dev, in sandbox, released, failed). Times are local (Europe/Istanbul, +03).
+(started, in review, merged (waiting for the tester), released, failed; `in dev`/`in sandbox` before ADR-0010). Times are local (Europe/Istanbul, +03).
 
 Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 
@@ -34,3 +34,8 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-12 17:30 | TF-00026 | in dev | (this PR) | Docs: release record + tester notes; next free TF-00027.
 - 2026-12-12 17:30 | TF-00027 | in dev | (this PR) | CI: macOS jobs were cancelled (macos-14 runner unsupported) → macos-latest, and macOS now runs only for PRs/pushes to release or main (or a manual run) to save Actions minutes; added workflow_dispatch. ci.yml had produced no run before 2026-12-12 ~07:00 UTC; Actions works now (probe verified).
 - 2026-12-12 21:30 | TF-00014 | in dev | (this PR) | Studio shell (conversation + stage with progress), library grid with covers and built-in player, Settings → Video engine with details hidden; tester notes 3/6/7 fixed. Prototype approved by the user.
+- 2026-12-12 22:30 | TF-00026 | released | #34 → #36 → #39 | Docs only.
+- 2026-12-12 22:30 | TF-00027 | released | #35 → #36 → #39 | First run with macOS jobs (macos-latest) on the release PR: Rust and Python worker green on macOS and Windows.
+- 2026-12-12 22:30 | TF-00014 | released | #37 → #38 → #39 | Tester (fresh subagent) passed: full suite, diff review, JSON-RPC writing walk on a temp pipeline copy (create → scenario → check → cast; step inference scenario → quality → narration), mocked-IPC UI walk incl. player and the full write flow. tauri dev skipped (pipeline.json not isolatable). Notes 9–14 queued in BACKLOG.
+- 2026-12-12 22:30 | TF-00028 | in dev | (this PR) | Docs: release record + tester notes; next free TF-00029.
+- 2026-12-12 23:30 | TF-00029 | in review | (this PR) | Git flow shortened (ADR-0010): only `release` and `main`; TF PRs go straight into release, one tester pass after the merge. `dev`/`sandbox` deleted after this merge. Roadmap: TF-00015 gains model switching and bycoda ideas, new TF-00030 composer tools, TF-00016 bycoda permission model.

@@ -1,6 +1,6 @@
 # Agent-driven branch flow with TF numbers
 
-Status: Accepted (2026-12-11) — extends ADR-0005
+Status: Accepted (2026-12-11) — extends ADR-0005; promotion steps superseded by ADR-0010 (2026-12-12). TF numbers, autonomy and the independent tester still apply.
 
 ## Context
 Development is done by AI agents. The user wants the dev → sandbox → release flow to run in the

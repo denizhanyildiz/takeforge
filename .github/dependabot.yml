@@ -1,6 +1,6 @@
 version: 2
 updates:
-  - { package-ecosystem: cargo, directory: "/", schedule: { interval: weekly }, target-branch: dev }
-  - { package-ecosystem: npm, directory: "/apps/desktop", schedule: { interval: weekly }, target-branch: dev }
-  - { package-ecosystem: pip, directory: "/workers/media", schedule: { interval: weekly }, target-branch: dev }
-  - { package-ecosystem: github-actions, directory: "/", schedule: { interval: weekly }, target-branch: dev }
+  - { package-ecosystem: cargo, directory: "/", schedule: { interval: weekly }, target-branch: release }
+  - { package-ecosystem: npm, directory: "/apps/desktop", schedule: { interval: weekly }, target-branch: release }
+  - { package-ecosystem: pip, directory: "/workers/media", schedule: { interval: weekly }, target-branch: release }
+  - { package-ecosystem: github-actions, directory: "/", schedule: { interval: weekly }, target-branch: release }
