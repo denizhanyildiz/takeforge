@@ -1,6 +1,6 @@
 # Provider access only through allowed routes
 
-Status: Accepted (2026-12-11)
+Status: Accepted (2026-12-11) — amended by ADR-0008 (fourth route: personal CLI sessions)
 
 ## Context
 Consumer chat plans (Claude Pro/Max, ChatGPT Plus, Gemini/Google One) are not licensed for use inside third-party apps; Anthropic and Google say so explicitly.
