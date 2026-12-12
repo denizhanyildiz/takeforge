@@ -32,3 +32,4 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-12 17:30 | TF-00024 | released | #28 → #29 → #33 | Docs only.
 - 2026-12-12 17:30 | TF-00025 | released | #30 → #31 → #33 | Icon set verified.
 - 2026-12-12 17:30 | TF-00026 | in dev | (this PR) | Docs: release record + tester notes; next free TF-00027.
+- 2026-12-12 17:30 | TF-00027 | in dev | (this PR) | CI: macOS jobs were cancelled (macos-14 runner unsupported) → macos-latest, and macOS now runs only for PRs/pushes to release or main (or a manual run) to save Actions minutes; added workflow_dispatch. ci.yml had produced no run before 2026-12-12 ~07:00 UTC; Actions works now (probe verified).
