@@ -3,14 +3,14 @@
 Read this first. It is the single source of truth for how to work in this repository.
 
 ## What Takeforge is
-An AI-native desktop studio (Tauri 2 + Rust core, Svelte 5 UI, on-demand Python media worker) that
+An AI-native desktop studio (Tauri 2 + Rust core, React + PanelUI UI, on-demand Python media worker) that
 turns a topic into a finished short-form video. Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Map
 | Path | Owns | Never |
 |---|---|---|
 | `apps/desktop/src-tauri` | Tauri shell: windows, IPC commands, process supervision | business logic (call crates) |
-| `apps/desktop/src` | Svelte UI | direct network calls to providers (go through Rust) |
+| `apps/desktop/src` | React UI on PanelUI (ADR-0009) | direct network calls to providers (go through Rust); custom components where a PanelUI one exists |
 | `crates/core` | recipes, job graph, scheduler, budgets, events | provider-specific code |
 | `crates/providers` | `LlmProvider` trait + adapters | storing secrets, UI concerns |
 | `crates/mcp-host` | MCP client manager, tool bridge, permissions | executing tools without a permission decision |
@@ -21,8 +21,9 @@ turns a topic into a finished short-form video. Architecture: [docs/ARCHITECTURE
 
 ## Non-negotiables
 1. **Accuracy first** for generated how-to content; rules live in `packs/` and are enforced by code.
-2. **Provider terms:** only API keys (BYOK), local OpenAI-compatible servers, or the manual hand-off.
-   Never reuse consumer-subscription logins, cookies, or CLI OAuth tokens. See ARCHITECTURE §4.
+2. **Provider terms:** API keys (BYOK), local OpenAI-compatible servers, the manual hand-off, or —
+   in personal builds only — the user's own unmodified, signed-in `claude`/`codex` CLI (ADR-0008).
+   Never read, copy, store or proxy subscription logins, cookies or CLI tokens. See ARCHITECTURE §4.
 3. **Performance:** follow [docs/PERFORMANCE.md](docs/PERFORMANCE.md). Never keep memory or a process
    you are not using.
 4. **Licensing:** every dependency, model, font, voice or binary must allow commercial use; record it
@@ -32,9 +33,10 @@ turns a topic into a finished short-form video. Architecture: [docs/ARCHITECTURE
 6. **Secrets** go to the OS keychain via `crates/store`, never to files, logs or Git.
 
 ## Workflow
-- Branches are `TF-NNNNN` (next free number), cut from `release`. You are either the **developer
-  agent** (implement → PR+merge into `dev` → test `dev` → PR+merge `dev → sandbox`) or the
-  **tester agent** (test `sandbox` → PR+merge `sandbox → release`, or file a `[sandbox]` bug).
+- Branches are `TF-NNNNN` (next free number), cut from `release` and squash-merged back into it;
+  `release` and `main` are the only long-lived branches (ADR-0010). You are either the **developer
+  agent** (implement → PR+merge into `release` → hand over) or the **tester agent** (test `release`
+  → record the pass, or file a `[release]` bug that the developer fixes on a new TF branch).
   Run autonomously; ask the user only for credentials, paid services, destructive actions outside
   the repo, history rewrites or publishing to `main`. Details: [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md).
 - Conventional Commits, small and single-purpose.
@@ -42,9 +44,15 @@ turns a topic into a finished short-form video. Architecture: [docs/ARCHITECTURE
 
 ```bash
 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
-npm --prefix apps/desktop run check && npm --prefix apps/desktop run build
+npm --prefix apps/desktop run check && npm --prefix apps/desktop run build   # tsc + vite
 cd workers/media && python -m pytest -q && ruff check .
 ```
+
+## UI design
+- Every screen is built from **PanelUI web** components (`src/components/panelui/`, added with
+  `npx shadcn@latest add @panelui/<name>`). Read `.claude/skills/panelui-web/` and the component's own
+  file before using it; colours are roles (`primary`, `success`, `warning`, `info`, `destructive`).
+- New screens are prototyped and approved by the user before they are coded (ADR-0008).
 
 ## Code quality
 - Every module starts with a doc comment: purpose, ownership, invariants.
@@ -63,15 +71,15 @@ runs. Such a run is the coordinator: it continues the TF flow from what is on di
    git-ignored). Delete it when the run ends, including on failure.
 2. **Read state:** [docs/PROGRESS.md](docs/PROGRESS.md) (last entries), [docs/BACKLOG.md](docs/BACKLOG.md),
    `git status`, `git fetch`, open PRs (`gh pr list`), remote branches (`git ls-remote --heads origin`),
-   open `[sandbox]` issues (`gh issue list --label bug`).
-3. **Finish before starting.** Resolve in this order: a failing `[sandbox]` issue (fix on a new TF
-   branch) → an item waiting in `sandbox` (run the tester) → an item merged in `dev` but not promoted
-   (developer tests `dev`, promotes) → an open TF branch/PR → only then the next backlog item.
+   open `[release]` issues (`gh issue list --label bug`).
+3. **Finish before starting.** Resolve in this order: an open `[release]` bug (fix on a new TF
+   branch, then hand back to the tester) → an item merged into `release` but not yet tested (run
+   the tester) → an open TF branch/PR → only then the next backlog item.
    Never work on a branch another run or session is working on.
-4. **Roles stay separate.** The developer implements, merges into `dev`, tests `dev` and promotes
-   `dev → sandbox`. A *different* agent tests `sandbox` and promotes `sandbox → release`: a separate
-   tester session when one can be started, otherwise a tester subagent with a fresh context. The
-   developer never signs off its own sandbox build alone.
+4. **Roles stay separate.** The developer implements and merges into `release`. A *different* agent
+   tests `release` and records the pass or files the bug: a separate tester session when one can be
+   started, otherwise a tester subagent with a fresh context. The developer never signs off its own
+   change.
 5. **Record.** Append a line to PROGRESS.md for every state change, and update BACKLOG.md's next free
    TF number, in the same PR as the change (or a small `docs` TF item).
 6. **Stop and ask the user only** for credentials, anything paid, destructive actions outside the

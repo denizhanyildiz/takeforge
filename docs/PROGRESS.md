@@ -1,7 +1,7 @@
 # Progress log
 
 Append-only. Newest entry at the bottom. One entry per state change of a TF item
-(started, in dev, in sandbox, released, failed). Times are local (Europe/Istanbul, +03).
+(started, in review, merged (waiting for the tester), released, failed; `in dev`/`in sandbox` before ADR-0010). Times are local (Europe/Istanbul, +03).
 
 Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 
@@ -23,5 +23,19 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-12 08:30 | TF-00008 | released | #20 → #21 → #22 | Tester (fresh subagent) passed all checks incl. legacy integration; notes 3–4 fixed in TF-00010, 1–2 queued in BACKLOG.
 - 2026-12-12 08:30 | TF-00009 | released | #19 → #21 → #22 | Docs only.
 - 2026-12-12 09:00 | TF-00010 | in dev | (this PR) | Hardening list 1–9 + TF-00008 notes 3–4; next: test dev, promote to sandbox, tester → release. Then TF-00011.
-- 2026-12-12 09:30 | TF-00010 | released | #23 → #24 → #25 | Tester (fresh subagent) passed; new non-blocking notes queued in BACKLOG.
-- 2026-12-12 09:30 | TF-00011 | started | branch TF-00011 (docs only so far) | Next run: implement Screen 5 (narration & brief) on this branch, fold in the open tester notes that touch the worker/Topic screen, then PR → dev.
+- 2026-12-12 12:00 | TF-00012 | in dev | (this PR) | ADR-0008 chat-first studio + personal CLI sessions; backlog re-planned (Studio TF-00013–00017 before the rest of M1). Next: design prototype for user approval, then TF-00013.
+- 2026-12-12 15:30 | TF-00013 | in dev | (this PR) | UI moved to React 19 + Tailwind v4 + PanelUI web (ADR-0009); screens ported 1:1; next: test dev, promote with TF-00012 to sandbox, tester → release.
+- 2026-12-12 16:00 | TF-00024 | in dev | (this PR) | Docs: next free TF number was wrong (TF-00018 is assigned); now TF-00025. Note: local builds need Node 22 (.nvmrc) — Node 20 skips rolldown's native binding.
+- 2026-12-12 16:30 | TF-00025 | in dev | (this PR) | User chose logo A (Damga); final mark in `apps/desktop/brand/`, app icon set regenerated with `tauri icon`.
+- 2026-12-12 17:30 | TF-00012 | released | #26 → #29 → #33 | Docs only.
+- 2026-12-12 17:30 | TF-00013 | released | #27 → #29 → #33 | Tester (fresh subagent) passed full suite, diff review, Vite smoke + mocked-IPC walk, tauri dev launch; notes 3–7 queued in BACKLOG.
+- 2026-12-12 17:30 | TF-00024 | released | #28 → #29 → #33 | Docs only.
+- 2026-12-12 17:30 | TF-00025 | released | #30 → #31 → #33 | Icon set verified.
+- 2026-12-12 17:30 | TF-00026 | in dev | (this PR) | Docs: release record + tester notes; next free TF-00027.
+- 2026-12-12 17:30 | TF-00027 | in dev | (this PR) | CI: macOS jobs were cancelled (macos-14 runner unsupported) → macos-latest, and macOS now runs only for PRs/pushes to release or main (or a manual run) to save Actions minutes; added workflow_dispatch. ci.yml had produced no run before 2026-12-12 ~07:00 UTC; Actions works now (probe verified).
+- 2026-12-12 21:30 | TF-00014 | in dev | (this PR) | Studio shell (conversation + stage with progress), library grid with covers and built-in player, Settings → Video engine with details hidden; tester notes 3/6/7 fixed. Prototype approved by the user.
+- 2026-12-12 22:30 | TF-00026 | released | #34 → #36 → #39 | Docs only.
+- 2026-12-12 22:30 | TF-00027 | released | #35 → #36 → #39 | First run with macOS jobs (macos-latest) on the release PR: Rust and Python worker green on macOS and Windows.
+- 2026-12-12 22:30 | TF-00014 | released | #37 → #38 → #39 | Tester (fresh subagent) passed: full suite, diff review, JSON-RPC writing walk on a temp pipeline copy (create → scenario → check → cast; step inference scenario → quality → narration), mocked-IPC UI walk incl. player and the full write flow. tauri dev skipped (pipeline.json not isolatable). Notes 9–14 queued in BACKLOG.
+- 2026-12-12 22:30 | TF-00028 | in dev | (this PR) | Docs: release record + tester notes; next free TF-00029.
+- 2026-12-12 23:30 | TF-00029 | in review | (this PR) | Git flow shortened (ADR-0010): only `release` and `main`; TF PRs go straight into release, one tester pass after the merge. `dev`/`sandbox` deleted after this merge. Roadmap: TF-00015 gains model switching and bycoda ideas, new TF-00030 composer tools, TF-00016 bycoda permission model.

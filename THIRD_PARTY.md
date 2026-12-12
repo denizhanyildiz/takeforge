@@ -5,8 +5,14 @@ Every component must allow commercial use. Add a row in the same PR that introdu
 | Component | Used for | Licence | Shipped how |
 |---|---|---|---|
 | Tauri 2 | desktop shell | MIT / Apache-2.0 | compiled in |
+| http-range (via Tauri `protocol-asset`) | serving local videos to the player | MIT | compiled in |
 | tauri-plugin-dialog, @tauri-apps/plugin-dialog | native folder/file pickers | MIT / Apache-2.0 | compiled in |
-| Svelte 5, Vite | UI | MIT | compiled in |
+| React 19, React DOM, Vite | UI | MIT | compiled in |
+| Tailwind CSS v4, tw-animate-css, shadcn (CSS), cn, tailwind-variants | UI styling | MIT | compiled in |
+| PanelUI web components (copied source in `src/components/panelui/`) and its agent skill (`.claude/skills/panelui-web/`) | UI components | MIT (© 2026 Khalid Abdi) | compiled in / repo docs |
+| Base UI (`@base-ui/react`) | component primitives under PanelUI | MIT | compiled in |
+| lucide-react | icons | ISC | compiled in |
+| Geist (`@fontsource-variable/geist`) | UI font | OFL-1.1 | compiled in |
 | serde, tokio, thiserror, async-trait | Rust core | MIT / Apache-2.0 | compiled in |
 | Kokoro-82M (planned, M2) | TTS | Apache-2.0 | fetched on first use |
 | Whisper large-v3-turbo (planned, M2) | STT | MIT | fetched on first use |

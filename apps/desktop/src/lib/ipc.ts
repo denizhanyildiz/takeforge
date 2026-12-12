@@ -5,7 +5,7 @@
  * the Rust core (AGENTS.md map). Keep one function per Rust `#[tauri::command]`, with matching
  * types. Rejected promises carry a plain-language message that can be shown as-is.
  */
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 
 /** Mirrors `AppInfo` in `src-tauri/src/commands.rs`. */
 export interface AppInfo {
@@ -54,6 +54,10 @@ export interface JobSummary {
   step: JobStep;
   clipsDone: number;
   clipsTotal: number;
+  /** Cover picture, if the pipeline wrote one. */
+  thumbnail: string | null;
+  /** Final video, once the job is done. */
+  video: string | null;
 }
 
 /** Mirrors `JobsList` in `src-tauri/src/commands.rs`. */
@@ -65,6 +69,10 @@ export interface JobsList {
 
 /** Jobs in the pipeline's output folder, newest first. Never starts the worker. */
 export const listJobs = () => invoke<JobsList>("list_jobs");
+/** Show a job in Finder / Explorer, with its video selected when it has one. */
+export const revealJob = (job: string) => invoke<void>("reveal_job", { job });
+/** URL the webview can load for a file in the videos folder (Tauri asset protocol). */
+export const fileUrl = (path: string) => convertFileSrc(path);
 
 /** One produced video close to a typed topic (from the worker's `shorts.duplicates`). */
 export interface TopicMatch {

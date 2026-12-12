@@ -1,24 +1,38 @@
 # Backlog
 
-**Next free TF number: TF-00012** (TF-00011 in progress)
+**Next free TF number: TF-00031** (TF-00011 in progress on its branch; TF-00013–00023 and TF-00030 are assigned below; TF-00024–00029 used for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
-Screens refer to [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md).
+Steps refer to [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md); product shape and model routes to [ADR-0008](adr/0008-chat-first-studio-and-cli-sessions.md).
 
-## M1 — a full Short inside the app (bridge to the legacy pipeline)
+## Studio — chat-first redesign (ADR-0008, planned 2026-12-12) — comes first
+
+Every UI item: prototype approved by the user first, built from PanelUI web components (ADR-0009).
 
 | TF | Goal | Done when |
 |---|---|---|
-| TF-00008 | Screens 3–4: quality report + cast approval form (`shorts.check`, `shorts.cast`, new `shorts.save_cast`). | Cast can be approved in the app; Quality shows *Ready*; tests incl. legacy integration on temp jobs; released. |
-| TF-00010 | Hardening from tester notes (see list below). | Every note fixed or consciously closed with a reason in the PR; released. |
-| TF-00011 | Screen 5: narration & brief — Prepare button with progress events, per-scene audio playback, brief built (`shorts.prepare`, `shorts.brief`). | Prepare runs from the app with visible progress and cancel (terminate worker); audio plays; released. |
-| TF-00012 | Screen 6: clip cards — per-scene full Veo prompt with Copy, target length, filename, persistent "NEW Gemini chat per scene" hint, optional open-in-browser link (never automated). | All cards render from `veo_brief.json`; copy works in the app window; released. |
-| TF-00013 | Screen 7: clip import — drag & drop onto scene cards, auto-split of merged Gemini videos with a thumbnail strip of the kept segment (`shorts.add_clip`). | Clips import without a terminal; missing scenes highlighted; released. |
-| TF-00014 | Screen 8: assemble & preview — progress per stage, built-in player (`shorts.assemble`). | Final `video.mp4` plays in the app; released. |
-| TF-00015 | Screen 9: upload text — title, description, hashtags, both thumbnails, copy buttons, mark as published (topic log). | Upload text copyable; published flag written; released. |
-| TF-00016 | Local model writer: OpenAI-compatible localhost provider (Ollama / LM Studio) as an alternative to the manual hand-off on the Scenario screen; schema-constrained output. | A scenario can be written by a local model and saved through the same validation; released. |
-| TF-00017 | M1 acceptance: produce one real Short end to end inside the app (user makes the clips in Gemini); record findings. | A Short exists that was made without a terminal; issues filed for anything that blocked. |
+| TF-00012 | ADR-0008: chat-first studio, four model routes (personal CLI sessions), re-plan. | Docs merged; released. |
+| TF-00013 | UI on React + PanelUI (ADR-0009): Svelte screens ported 1:1 to React 19 + Tailwind v4 + PanelUI web components, ember theme tokens, dark by default, NavRail shell, logo mark, PanelUI skill vendored in `.claude/skills/panelui-web/`, AGENTS.md UI rules. | All screens work as before on PanelUI; check + build green; released. |
+| TF-00014 | Studio shell + library: three-area window (library / conversation / stage), library grid of all jobs with thumbnail, status, date and a built-in player for finished videos; Settings → Pipeline moved to *Advanced* with auto-detection of the legacy folder and venv. | No developer path visible on first run; past videos play in the app; released. |
+| TF-00015 | CLI session route (Cargo feature `personal-cli`), the bycoda-style conversation: detect `claude` / `codex`, install and sign-in buttons (provider's own login), run headless with streamed output into the conversation, cancel, resume; **model picker in the composer, switchable mid-conversation** (Opus / Sonnet / Haiku, Codex models; shortcut Cmd+Shift+.); messages typed while the model is busy are queued; Cmd+Enter sends; past conversations listed and reopened per video; guardrail tests (no credential file access, token env vars scrubbed). | A conversation with Claude Code runs inside Takeforge with no terminal, and the model can be changed between two messages; feature off → route absent; released. |
+| TF-00030 | Composer tools: select text in the message box → right-click → *Fix spelling* / *Make clearer*, done by a small fast model chosen in Settings (Claude Haiku via the CLI route, or a local Ollama / LM Studio model), shown as a diff and applied only on accept; `/` commands (`/new-video`, `/check`, …) and saved prompt templates. | Spelling fixed in place before sending, with the change visible first; `/` menu works; released. |
+| TF-00016 | Takeforge MCP server (stdio) exposing the worker methods as agent tools (new job, save scenario, check, cast, prepare, add clip, assemble) behind the existing validators; wired into CLI sessions; per-tool permission prompts as in bycoda: read-only tools run without asking, other tools ask once and the answer covers that tool for the rest of the conversation; casting approval asks every time. | The agent creates a job and saves a validated scenario from the chat; the casting gate cannot be skipped; released. |
+| TF-00017 | Conversation cards: topic check, scenario, quality report and cast form re-built as cards in the conversation / stage panels (replacing the wizard screens). | A Short reaches *cast approved* purely through chat and cards; released. |
+
+## M1 — a full Short inside the app (bridge to the legacy pipeline)
+
+From TF-00018 on, "screen" means a card or stage panel of the studio (ADR-0008).
+
+| TF | Goal | Done when |
+|---|---|---|
+| TF-00011 | Narration & brief — Prepare with progress events, per-scene audio playback, brief built (`shorts.prepare`, `shorts.brief`). In progress on its branch; worker/Rust parts carry over, its UI lands as a stage panel. | Prepare runs from the app with visible progress and cancel (terminate worker); audio plays; released. |
+| TF-00018 | Clip cards — per-scene full Veo prompt with Copy, target length, filename, persistent "NEW Gemini chat per scene" hint, optional open-in-browser link (never automated). | All cards render from `veo_brief.json`; copy works in the app window; released. |
+| TF-00019 | Clip import — drag & drop onto scene cards, auto-split of merged Gemini videos with a thumbnail strip of the kept segment (`shorts.add_clip`). | Clips import without a terminal; missing scenes highlighted; released. |
+| TF-00020 | Assemble & preview — progress per stage, built-in player (`shorts.assemble`); result appears in the library. | Final `video.mp4` plays in the app; released. |
+| TF-00021 | Upload text — title, description, hashtags, both thumbnails, copy buttons, mark as published (topic log). | Upload text copyable; published flag written; released. |
+| TF-00022 | Local model route in the conversation: OpenAI-compatible localhost provider (Ollama / LM Studio), auto-detected, with tool calling against the Takeforge MCP tools. | A scenario can be written by a local model from the chat and saved through the same validation; released. |
+| TF-00023 | M1 acceptance: produce one real Short end to end inside the app by conversation (user makes the clips in Gemini); record findings. | A Short exists that was made without a terminal; issues filed for anything that blocked. |
 
 ### TF-00010 hardening list (tester notes, non-blocking at the time)
 1. `PipelineSettings.svelte` `chooseFolder()` does not catch a failed dialog → show the error.
@@ -42,15 +56,45 @@ cast answer).
    cards that both write `bible["hands"]` (the later one wins).
 2. `shorts_bridge.py` cast form: a bible key spelled `Setting` is returned as `setting`, so saving
    adds a second `setting` key.
-3. `Topic.svelte` (~l.42): the short-input branch does not bump `seq`; an in-flight reply for
-   "abcd" can land after deleting back to "abc" (shows "Looks new…"; Create stays disabled).
-4. `shorts_bridge.py` `topic_mismatch`: character similarity — a Turkish job topic always warns,
-   paraphrases warn, "make coffee" vs "make tea" does not. Warn-only; consider word/keyword overlap.
-5. `worker.rs`: new side-effect methods outside `shorts.save_*` must be added to `NON_IDEMPOTENT`
-   by hand — keep that in mind for `shorts.prepare`-style additions.
+
+### Tester notes from the TF-00012/13/24/25 release — resolved in TF-00014
+3. Done: `Quality.tsx` re-check keeps only the newest reply and ignores replies after unmount
+   (StrictMode still double-calls in dev only).
+4. Measured (debug build, after playing a video): shell 83 MB + WebKit content 107 MB + GPU 74 MB +
+   network 12 MB; Python worker 32 MB while warm. A release-build idle figure is still to record.
+5. Partly done: real-pipeline walk in the bundled app covered Library, player, Review and Cast
+   (read-only). Tester (TF-00014 release) walked create → save scenario → approve cast on a temp
+   pipeline copy, both through the worker RPC and in the UI with mocked IPC; still not done in the
+   real window (`tauri dev` reads the user's pipeline.json).
+6. Done: the Scenario prompt is selected from an effect after its box renders.
+7. Done: `list_jobs` sorts newest first (covered by `lists_newest_first_and_skips_non_jobs`).
+
+### Open notes from TF-00014
+8. On a Finder launch macOS asks for access to the Documents folder; until it is answered the
+   library spins, and if it is denied the library looks empty. Show a clear "Allow access" message.
+
+### Tester notes from the TF-00014 release (non-blocking)
+9. `commands::allow_output` only adds to the asset scope: after the engine folder changes in
+   Settings, the old `output/` stays readable until restart; its error is also dropped (`let _`).
+   Use `forbid_directory` on the old root (or rebuild the scope) and log the failure.
+10. `reveal` on Windows passes a canonicalised `\\?\C:\...` path to `explorer /select,`, which may
+    not select the file. Strip the verbatim prefix (e.g. `dunce`) and test on Windows. The button
+    says "Show in Finder" on every OS.
+11. Check that the Tauri asset scope refuses a symlink inside `output/` that points outside it
+    (`reveal_target` already does; the asset protocol was not tested with a real webview).
+12. The stage's `Steps` triggers are focusable buttons that do nothing; at ~1000 px wide the labels
+    "Scenario" and "Review" run together. Make them non-interactive or navigate.
+13. `Message` pulls in `citations` and `thinking-orbs` (~2.2k lines) for one placeholder bubble; most
+    of the Studio chunk's 40 kB gzip. Fine while lazy; revisit with TF-00015.
+14. `shorts.new_job` allows the same unproduced topic twice in a row (the duplicate check only
+    knows produced topics). Warn about open jobs with the same topic.
+
+Ideas from bycoda (MIT) deliberately **not** taken: a host process that keeps running when the window
+closes (PERFORMANCE.md: no idle processes), theme generator, Jira, SSH, social-media tools. Later,
+with M2: quota and context-fill indicator (PanelUI `usage`) and a usage budget.
 
 ## M2 — native text pipeline
 Provider adapters (Anthropic, OpenAI, Gemini with user API keys), OS keychain, rules ported into `packs/`, Rust expanders, response cache, token ledger — replacing the bridge for scenario/brief/check. Split into TF items when M1 is released.
 
 ## M3 and later
-See [ARCHITECTURE.md §10](ARCHITECTURE.md): media port + first-run setup wizard (M3), MCP host (M4), Windows parity + signed installers (M5), extras (M6).
+See [ARCHITECTURE.md §10](ARCHITECTURE.md): media port + first-run setup wizard (M3), MCP host for third-party servers (M4), Windows parity + signed installers (M5), extras (M6).

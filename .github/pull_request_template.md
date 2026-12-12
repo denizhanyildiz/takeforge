@@ -2,8 +2,8 @@
 <!-- One paragraph. Link the issue. -->
 
 ## Target branch
-- [ ] Work branch → `dev`
-- [ ] Promotion `dev` → `sandbox` / `sandbox` → `release` / `release` → `main` (merge without deleting the head branch)
+- [ ] Work branch → `release` (squash, delete the TF branch)
+- [ ] `release` → `main` (only on the user's request; merge without deleting `release`)
 
 ## Checklist
 - [ ] `TF-NNNNN` branch cut from `release`; PR title starts with the TF number and follows Conventional Commits
@@ -13,7 +13,4 @@
 - [ ] Docs/ADR updated if behaviour or a decision changed
 
 ## Test plan
-<!-- Exact commands/steps the tester agent runs on sandbox. -->
-
-## Tester sign-off (sandbox → release only)
-<!-- Tester agent: commit tested, commands run, results. -->
+<!-- Exact commands/steps the tester agent runs on release after the merge. -->
