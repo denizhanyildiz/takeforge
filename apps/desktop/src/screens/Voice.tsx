@@ -39,8 +39,12 @@ const secs = (s: number) => `${s.toFixed(1)} s`;
 export default function Voice({ job, clipsDone, onChanged, onNext }: Props) {
   const run = useHeavyRun();
   const [data, setData] = useState<Narration | null>(null);
+  const [error, setError] = useState<string | null>(null);
   // A run that failed while this screen was closed still says why when it opens again.
-  const [error, setError] = useState<string | null>(() => takeFailure(job, "narration"));
+  useEffect(() => {
+    const failure = takeFailure(job, "narration");
+    if (failure) setError(failure);
+  }, [job]);
   const [confirmAgain, setConfirmAgain] = useState(false);
   // A run outlives the screen: only a screen that is still open may take its failure message.
   const open = useRef(true);

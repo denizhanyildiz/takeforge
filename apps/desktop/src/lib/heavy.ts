@@ -20,8 +20,9 @@ export interface HeavyRun {
 }
 
 let current: HeavyRun | null = null;
-/** Why the last run failed, kept until its screen reads it (it may have been left meanwhile). */
-let lastFailure: { job: string; kind: string; message: string } | null = null;
+/** Why a run failed, per job and kind, kept until its screen reads it (it may have been left). */
+const failures = new Map<string, string>();
+const failureKey = (job: string, kind: string) => `${kind}\u0000${job}`;
 const listeners = new Set<() => void>();
 let listening = false;
 
@@ -54,12 +55,13 @@ export async function runHeavy<T>(
   ignore?: string,
 ): Promise<T> {
   ensureListening();
-  lastFailure = null;
+  // A new run of the same work replaces its old failure; other jobs' failures stay until seen.
+  failures.delete(failureKey(job, kind));
   set({ job, kind, stage: null, startedAt: Date.now() });
   try {
     return await work();
   } catch (e) {
-    if (String(e) !== ignore) lastFailure = { job, kind, message: String(e) };
+    if (String(e) !== ignore) failures.set(failureKey(job, kind), String(e));
     throw e;
   } finally {
     set(null);
@@ -68,9 +70,9 @@ export async function runHeavy<T>(
 
 /** The failure message of the last `kind` run for `job`, once; null if it did not fail. */
 export function takeFailure(job: string, kind: string): string | null {
-  if (!lastFailure || lastFailure.job !== job || lastFailure.kind !== kind) return null;
-  const { message } = lastFailure;
-  lastFailure = null;
+  const key = failureKey(job, kind);
+  const message = failures.get(key) ?? null;
+  failures.delete(key);
   return message;
 }
 

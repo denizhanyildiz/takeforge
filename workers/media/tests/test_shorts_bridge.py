@@ -694,7 +694,18 @@ def test_narration_scene_count_mismatch_is_stale(fake_bridge):
 
 
 @pytest.mark.parametrize(
-    "damage", ["timing", "audio", "timing-values", "timing-null", "audio-truncated"]
+    "damage",
+    [
+        "timing",
+        "audio",
+        "timing-values",
+        "timing-null",
+        "audio-truncated",
+        "timing-nan",
+        "timing-negative",
+        "timing-dict",
+        "timing-string",
+    ],
 )
 def test_damaged_narration_files_give_plain_message(fake_bridge, damage):
     bridge, job = fake_bridge
@@ -707,9 +718,53 @@ def test_damaged_narration_files_give_plain_message(fake_bridge, damage):
         timing.write_text(json.dumps({"scene_durations": ["x", 1]}))
     elif damage == "timing-null":
         timing.write_text(json.dumps({"scene_durations": None}))
+    elif damage == "timing-nan":
+        timing.write_text('{"scene_durations": [NaN, 1.0, Infinity, 1.0]}')
+    elif damage == "timing-negative":
+        timing.write_text(json.dumps({"scene_durations": [1.0, -1.0, 0, 1.0]}))
+    elif damage == "timing-dict":
+        timing.write_text(json.dumps({"scene_durations": {"1": 1.0, "2": 2.0}}))
+    elif damage == "timing-string":
+        timing.write_text(json.dumps({"scene_durations": "1234"}))
     elif damage == "audio":
         audio.write_text("{oops")
     else:  # header intact, samples cut off
         audio.write_bytes(audio.read_bytes()[:100])
     with pytest.raises(BridgeError, match="Make the narration again"):
         bridge.narration({"job": str(job)})
+
+
+def test_fresh_recording_of_an_uncleaned_scenario_is_not_stale(fake_bridge, monkeypatch):
+    """Issue #44: prepare records the cleaned words; narration must compare cleaned words too."""
+    bridge, job = fake_bridge
+    scenario = {**GOOD_SCENARIO, "topic": "How to poach an egg"}
+    scenario["scenes"] = [{"narration": "a  line"}, {"narration": "b"}, {"narration": "c"}]
+    (job / "scenario.json").write_text(json.dumps(scenario))
+    script = bridge._module("script")
+    original = script.load_scenario
+
+    def cleaned(job_dir):  # like the legacy clean-up: tidy spacing
+        data = original(job_dir)
+        for scene in data["scenes"]:
+            scene["narration"] = " ".join(scene["narration"].split())
+        return data
+
+    monkeypatch.setattr(script, "load_scenario", cleaned)
+    assert bridge.prepare({"job": str(job)})["stale"] is False
+    assert bridge.narration({"job": str(job)})["stale"] is False
+    assert json.loads((job / "narration_lines.json").read_text())[0] == "a line"
+
+
+def test_prepare_drops_an_old_word_record_before_recording(fake_bridge):
+    bridge, job = fake_bridge
+    _approved(job)
+    (job / "narration_lines.json").write_text(json.dumps(["old", "words"]))
+    tts = bridge._module("tts")
+
+    def killed(_scenes, _job):
+        raise RuntimeError("worker killed mid-recording")
+
+    tts.make_voice = killed
+    with pytest.raises(RuntimeError):
+        bridge.prepare({"job": str(job)})
+    assert not (job / "narration_lines.json").exists()
