@@ -1,0 +1,855 @@
+//! The conversation with the user's own `claude` / `codex` (TF-00015, ADR-0008 route 4).
+//!
+//! Purpose: find, sign in to and run the CLI, one process per turn, and keep the conversations.
+//! Ownership: the CLI keeps its own sign-in and session files; Takeforge keeps only the
+//! transcript and session ids, under the app's data folder. Invariants: no credential file or
+//! keychain item is ever opened, token variables are not passed on, a process lives only for its
+//! turn and is killed with its children on Stop, and the feature is off until switched on.
+
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use takeforge_providers::cli::{is_scrubbed_env, is_session_id, CliEvent, CliTool, SignIn};
+use tauri::{AppHandle, Emitter, State};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::process::{Child, Command};
+use tokio::sync::{Mutex, Notify};
+
+const INSTRUCTIONS: &str = "You are the writing assistant inside Takeforge, a desktop app that \
+makes short how-to videos. In this version you can only talk: you have no tools and cannot read \
+files, open links or change anything in the app, so never claim you did. When the user wants a \
+text to paste into the app (such as a scenario), give it alone in one fenced code block. Answer \
+in the language the user writes in.";
+
+/// Why a chat command failed, in words for the screen.
+#[derive(Debug, thiserror::Error)]
+pub enum ChatError {
+    #[error("Switch on \"Use my own plan\" first.")]
+    Off,
+    #[error("{0} is not installed.")]
+    NotInstalled(&'static str),
+    #[error("An answer is already being written in this conversation.")]
+    Busy,
+    #[error("This conversation cannot be read.")]
+    Unreadable,
+    #[error("Could not save the conversation: {0}")]
+    Save(std::io::Error),
+    #[error("Could not start {0}: {1}")]
+    Start(&'static str, std::io::Error),
+    #[error("{0}")]
+    Refused(&'static str),
+    #[error("{0}")]
+    Setup(String),
+}
+
+impl From<ChatError> for String {
+    fn from(error: ChatError) -> String {
+        error.to_string()
+    }
+}
+
+/// Who wrote a message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    User,
+    Assistant,
+}
+
+/// One message of a transcript.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Message {
+    pub role: Role,
+    pub text: String,
+    pub tool: CliTool,
+    pub model: String,
+    /// The answer failed, with the tool's own message.
+    #[serde(default)]
+    pub error: Option<String>,
+    /// The user pressed Stop.
+    #[serde(default)]
+    pub stopped: bool,
+}
+
+/// The tool's own session and how much of the transcript it has seen.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Session {
+    id: String,
+    seen: usize,
+}
+
+/// A saved conversation.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Conversation {
+    pub id: String,
+    /// Job folder it belongs to; `None` before a video exists.
+    pub job: Option<String>,
+    pub title: String,
+    pub updated: u64,
+    pub messages: Vec<Message>,
+    /// Extra instructions fixed when the conversation began (the writing rules of the video).
+    #[serde(default)]
+    context: String,
+    #[serde(default)]
+    sessions: BTreeMap<String, Session>,
+}
+
+/// One entry of the history menu.
+#[derive(Serialize)]
+pub struct Summary {
+    id: String,
+    title: String,
+    updated: u64,
+    tool: Option<CliTool>,
+}
+
+/// What the screen needs to know about one tool.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolStatus {
+    id: CliTool,
+    installed: bool,
+    sign_in: SignIn,
+    can_install: bool,
+    models: Vec<ModelChoice>,
+}
+
+/// One entry of the model picker.
+#[derive(Serialize)]
+pub struct ModelChoice {
+    value: &'static str,
+    label: &'static str,
+    note: &'static str,
+}
+
+/// Managed state. Holds no process: each turn starts its own.
+pub struct ChatState {
+    dir: PathBuf,
+    running: Mutex<HashMap<String, Arc<Notify>>>,
+    setup: Mutex<Option<Arc<Notify>>>,
+}
+
+impl ChatState {
+    /// `dir` is a folder of the app's own data.
+    pub fn new(dir: PathBuf) -> Self {
+        Self {
+            dir,
+            running: Mutex::default(),
+            setup: Mutex::default(),
+        }
+    }
+
+    /// Where the tool runs: an empty folder, so there is no project for it to pick up.
+    fn workspace(&self) -> Result<PathBuf, ChatError> {
+        let path = self.dir.join("workspace");
+        std::fs::create_dir_all(&path).map_err(ChatError::Save)?;
+        Ok(path)
+    }
+
+    fn enabled(&self) -> bool {
+        self.dir.join("enabled").is_file()
+    }
+
+    fn path(&self, id: &str) -> Result<PathBuf, ChatError> {
+        if !is_session_id(id) {
+            return Err(ChatError::Unreadable);
+        }
+        Ok(self.dir.join("conversations").join(format!("{id}.json")))
+    }
+
+    fn load(&self, id: &str) -> Result<Option<Conversation>, ChatError> {
+        match std::fs::read(self.path(id)?) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map(Some)
+                .map_err(|_| ChatError::Unreadable),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(_) => Err(ChatError::Unreadable),
+        }
+    }
+
+    fn save(&self, conversation: &Conversation) -> Result<(), ChatError> {
+        let path = self.path(&conversation.id)?;
+        let write = || -> std::io::Result<()> {
+            std::fs::create_dir_all(self.dir.join("conversations"))?;
+            let tmp = path.with_extension("tmp");
+            std::fs::write(&tmp, serde_json::to_vec_pretty(conversation)?)?;
+            std::fs::rename(&tmp, &path)
+        };
+        write().map_err(ChatError::Save)
+    }
+
+    fn list(&self, job: Option<&str>) -> Vec<Summary> {
+        let Ok(entries) = std::fs::read_dir(self.dir.join("conversations")) else {
+            return Vec::new();
+        };
+        let mut found: Vec<Summary> = entries
+            .flatten()
+            .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
+            .filter_map(|e| std::fs::read(e.path()).ok())
+            .filter_map(|bytes| serde_json::from_slice::<Conversation>(&bytes).ok())
+            .filter(|c| c.job.as_deref() == job)
+            .map(|c| Summary {
+                tool: c.messages.last().map(|m| m.tool),
+                id: c.id,
+                title: c.title,
+                updated: c.updated,
+            })
+            .collect();
+        found.sort_by_key(|c| std::cmp::Reverse(c.updated));
+        found
+    }
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or_default()
+}
+
+/// The text sent for the newest user message: with whatever the tool's session has not seen
+/// (all of it for a new session, or the turns another tool answered).
+fn prompt_for(conversation: &Conversation, tool: CliTool, instructions: &str) -> String {
+    let session = conversation.sessions.get(tool.program());
+    let earlier = &conversation.messages[..conversation.messages.len().saturating_sub(1)];
+    let seen = session.map_or(0, |s| s.seen.min(earlier.len()));
+    let text = conversation.messages.last().map_or("", |m| m.text.as_str());
+    let mut prompt = String::new();
+    // Codex has no flag for instructions: they open its session.
+    if tool == CliTool::Codex && session.is_none() {
+        prompt.push_str(instructions);
+        prompt.push_str("\n\n");
+    }
+    if seen < earlier.len() {
+        prompt.push_str("Earlier in this conversation:\n");
+        for message in &earlier[seen..] {
+            let who = match message.role {
+                Role::User => "User",
+                Role::Assistant => "Assistant",
+            };
+            prompt.push_str(&format!("{who}: {}\n", message.text));
+        }
+        prompt.push_str("\nNow the user says:\n");
+    }
+    prompt.push_str(text);
+    prompt
+}
+
+// ---- processes -----------------------------------------------------------
+
+/// Folders a CLI is commonly installed in; a desktop app's own `PATH` is often too short.
+fn search_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
+    if let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
+        let home = PathBuf::from(home);
+        dirs.push(home.join(".local/bin"));
+        dirs.push(home.join(".npm-global/bin"));
+        if let Ok(versions) = std::fs::read_dir(home.join(".nvm/versions/node")) {
+            let mut bins: Vec<PathBuf> = versions.flatten().map(|v| v.path().join("bin")).collect();
+            bins.sort();
+            dirs.extend(bins.into_iter().rev());
+        }
+    }
+    if let Some(data) = std::env::var_os("APPDATA") {
+        dirs.push(PathBuf::from(data).join("npm"));
+    }
+    dirs.push("/opt/homebrew/bin".into());
+    dirs.push("/usr/local/bin".into());
+    dirs
+}
+
+fn find_program(tool: CliTool) -> Option<PathBuf> {
+    let names: &[&str] = if cfg!(windows) {
+        &[".exe", ".cmd"]
+    } else {
+        &[""]
+    };
+    search_dirs().into_iter().find_map(|dir| {
+        names
+            .iter()
+            .map(|suffix| dir.join(format!("{}{suffix}", tool.program())))
+            .find(|p| p.is_file())
+    })
+}
+
+/// A child process with the environment rules applied, in its own process group.
+fn command(program: &Path, args: &[String], cwd: &Path) -> Command {
+    let mut cmd = Command::new(program);
+    cmd.args(args)
+        .current_dir(cwd)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    for (name, _) in std::env::vars_os() {
+        if name.to_str().is_some_and(is_scrubbed_env) {
+            cmd.env_remove(&name);
+        }
+    }
+    // A tool installed with npm needs the `node` that sits next to it.
+    let path: Vec<PathBuf> = program
+        .parent()
+        .map(Path::to_path_buf)
+        .into_iter()
+        .chain(search_dirs())
+        .collect();
+    if let Ok(joined) = std::env::join_paths(path) {
+        cmd.env("PATH", joined);
+    }
+    #[cfg(unix)]
+    {
+        cmd.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    cmd
+}
+
+/// A started child that is killed with its own children unless it already exited.
+struct Running(Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        if let (Ok(None), Some(pid)) = (self.0.try_wait(), self.0.id()) {
+            crate::worker::kill_tree(pid);
+        }
+    }
+}
+
+/// Everything a pipe gives until it closes.
+async fn read_all(pipe: Option<impl tokio::io::AsyncRead + Unpin>) -> String {
+    let mut text = Vec::new();
+    if let Some(mut pipe) = pipe {
+        let _ = pipe.read_to_end(&mut text).await;
+    }
+    String::from_utf8_lossy(&text).into_owned()
+}
+
+/// Run `cmd` to its end; `None` if stopped or out of time. Returns success, stdout, stderr.
+async fn run_to_end(
+    mut cmd: Command,
+    stop: &Notify,
+    limit: Duration,
+) -> std::io::Result<Option<(bool, String, String)>> {
+    let mut child = Running(cmd.spawn()?);
+    drop(child.0.stdin.take());
+    let out = child.0.stdout.take();
+    let err = child.0.stderr.take();
+    let work = async { tokio::join!(child.0.wait(), read_all(out), read_all(err)) };
+    tokio::select! {
+        (status, out, err) = work => Ok(Some((status?.success(), out, err))),
+        () = stop.notified() => Ok(None),
+        () = tokio::time::sleep(limit) => Ok(None),
+    }
+}
+
+/// What one turn gave.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Turn {
+    text: String,
+    session: Option<String>,
+    error: Option<String>,
+    stopped: bool,
+}
+
+/// Send `prompt` and read the answer, calling `on_text` for each new piece.
+async fn run_turn(
+    tool: CliTool,
+    mut cmd: Command,
+    prompt: &str,
+    stop: &Notify,
+    mut on_text: impl FnMut(&str),
+) -> std::io::Result<Turn> {
+    let mut child = Running(cmd.spawn()?);
+    let stdin = child.0.stdin.take();
+    let stdout = child.0.stdout.take();
+    let stderr = child.0.stderr.take();
+    let mut turn = Turn::default();
+    let mut done = false;
+    let input = async {
+        if let Some(mut stdin) = stdin {
+            // A tool that already gave up closes the pipe; its output says why.
+            let _ = stdin.write_all(prompt.as_bytes()).await;
+            let _ = stdin.shutdown().await;
+        }
+    };
+    let errors = read_all(stderr);
+    let output = async {
+        let Some(stdout) = stdout else { return };
+        let mut lines = BufReader::new(stdout).lines();
+        while let Ok(Some(line)) = lines.next_line().await {
+            for event in tool.parse_line(&line) {
+                match event {
+                    CliEvent::Session(id) => turn.session = Some(id),
+                    CliEvent::Delta(text) => {
+                        turn.text.push_str(&text);
+                        on_text(&text);
+                    }
+                    CliEvent::Message(text) => {
+                        let gap = if turn.text.is_empty() { "" } else { "\n\n" };
+                        let piece = format!("{gap}{text}");
+                        turn.text.push_str(&piece);
+                        on_text(&piece);
+                    }
+                    CliEvent::Done(error) => {
+                        done = true;
+                        turn.error = error;
+                    }
+                }
+            }
+        }
+    };
+    let finished = tokio::select! {
+        (_, errors, ()) = async { tokio::join!(input, errors, output) } => Some(errors),
+        () = stop.notified() => None,
+    };
+    match finished {
+        None => turn.stopped = true,
+        Some(errors) => {
+            let status = child.0.wait().await?;
+            if turn.error.is_none() && (!done || !status.success()) && turn.text.is_empty() {
+                turn.error = Some(last_line(&errors));
+            }
+        }
+    }
+    Ok(turn)
+}
+
+fn last_line(text: &str) -> String {
+    text.lines()
+        .rev()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .map_or_else(
+            || "The tool stopped without an answer.".to_string(),
+            |l| l.chars().take(300).collect(),
+        )
+}
+
+// ---- commands ------------------------------------------------------------
+
+/// Whether the user switched the route on.
+#[tauri::command]
+pub fn chat_enabled(chat: State<'_, ChatState>) -> bool {
+    chat.enabled()
+}
+
+/// Switch "Use my own plan" on or off.
+#[tauri::command]
+pub fn chat_set_enabled(chat: State<'_, ChatState>, enabled: bool) -> Result<(), String> {
+    let flag = chat.dir.join("enabled");
+    let result = if enabled {
+        std::fs::create_dir_all(&chat.dir).and_then(|()| std::fs::write(&flag, b""))
+    } else if flag.exists() {
+        std::fs::remove_file(&flag)
+    } else {
+        Ok(())
+    };
+    Ok(result.map_err(ChatError::Save)?)
+}
+
+/// Which tools are installed and signed in. Runs their status command; keeps nothing of it.
+#[tauri::command]
+pub async fn chat_tools(chat: State<'_, ChatState>) -> Result<Vec<ToolStatus>, String> {
+    if !chat.enabled() {
+        return Err(ChatError::Off.into());
+    }
+    let cwd = chat.workspace()?;
+    let mut tools = Vec::new();
+    for tool in CliTool::ALL {
+        let program = find_program(tool);
+        let sign_in = match &program {
+            Some(program) => {
+                let args: Vec<String> = tool.status_args().iter().map(|a| a.to_string()).collect();
+                let never = Notify::new();
+                match run_to_end(
+                    command(program, &args, &cwd),
+                    &never,
+                    Duration::from_secs(10),
+                )
+                .await
+                {
+                    Ok(Some((ok, out, err))) => tool.parse_status(ok, &out, &err),
+                    _ => SignIn::Unknown,
+                }
+            }
+            None => SignIn::Unknown,
+        };
+        tools.push(ToolStatus {
+            id: tool,
+            installed: program.is_some(),
+            sign_in,
+            can_install: tool.installer(cfg!(windows)).is_some(),
+            models: tool
+                .models()
+                .iter()
+                .map(|&(value, label, note)| ModelChoice { value, label, note })
+                .collect(),
+        });
+    }
+    Ok(tools)
+}
+
+async fn setup(
+    chat: &ChatState,
+    cmd: Command,
+    what: &str,
+    limit: Duration,
+) -> Result<(), ChatError> {
+    let stop = Arc::new(Notify::new());
+    {
+        let mut slot = chat.setup.lock().await;
+        if slot.is_some() {
+            return Err(ChatError::Refused("A setup step is already running."));
+        }
+        *slot = Some(stop.clone());
+    }
+    let result = run_to_end(cmd, &stop, limit).await;
+    *chat.setup.lock().await = None;
+    match result {
+        Ok(Some((true, ..))) => Ok(()),
+        Ok(Some((false, _, err))) => Err(ChatError::Setup(format!(
+            "{what} did not finish: {}",
+            last_line(&err)
+        ))),
+        Ok(None) => Err(ChatError::Setup(format!("{what} was stopped."))),
+        Err(e) => Err(ChatError::Setup(format!("{what} could not start: {e}"))),
+    }
+}
+
+/// Run the tool's own sign-in: it opens the provider's page in the browser and waits for it.
+#[tauri::command]
+pub async fn chat_sign_in(chat: State<'_, ChatState>, tool: CliTool) -> Result<(), String> {
+    if !chat.enabled() {
+        return Err(ChatError::Off.into());
+    }
+    let program = find_program(tool).ok_or(ChatError::NotInstalled(tool.program()))?;
+    let args: Vec<String> = tool.login_args().iter().map(|a| a.to_string()).collect();
+    let cmd = command(&program, &args, &chat.workspace()?);
+    Ok(setup(&chat, cmd, "Sign-in", Duration::from_secs(300)).await?)
+}
+
+/// Run the provider's official installer.
+#[tauri::command]
+pub async fn chat_install(chat: State<'_, ChatState>, tool: CliTool) -> Result<(), String> {
+    if !chat.enabled() {
+        return Err(ChatError::Off.into());
+    }
+    let (program, args) = tool.installer(cfg!(windows)).ok_or(ChatError::Refused(
+        "Install it from the provider's website.",
+    ))?;
+    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    let cmd = command(Path::new(program), &args, &chat.workspace()?);
+    Ok(setup(&chat, cmd, "Installation", Duration::from_secs(600)).await?)
+}
+
+/// Stop a running sign-in or installation.
+#[tauri::command]
+pub async fn chat_cancel_setup(chat: State<'_, ChatState>) -> Result<(), String> {
+    if let Some(stop) = chat.setup.lock().await.as_ref() {
+        stop.notify_one();
+    }
+    Ok(())
+}
+
+/// The arguments of [`chat_send`].
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Outgoing {
+    /// Chosen by the screen, so it can match the events before the call returns.
+    id: String,
+    job: Option<String>,
+    tool: CliTool,
+    model: String,
+    text: String,
+    /// Writing rules of the video, taken when a conversation begins.
+    context: Option<String>,
+}
+
+/// Send a message and write the answer as it arrives (`chat-event`: `{ id, text }`).
+#[tauri::command]
+pub async fn chat_send(
+    app: AppHandle,
+    chat: State<'_, ChatState>,
+    message: Outgoing,
+) -> Result<Conversation, String> {
+    if !chat.enabled() {
+        return Err(ChatError::Off.into());
+    }
+    let text = message.text.trim().to_string();
+    if text.is_empty() {
+        return Err(ChatError::Refused("Write a message first.").into());
+    }
+    let program =
+        find_program(message.tool).ok_or(ChatError::NotInstalled(message.tool.program()))?;
+    let stop = Arc::new(Notify::new());
+    {
+        let mut running = chat.running.lock().await;
+        if running.contains_key(&message.id) {
+            return Err(ChatError::Busy.into());
+        }
+        running.insert(message.id.clone(), stop.clone());
+    }
+    let id = message.id.clone();
+    let result = turn(&chat, &program, message, text, &stop, |piece| {
+        let _ = app.emit("chat-event", json!({ "id": id, "text": piece }));
+    })
+    .await;
+    chat.running.lock().await.remove(&id);
+    Ok(result?)
+}
+
+async fn turn(
+    chat: &ChatState,
+    program: &Path,
+    send: Outgoing,
+    text: String,
+    stop: &Notify,
+    on_text: impl FnMut(&str),
+) -> Result<Conversation, ChatError> {
+    let mut conversation = chat.load(&send.id)?.unwrap_or_else(|| Conversation {
+        id: send.id.clone(),
+        job: send.job.clone(),
+        title: text.lines().next().unwrap_or("").chars().take(60).collect(),
+        updated: now(),
+        messages: Vec::new(),
+        context: send.context.clone().unwrap_or_default(),
+        sessions: BTreeMap::new(),
+    });
+    let message = |role, text| Message {
+        role,
+        text,
+        tool: send.tool,
+        model: send.model.clone(),
+        error: None,
+        stopped: false,
+    };
+    conversation.messages.push(message(Role::User, text));
+    conversation.updated = now();
+    chat.save(&conversation)?;
+
+    let instructions = if conversation.context.is_empty() {
+        INSTRUCTIONS.to_string()
+    } else {
+        format!(
+            "{INSTRUCTIONS}\n\nRules of the video being worked on:\n{}",
+            conversation.context
+        )
+    };
+    let name = send.tool.program();
+    let session = conversation.sessions.get(name).map(|s| s.id.clone());
+    let args = send
+        .tool
+        .turn_args(&send.model, session.as_deref(), &instructions)
+        .map_err(ChatError::Refused)?;
+    let prompt = prompt_for(&conversation, send.tool, &instructions);
+    let cmd = command(program, &args, &chat.workspace()?);
+    let turn = run_turn(send.tool, cmd, &prompt, stop, on_text)
+        .await
+        .map_err(|e| ChatError::Start(name, e))?;
+
+    let failed_without_answer = turn.error.is_some() && turn.text.is_empty();
+    let mut answer = message(Role::Assistant, turn.text);
+    answer.error = turn.error;
+    answer.stopped = turn.stopped;
+    conversation.messages.push(answer);
+    conversation.updated = now();
+    let lost_session = failed_without_answer
+        && conversation
+            .messages
+            .last()
+            .and_then(|m| m.error.as_deref())
+            .is_some_and(|e| e.contains("No conversation found") || e.contains("session"));
+    if lost_session {
+        conversation.sessions.remove(name);
+    } else if let Some(id) = turn.session.filter(|id| is_session_id(id)).or(session) {
+        // After a failure the tool may not have kept the question: send it again next time.
+        let seen = conversation.messages.len() - if failed_without_answer { 2 } else { 0 };
+        conversation
+            .sessions
+            .insert(name.to_string(), Session { id, seen });
+    }
+    chat.save(&conversation)?;
+    Ok(conversation)
+}
+
+/// Stop the answer being written; what arrived stays.
+#[tauri::command]
+pub async fn chat_stop(chat: State<'_, ChatState>, id: String) -> Result<(), String> {
+    if let Some(stop) = chat.running.lock().await.get(&id) {
+        stop.notify_one();
+    }
+    Ok(())
+}
+
+/// Past conversations of a video (or of no video), newest first.
+#[tauri::command]
+pub fn chat_list(chat: State<'_, ChatState>, job: Option<String>) -> Vec<Summary> {
+    chat.list(job.as_deref())
+}
+
+/// One saved conversation.
+#[tauri::command]
+pub fn chat_load(chat: State<'_, ChatState>, id: String) -> Result<Option<Conversation>, String> {
+    Ok(chat.load(&id)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dir(name: &str) -> PathBuf {
+        let path =
+            std::env::temp_dir().join(format!("takeforge-chat-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).expect("temp dir");
+        path
+    }
+
+    fn message(role: Role, tool: CliTool, text: &str) -> Message {
+        Message {
+            role,
+            text: text.into(),
+            tool,
+            model: String::new(),
+            error: None,
+            stopped: false,
+        }
+    }
+
+    fn conversation(messages: Vec<Message>) -> Conversation {
+        Conversation {
+            id: "c-1".into(),
+            job: Some("/job".into()),
+            title: "t".into(),
+            updated: 1,
+            messages,
+            context: String::new(),
+            sessions: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn conversations_are_saved_and_listed_per_video() {
+        let chat = ChatState::new(dir("store"));
+        let c = conversation(vec![message(Role::User, CliTool::Claude, "hi")]);
+        chat.save(&c).expect("save");
+        assert_eq!(
+            chat.load("c-1").expect("load").map(|c| c.title),
+            Some("t".into())
+        );
+        assert_eq!(chat.list(Some("/job")).len(), 1);
+        assert!(chat.list(None).is_empty());
+        assert!(chat.load("../x").is_err());
+    }
+
+    #[test]
+    fn a_tool_that_missed_turns_is_told_about_them() {
+        let mut c = conversation(vec![
+            message(Role::User, CliTool::Claude, "one"),
+            message(Role::Assistant, CliTool::Claude, "two"),
+            message(Role::User, CliTool::Claude, "three"),
+        ]);
+        c.sessions.insert(
+            "claude".into(),
+            Session {
+                id: "s".into(),
+                seen: 2,
+            },
+        );
+        assert_eq!(prompt_for(&c, CliTool::Claude, "rules"), "three");
+        let codex = prompt_for(&c, CliTool::Codex, "rules");
+        assert!(codex.starts_with("rules") && codex.contains("Assistant: two"));
+        assert!(codex.ends_with("three"));
+    }
+
+    #[cfg(unix)]
+    fn fake(dir: &Path, body: &str) -> Command {
+        let script = dir.join("claude.sh");
+        std::fs::write(&script, body).expect("script");
+        command(Path::new("/bin/sh"), &[script.display().to_string()], dir)
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_turn_streams_the_answer_without_token_variables() {
+        std::env::set_var("ANTHROPIC_API_KEY", "must-not-reach-the-tool");
+        let dir = dir("turn");
+        let cmd = fake(
+            &dir,
+            r#"read line
+printf '%s\n' '{"type":"system","subtype":"init","session_id":"s-9"}'
+printf '{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"%s|%s"}}}\n' "$line" "${ANTHROPIC_API_KEY:-unset}"
+printf '%s\n' '{"type":"result","is_error":false}'
+"#,
+        );
+        let mut seen = String::new();
+        let turn = run_turn(CliTool::Claude, cmd, "hello\n", &Notify::new(), |t| {
+            seen.push_str(t)
+        })
+        .await
+        .expect("turn");
+        assert_eq!(turn.text, "hello|unset");
+        assert_eq!(seen, turn.text);
+        assert_eq!(turn.session.as_deref(), Some("s-9"));
+        assert_eq!(turn.error, None);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn stop_ends_the_process_and_keeps_what_arrived() {
+        let dir = dir("stop");
+        let cmd = fake(
+            &dir,
+            r#"printf '%s\n' '{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"half"}}}'
+sleep 30
+"#,
+        );
+        let stop = Notify::new();
+        let started = std::time::Instant::now();
+        let turn = run_turn(CliTool::Claude, cmd, "x", &stop, |_| stop.notify_one())
+            .await
+            .expect("turn");
+        assert!(turn.stopped && turn.text == "half");
+        assert!(started.elapsed() < Duration::from_secs(10));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_tool_that_fails_silently_gives_its_last_error_line() {
+        let dir = dir("fail");
+        let cmd = fake(&dir, "echo 'not signed in' >&2\nexit 1\n");
+        let turn = run_turn(CliTool::Claude, cmd, "x", &Notify::new(), |_| {})
+            .await
+            .expect("turn");
+        assert_eq!(turn.error.as_deref(), Some("not signed in"));
+    }
+
+    /// Guardrail (ADR-0008): the route never names a place where a CLI keeps its sign-in.
+    #[test]
+    fn no_credential_store_is_referenced() {
+        let sources = [
+            include_str!("chat.rs"),
+            include_str!("../../../../crates/providers/src/cli.rs"),
+        ];
+        for needle in [
+            concat!(".credential", "s"),
+            concat!("auth", ".json"),
+            concat!("find-generic", "-password"),
+            concat!("Claude Code-", "credentials"),
+        ] {
+            assert!(sources.iter().all(|s| !s.contains(needle)), "{needle}");
+        }
+    }
+}

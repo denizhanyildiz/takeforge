@@ -6,6 +6,8 @@
 // Hide the extra console window on Windows release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(feature = "personal-cli")]
+mod chat;
 mod commands;
 mod jobs;
 mod settings;
@@ -54,6 +56,10 @@ fn main() {
             let spec = settings.worker_spec(&package_dir);
             commands::allow_output(app.handle(), &settings);
             tauri::async_runtime::block_on(worker.configure(spec));
+            #[cfg(feature = "personal-cli")]
+            app.manage(chat::ChatState::new(
+                app.path().app_data_dir()?.join("chat"),
+            ));
             app.manage(AppState {
                 settings: Mutex::new(settings),
                 settings_save: Mutex::new(()),
@@ -85,6 +91,26 @@ fn main() {
             commands::add_clip,
             commands::video,
             commands::assemble_job,
+            #[cfg(feature = "personal-cli")]
+            chat::chat_enabled,
+            #[cfg(feature = "personal-cli")]
+            chat::chat_set_enabled,
+            #[cfg(feature = "personal-cli")]
+            chat::chat_tools,
+            #[cfg(feature = "personal-cli")]
+            chat::chat_sign_in,
+            #[cfg(feature = "personal-cli")]
+            chat::chat_install,
+            #[cfg(feature = "personal-cli")]
+            chat::chat_cancel_setup,
+            #[cfg(feature = "personal-cli")]
+            chat::chat_send,
+            #[cfg(feature = "personal-cli")]
+            chat::chat_stop,
+            #[cfg(feature = "personal-cli")]
+            chat::chat_list,
+            #[cfg(feature = "personal-cli")]
+            chat::chat_load,
             commands::upload_text,
             commands::save_published,
             commands::open_youtube_studio,

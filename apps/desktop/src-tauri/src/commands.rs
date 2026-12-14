@@ -20,6 +20,8 @@ pub struct AppInfo {
     name: &'static str,
     version: &'static str,
     heavy_job_running: bool,
+    /// Whether this build has the own-plan CLI route (ADR-0008).
+    personal_cli: bool,
 }
 
 /// Return the app name, version and whether a heavy job is running.
@@ -29,6 +31,7 @@ pub fn app_info(lock: State<'_, HeavyJobLock>) -> AppInfo {
         name: "Takeforge",
         version: env!("CARGO_PKG_VERSION"),
         heavy_job_running: lock.is_busy(),
+        personal_cli: cfg!(feature = "personal-cli"),
     }
 }
 

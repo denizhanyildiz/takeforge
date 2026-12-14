@@ -12,6 +12,8 @@ export interface AppInfo {
   name: string;
   version: string;
   heavyJobRunning: boolean;
+  /** This build has the own-plan CLI route (ADR-0008). */
+  personalCli: boolean;
 }
 
 /** Mirrors `PipelineSettings` in `src-tauri/src/settings.rs`. */
@@ -312,3 +314,57 @@ export const clipSegments = (job: string, src: string) =>
 export const addClip = (job: string, src: string, scene: number, segment?: number) =>
   invoke<ClipImported>("add_clip", { job, src, scene, segment: segment ?? null });
 export const openGemini = () => invoke<void>("open_gemini");
+
+// ---- conversation with the user's own CLI (TF-00015), mirrors `src-tauri/src/chat.rs` ----
+
+export type CliTool = "claude" | "codex";
+
+export interface ToolStatus {
+  id: CliTool;
+  installed: boolean;
+  signIn: "signedIn" | "signedOut" | "unknown";
+  canInstall: boolean;
+  models: { value: string; label: string; note: string }[];
+}
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  text: string;
+  tool: CliTool;
+  model: string;
+  error: string | null;
+  stopped: boolean;
+}
+
+export interface Conversation {
+  id: string;
+  job: string | null;
+  title: string;
+  updated: number;
+  messages: ChatMessage[];
+}
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  updated: number;
+  tool: CliTool | null;
+}
+
+export const chatEnabled = () => invoke<boolean>("chat_enabled");
+export const chatSetEnabled = (enabled: boolean) => invoke<void>("chat_set_enabled", { enabled });
+export const chatTools = () => invoke<ToolStatus[]>("chat_tools");
+export const chatSignIn = (tool: CliTool) => invoke<void>("chat_sign_in", { tool });
+export const chatInstall = (tool: CliTool) => invoke<void>("chat_install", { tool });
+export const chatCancelSetup = () => invoke<void>("chat_cancel_setup");
+export const chatSend = (message: {
+  id: string;
+  job: string | null;
+  tool: CliTool;
+  model: string;
+  text: string;
+  context: string | null;
+}) => invoke<Conversation>("chat_send", { message });
+export const chatStop = (id: string) => invoke<void>("chat_stop", { id });
+export const chatList = (job: string | null) => invoke<ConversationSummary[]>("chat_list", { job });
+export const chatLoad = (id: string) => invoke<Conversation | null>("chat_load", { id });
