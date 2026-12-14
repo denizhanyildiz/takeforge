@@ -180,8 +180,20 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
       runHeavy(job, IMPORT, () => addClip(job, src, card.index, segment), CANCELLED)
         .then((result) => finish(result, `${card.index} · ${card.label}`, card.clip !== null))
         .catch((e) => {
-          if (String(e) === CANCELLED) say(cancelledNotice(card));
-          else if (open.current) setError(takeFailure(job, IMPORT) ?? String(e));
+          if (String(e) !== CANCELLED) {
+            if (open.current) setError(takeFailure(job, IMPORT) ?? String(e));
+            return;
+          }
+          // The worker undoes a cancelled import on its next call, but the import may have
+          // finished just before Cancel arrived: say what the scene really holds now.
+          clips(job)
+            .then((fresh) => {
+              if (open.current) setData(fresh);
+              const now = fresh.cards.find((c) => c.index === card.index);
+              const changed = (now?.clip ?? null) !== card.clip || (now?.modified ?? null) !== card.modified;
+              say(changed ? finishedBeforeCancel(card) : cancelledNotice(card));
+            })
+            .catch(() => say(cancelledNotice(card)));
         });
     },
     [job, finish, say],
@@ -517,6 +529,15 @@ function importNotice(result: ClipImported, label: string, replaced: boolean): N
       : `${length}, saved as ${card?.file ?? "the scene's clip"}.`,
   };
 }
+
+/** Cancel came too late: the import had already finished, and its clip stays. */
+const finishedBeforeCancel = (card: ClipCard): Notice => ({
+  tone: "info",
+  title: "The import finished before Cancel",
+  text: card.clip
+    ? `Scene ${card.index} has the new clip; the previous one is in the old_clips folder.`
+    : `Scene ${card.index} has the new clip.`,
+});
 
 /** After Cancel: the worker puts the scene back as it was before its next answer. */
 const cancelledNotice = (card: ClipCard): Notice => ({

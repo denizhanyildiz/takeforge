@@ -1183,3 +1183,78 @@ def test_successful_and_failed_imports_leave_no_journal(prepared):
     with pytest.raises(BridgeError):
         bridge.add_clip({"job": str(job), "src": str(bad), "scene": 2})
     assert not (job / ".importing.json").exists()
+
+
+def test_a_cancel_while_the_reply_is_built_is_still_undone(prepared, monkeypatch):
+    """Issue #55: the journal and safety copy stay until the import's very last step, so a
+    Cancel while it measures the clip or builds the stage is undone by the next call."""
+    bridge, job, downloads = prepared
+    bridge.add_clip({"job": str(job), "src": str(_video(downloads, "a.mp4", 5.0)), "scene": 3})
+    clip = job / "veo_clips" / "03.mp4"
+    before = clip.read_text()
+    ff = bridge._module("ffmpeg_utils")
+    real_dur = ff.dur
+    seen = {}
+
+    def killed_while_measuring(path):
+        if str(path).endswith("03.mp4"):
+            seen["journal"] = (job / ".importing.json").is_file()
+            seen["keep"] = bool(list(job.glob(".keep-*")))
+            raise KeyboardInterrupt  # stands for the worker being killed here
+        return real_dur(path)
+
+    monkeypatch.setattr(ff, "dur", killed_while_measuring)
+    with pytest.raises(KeyboardInterrupt):
+        bridge.add_clip({"job": str(job), "src": str(_video(downloads, "b.mp4", 6.0)), "scene": 3})
+    assert seen == {"journal": True, "keep": True}
+    bridge.clips({"job": str(job)})
+    assert clip.read_text() == before
+
+
+def test_an_import_does_not_undo_itself_while_building_its_reply(prepared):
+    bridge, job, downloads = prepared
+    bridge.add_clip({"job": str(job), "src": str(_video(downloads, "a.mp4", 5.0)), "scene": 3})
+    result = bridge.add_clip(
+        {"job": str(job), "src": str(_video(downloads, "b.mp4", 6.0)), "scene": 3}
+    )
+    assert json.loads((job / "veo_clips" / "03.mp4").read_text())["from"] == "b.mp4"
+    assert result["cards"][2]["clip"] and len(list((job / "old_clips").iterdir())) == 1
+    assert not (job / ".importing.json").exists() and not list(job.glob(".keep-*"))
+
+
+def test_a_journal_folder_never_blocks_the_stage(prepared):
+    """Tester note 56."""
+    bridge, job, _ = prepared
+    (job / ".importing.json").mkdir()
+    assert bridge.clips({"job": str(job)})["ready"] is True
+
+
+def test_a_missing_safety_copy_takes_the_moved_clip_back(prepared):
+    """Tester note 57: the journal remains but the safety copy was removed."""
+    bridge, job, downloads = prepared
+    bridge.add_clip({"job": str(job), "src": str(_video(downloads, "a.mp4", 5.0)), "scene": 3})
+    before = (job / "veo_clips" / "03.mp4").read_text()
+    _killed_import(job, 3, finished=False)
+    for keep in job.glob(".keep-*"):
+        keep.unlink()
+    bridge.clips({"job": str(job)})
+    assert (job / "veo_clips" / "03.mp4").read_text() == before
+
+
+def test_assemble_first_undoes_a_killed_import(prepared, monkeypatch):
+    """Tester note 59: never assemble a half-written clip."""
+    bridge, job, downloads = prepared
+    bridge.add_clip({"job": str(job), "src": str(_video(downloads, "a.mp4", 5.0)), "scene": 3})
+    before = (job / "veo_clips" / "03.mp4").read_text()
+    _killed_import(job, 3, finished=False)
+    seen = {}
+    monkeypatch.setattr(
+        bridge._module("pipeline"),
+        "assemble",
+        lambda j, allow_missing=False: seen.setdefault(
+            "clip", (j / "veo_clips" / "03.mp4").read_text()
+        ),
+        raising=False,
+    )
+    bridge.assemble({"job": str(job)})
+    assert seen["clip"] == before

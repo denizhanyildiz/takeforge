@@ -836,6 +836,11 @@ class ShortsBridge:
         """
         job = self._job(params)
         self._recover_import(job)
+        return self._clips(job)
+
+    def _clips(self, job: Path) -> dict[str, Any]:
+        """``clips`` without the recovery step (an import building its own reply must not
+        undo itself: its journal is still there until its very last step)."""
         brief_file = job / "veo_brief.json"
         empty = {
             "job": str(job),
@@ -1041,17 +1046,19 @@ class ShortsBridge:
         if out is None:  # e.g. the file has no such shot
             undo()
             raise failed
-        if keep is not None:
-            keep.unlink(missing_ok=True)
-        (job / IMPORT_JOURNAL).unlink(missing_ok=True)
         shutil.rmtree(job / IMPORT_DIR, ignore_errors=True)
         # The UI compares this with the narration: a truncated download imports as a short clip.
         length = float(self._module("ffmpeg_utils").dur(Path(out)) or 0.0)
-        return {
-            **self.clips({"job": str(job)}),
+        reply = {
+            **self._clips(job),
             "imported": scene,
             "seconds": round(length, 3) if math.isfinite(length) else 0.0,
         }
+        # Last, so a Cancel at any earlier point is still undone by the next call (issue #55).
+        if keep is not None:
+            keep.unlink(missing_ok=True)
+        (job / IMPORT_JOURNAL).unlink(missing_ok=True)
+        return reply
 
     def _recover_import(self, job: Path) -> None:
         """Put a scene back as it was when its import was killed (Cancel, or the app quit).
@@ -1061,14 +1068,22 @@ class ShortsBridge:
         scene had none, since the import never finished), and the copy the legacy step moved to
         ``old_clips/`` is dropped."""
         journal = job / IMPORT_JOURNAL
+        if not journal.is_file() or journal.is_symlink():
+            # Killed before the journal was written, or something that is no journal (a folder
+            # made by hand) is in its place: only the safety copies go; the clip is untouched.
+            for stale in job.glob(".keep-*"):
+                if stale.is_file() and not stale.is_symlink():
+                    stale.unlink(missing_ok=True)
+            return
         try:
             info = json.loads(journal.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            for stale in job.glob(".keep-*"):  # killed before the journal was written
-                stale.unlink(missing_ok=True)
-            return
+            if not isinstance(info, dict):
+                raise ValueError("journal is not an object")
         except (OSError, ValueError):
             journal.unlink(missing_ok=True)
+            for stale in job.glob(".keep-*"):
+                if stale.is_file() and not stale.is_symlink():
+                    stale.unlink(missing_ok=True)
             return
         try:
             veo = job / self._module("config").VEO_DIR
@@ -1079,6 +1094,19 @@ class ShortsBridge:
             before = {old_clips / Path(str(n)).name for n in info.get("kept_before") or []}
             if keep is None or keep.is_file():
                 _restore(clip, keep, old_clips, before)
+            else:
+                # The safety copy is gone (removed by hand, or killed while finishing): the
+                # clip the legacy step moved away is the scene's clip, if it got that far.
+                moved = sorted(
+                    (
+                        p
+                        for p in (old_clips.glob(f"{clip.stem}_*") if old_clips.is_dir() else [])
+                        if p not in before and p.is_file()
+                    ),
+                    key=lambda p: p.stat().st_mtime,
+                )
+                if moved:
+                    os.replace(moved[-1], clip)
             if not info.get("old_clips") and old_clips.is_dir() and not any(old_clips.iterdir()):
                 old_clips.rmdir()
         except (OSError, KeyError, TypeError):
@@ -1094,6 +1122,7 @@ class ShortsBridge:
     def assemble(self, params: dict[str, Any]) -> dict[str, Any]:
         """Final video, thumbnails and upload text."""
         job = self._job(params)
+        self._recover_import(job)  # never assemble a half-written clip of a killed import
         result = self._run_stage(
             job,
             "assemble",

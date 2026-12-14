@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00037** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00036 used for fixes/records)
+**Next free TF number: TF-00038** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00037 used for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -70,6 +70,21 @@ cast answer).
 - Issue #48 (a file FFmpeg refuses cost the scene its clip) — fixed in TF-00034: non-videos are
   refused before anything moves; if FFmpeg still fails, the half-written clip is removed and the
   previous clip moved back from `old_clips/`.
+
+### Notes from the TF-00036 tester (56–61)
+56. ~~A folder named `.importing.json` blocked the stage~~ — ignored (TF-00037).
+57. ~~A journal whose safety copy was deleted skipped the restore~~ — the clip moved to
+    `old_clips/` is taken back (TF-00037).
+58. ~~A damaged journal left `.keep-*` one call longer~~ — removed at once (TF-00037).
+59. ~~Assemble could use a half-written clip of a killed import~~ — it recovers first (TF-00037).
+60. ~~Misplaced comment in `spawn()`~~ (TF-00037).
+61. A Cancel between the worker's reply and Rust reading it reports Cancelled for a finished
+    import (microseconds). Covered in TF-00037: after Cancel the stage re-reads the scene and
+    says "The import finished before Cancel" when the clip changed.
+- Issue #55 (Cancel in the last ~40 ms of an import said "as it was" but the import stayed) —
+  fixed in TF-00037: the journal and safety copy are removed as the import's very last step
+  (its reply is built with `_clips`, which does not recover), and the UI checks the scene after
+  Cancel.
 
 ### Notes from the TF-00019 tester (50–55)
 50. ~~Leaving the stage during an import lost its notice, or the shot picker~~ — kept and shown on

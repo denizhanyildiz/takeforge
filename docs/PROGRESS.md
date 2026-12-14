@@ -55,3 +55,5 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-14 21:10 | TF-00019 | in review | (this PR) | Clip import: drag & drop / Choose file, shot picker for merged Gemini videos, short-clip warning; notes 25, 40, 43, 47–49.
 - 2026-12-14 22:00 | TF-00019 | failed | #52 | Tester (fresh subagent) on a9dac92: suite green, real pipeline imports fine, UI reviewed, but issue #53 (Cancel left FFmpeg running; clip replaced anyway). Notes 50–55.
 - 2026-12-14 22:40 | TF-00036 | in review | (this PR) | Fixes #53 (kill the worker's process tree; import journal restores a killed import) and notes 50–52, 54–55.
+- 2026-12-15 00:10 | TF-00036 | failed | #54 | Tester (fresh subagent) on 0528730: #53 fixed through the real Rust Worker (no FFmpeg left, exact restore up to 1700 ms), but issue #55 (Cancel in the last ~40 ms reported 'as it was' while the import stayed). Notes 56–61.
+- 2026-12-15 00:45 | TF-00037 | in review | (this PR) | Fixes #55 (journal removed last; UI re-checks the scene after Cancel) and notes 56–61.

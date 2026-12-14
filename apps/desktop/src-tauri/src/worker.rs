@@ -323,9 +323,11 @@ impl Worker {
         }
         #[cfg(windows)]
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console flashing up
-                                         // Its own process group, so Cancel can stop FFmpeg and other children with it.
         #[cfg(unix)]
-        cmd.process_group(0);
+        {
+            // Its own process group, so Cancel can stop FFmpeg and other children with it.
+            cmd.process_group(0);
+        }
 
         let mut child = cmd.spawn().map_err(|source| WorkerError::Spawn {
             python: spec.python.display().to_string(),
