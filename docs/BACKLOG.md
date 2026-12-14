@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00036** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00035 used for fixes/records)
+**Next free TF number: TF-00037** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00036 used for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -71,6 +71,21 @@ cast answer).
   refused before anything moves; if FFmpeg still fails, the half-written clip is removed and the
   previous clip moved back from `old_clips/`.
 
+### Notes from the TF-00019 tester (50–55)
+50. ~~Leaving the stage during an import lost its notice, or the shot picker~~ — kept and shown on
+    return (TF-00036).
+51. ~~A multi-file drop while busy showed a wrong message~~ — the busy message stays (TF-00036).
+52. ~~A drop outside any card said nothing~~ — asks to drop it onto a scene card (TF-00036).
+53. Cancelling the shot picker leaves preview frames in the hidden `.import/` folder until the
+    next import. Accepted.
+54. ~~A failure message relied on effect ordering~~ — reloading no longer clears errors (TF-00036).
+55. ~~The notice for a replaced clip left out its length~~ — included (TF-00036).
+- Issue #53 (Cancel during an import left FFmpeg running; the clip could still be replaced) —
+  fixed in TF-00036: the worker runs in its own process group (Unix) and Cancel kills the whole
+  tree (`kill -KILL -pgid`; Windows `taskkill /T /F`); an import writes `.importing.json`, and
+  the next call puts a killed import's scene back exactly as it was. This also resolves note 15
+  (FFmpeg children on cancel) for TF-00020's assembly.
+
 ### Notes from the TF-00035 tester (44–49)
 44. A symlinked clip comes back as a regular file after a failed import (same bytes). Accepted.
 45. A dangling symlink at a scene without a clip is removed by a failed import. Accepted.
@@ -120,8 +135,9 @@ cast answer).
     recording (TF-00032).
 - Issue #44 (stale right after recording a scenario that is not yet in cleaned form) — fixed in
   TF-00032: `narration` compares the cleaned words, like `prepare` records them.
-15. Cancel kills the Python worker only. Narration has no child processes, but assembly runs
-    FFmpeg: TF-00020 must stop its children too (process group / job object) before it offers Cancel.
+15. ~~Cancel kills the Python worker only. Narration has no child processes, but assembly runs
+    FFmpeg: TF-00020 must stop its children too (process group / job object) before it offers Cancel.~~
+    Resolved in TF-00036 (the whole process tree is killed).
 
 ### Tester notes from the TF-00012/13/24/25 release — resolved in TF-00014
 3. Done: `Quality.tsx` re-check keeps only the newest reply and ignores replies after unmount

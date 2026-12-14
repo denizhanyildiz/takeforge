@@ -113,6 +113,44 @@ struct Running {
     stdout: Lines<BufReader<ChildStdout>>,
 }
 
+impl Drop for Running {
+    /// Stop the worker *and everything it started*. `kill_on_drop` alone ends only the Python
+    /// process: an FFmpeg it launched would finish its encode on its own and, for a clip import,
+    /// still replace the scene's clip after Cancel (issue #53). Only a worker that is still
+    /// running is touched, so a finished one's reused process id is never hit.
+    fn drop(&mut self) {
+        if matches!(self.child.try_wait(), Ok(None)) {
+            if let Some(pid) = self.child.id() {
+                kill_tree(pid);
+            }
+        }
+    }
+}
+
+/// Kill process `pid` and its descendants with the system's own tools (no `unsafe` code).
+/// Unix: the worker leads its own process group (see `spawn`), so the whole group is killed.
+/// Windows: `taskkill /T` walks the tree from the worker, so it runs before the worker dies.
+fn kill_tree(pid: u32) {
+    #[cfg(unix)]
+    let status = std::process::Command::new("kill")
+        .args(["-KILL", "--", &format!("-{pid}")])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    #[cfg(windows)]
+    let status = {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .status()
+    };
+    // `kill_on_drop` still ends the worker itself if this fails; only its children would stay.
+    drop(status);
+}
+
 #[derive(Default)]
 struct State {
     spec: Option<WorkerSpec>,
@@ -151,7 +189,7 @@ impl Worker {
     pub async fn configure(&self, spec: Option<WorkerSpec>) {
         let mut state = self.state.lock().await;
         if state.spec != spec {
-            state.running = None; // kill_on_drop stops the old process
+            state.running = None; // dropping it stops the old process tree
             state.spec = spec;
         }
     }
@@ -206,7 +244,7 @@ impl Worker {
                 self.long_running.store(false, Ordering::SeqCst);
                 let Some(reply) = outcome else {
                     self.cancel_pending.store(false, Ordering::SeqCst);
-                    state.running = None; // kill_on_drop stops the process and its work
+                    state.running = None; // dropping it stops the process tree and its work
                     return Err(WorkerError::Cancelled);
                 };
                 reply
@@ -285,6 +323,9 @@ impl Worker {
         }
         #[cfg(windows)]
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console flashing up
+                                         // Its own process group, so Cancel can stop FFmpeg and other children with it.
+        #[cfg(unix)]
+        cmd.process_group(0);
 
         let mut child = cmd.spawn().map_err(|source| WorkerError::Spawn {
             python: spec.python.display().to_string(),
@@ -445,6 +486,75 @@ mod tests {
         assert!(
             worker.state.lock().await.running.is_none(),
             "worker process dropped"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Issue #53: Cancel must also stop what the worker started (FFmpeg for a clip import).
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn cancel_stops_the_workers_children_too() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("tf-tree-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let fake = dir.join("python");
+        let pid_file = dir.join("child.pid");
+        // Like a worker running FFmpeg: a child process does the work, the worker waits for it.
+        std::fs::write(
+            &fake,
+            format!(
+                "#!/bin/sh\nsleep 30 &\necho $! > '{}'\nwait\n",
+                pid_file.display()
+            ),
+        )
+        .expect("script");
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        let worker = Arc::new(Worker::new(Arc::new(|_| {})));
+        worker
+            .configure(Some(WorkerSpec {
+                python: fake,
+                package_dir: dir.clone(),
+                shorts_root: None,
+            }))
+            .await;
+        worker.begin_long_job();
+        let call = {
+            let worker = Arc::clone(&worker);
+            tokio::spawn(async move { worker.call("shorts.add_clip", json!({}), &|_, _| {}).await })
+        };
+        let mut child_pid = String::new();
+        for _ in 0..50 {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            child_pid = std::fs::read_to_string(&pid_file)
+                .unwrap_or_default()
+                .trim()
+                .to_owned();
+            if !child_pid.is_empty() {
+                break;
+            }
+        }
+        assert!(!child_pid.is_empty(), "the fake worker started its child");
+        worker.cancel();
+        let result = tokio::time::timeout(std::time::Duration::from_secs(5), call)
+            .await
+            .expect("cancel returns promptly")
+            .expect("task");
+        assert!(matches!(result, Err(WorkerError::Cancelled)));
+        let mut alive = true;
+        for _ in 0..40 {
+            alive = std::process::Command::new("kill")
+                .args(["-0", &child_pid])
+                .stderr(Stdio::null())
+                .status()
+                .is_ok_and(|s| s.success());
+            if !alive {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        assert!(
+            !alive,
+            "the worker's child ({child_pid}) was stopped with it"
         );
         let _ = std::fs::remove_dir_all(dir);
     }

@@ -1106,3 +1106,80 @@ def test_read_only_job_folder_gives_a_plain_message(prepared, monkeypatch):
     monkeypatch.setattr(sb, "_keep_copy", refuse)
     with pytest.raises(BridgeError, match="cannot write in this video's folder"):
         bridge.add_clip({"job": str(job), "src": str(_video(downloads, "b.mp4", 5.0)), "scene": 2})
+
+
+def _killed_import(job: Path, scene: int, finished: bool) -> None:
+    """The state a clip import leaves when the worker and its FFmpeg are killed (issue #53):
+    safety copy + journal written, the legacy step moved the clip away and began a new one."""
+    import takeforge_worker.shorts_bridge as sb
+
+    clip = job / "veo_clips" / f"{scene:02d}.mp4"
+    old_clips = job / "old_clips"
+    had = old_clips.exists()
+    before = sorted(p.name for p in old_clips.glob("*")) if had else []
+    keep = sb._keep_copy(clip, job / f".keep-{clip.name}")
+    (job / sb.IMPORT_JOURNAL).write_text(
+        json.dumps(
+            {
+                "clip": clip.name,
+                "keep": keep.name if keep else None,
+                "old_clips": had,
+                "kept_before": before,
+            }
+        )
+    )
+    if clip.exists():
+        old_clips.mkdir(exist_ok=True)
+        clip.rename(old_clips / f"{clip.stem}_20261214-120000.mp4")
+    clip.parent.mkdir(exist_ok=True)
+    clip.write_text("complete new clip" if finished else "half")
+
+
+@pytest.mark.parametrize("finished", [False, True])
+def test_a_killed_import_is_undone_by_the_next_call(prepared, finished):
+    """Issue #53: Cancel kills the worker mid-import; the scene goes back to what it was."""
+    bridge, job, downloads = prepared
+    bridge.add_clip({"job": str(job), "src": str(_video(downloads, "a.mp4", 5.0)), "scene": 3})
+    clip = job / "veo_clips" / "03.mp4"
+    before = clip.read_text()
+    _killed_import(job, 3, finished)
+    result = bridge.clips({"job": str(job)})
+    assert clip.read_text() == before
+    assert not (job / "old_clips").exists(), "the moved copy is dropped, no empty folder"
+    assert not list(job.glob(".keep-*")) and not (job / ".importing.json").exists()
+    assert result["done"] == 1
+
+
+def test_a_killed_import_onto_an_empty_scene_leaves_it_empty(prepared):
+    bridge, job, _ = prepared
+    _killed_import(job, 5, finished=True)
+    assert bridge.clips({"job": str(job)})["done"] == 0
+    assert not (job / "veo_clips" / "05.mp4").exists()
+    assert not (job / ".importing.json").exists()
+
+
+def test_a_safety_copy_without_journal_is_removed(prepared):
+    bridge, job, downloads = prepared
+    bridge.add_clip({"job": str(job), "src": str(_video(downloads, "a.mp4", 5.0)), "scene": 1})
+    (job / ".keep-01.mp4").write_text("left by a run killed before its journal")
+    assert bridge.clips({"job": str(job)})["done"] == 1
+    assert not list(job.glob(".keep-*"))
+    assert (job / "veo_clips" / "01.mp4").is_file()
+
+
+def test_a_damaged_journal_never_blocks_the_stage(prepared):
+    bridge, job, _ = prepared
+    (job / ".importing.json").write_text("{nope")
+    assert bridge.clips({"job": str(job)})["ready"] is True
+    assert not (job / ".importing.json").exists()
+
+
+def test_successful_and_failed_imports_leave_no_journal(prepared):
+    bridge, job, downloads = prepared
+    bridge.add_clip({"job": str(job), "src": str(_video(downloads, "a.mp4", 5.0)), "scene": 2})
+    assert not (job / ".importing.json").exists()
+    bad = downloads / "bad.mp4"
+    bad.write_text(json.dumps({"duration": 5.0, "ffmpeg_fails": True}))
+    with pytest.raises(BridgeError):
+        bridge.add_clip({"job": str(job), "src": str(bad), "scene": 2})
+    assert not (job / ".importing.json").exists()
