@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00040** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00039 used for fixes/records)
+**Next free TF number: TF-00041** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00040 used for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -32,7 +32,7 @@ From TF-00018 on, "screen" means a card or stage panel of the studio (ADR-0008).
 | TF-00020 | Build & preview — Video stage: build `video.mp4` in the worker step by step (fit per scene, join, Whisper subtitles, mix, thumbnails, upload text) with real progress, Cancel that keeps the previous video, built-in player and thumbnails; the library opens finished jobs here. | Final `video.mp4` plays in the app; released (TF-00020). |
 | TF-00021 | Upload text — title, description, hashtags with Copy buttons, both thumbnails, Open YouTube Studio, mark as published (optional YouTube link, `published.json`; the topic log is written by the build). | Upload text copyable; published flag written; in review (TF-00021). |
 | TF-00022 | Local model route in the conversation: OpenAI-compatible localhost provider (Ollama / LM Studio), auto-detected, with tool calling against the Takeforge MCP tools. | A scenario can be written by a local model from the chat and saved through the same validation; released. |
-| TF-00023 | M1 acceptance: produce one real Short end to end inside the app by conversation (user makes the clips in Gemini); record findings. | A Short exists that was made without a terminal; issues filed for anything that blocked. |
+| TF-00023 | M1 acceptance: produce one real Short end to end inside the app by conversation (user makes the clips in Gemini); record findings. | A Short exists that was made without a terminal; issues filed for anything that blocked. Partly done 2026-12-14: the user ran the app (dev mode) on a copy of the milk-frothing job and saw the video; the plug topic (scenario + cast + voice + clips by drag-drop) is still open, Gemini produced only 2 of its 4 clips. |
 
 ### TF-00010 hardening list (tester notes, non-blocking at the time)
 1. `PipelineSettings.svelte` `chooseFolder()` does not catch a failed dialog → show the error.
