@@ -998,7 +998,9 @@ class ShortsBridge:
             out = self._run_stage(
                 job, "add_clip", self._module("pipeline").add_clip, job, src, scene, segment
             )
-        except RuntimeError as exc:  # FFmpeg refused the file
+        # FFmpeg refused the file, or a file operation failed (on Windows a rename onto an
+        # existing name raises instead of replacing it).
+        except (RuntimeError, OSError) as exc:
             _restore(target, keep, old_clips, kept_before)
             raise failed from exc
         except BaseException:
