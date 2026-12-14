@@ -229,7 +229,13 @@ fn open_url(url: &str) -> std::io::Result<()> {
         c.arg(url);
         c
     };
-    cmd.spawn().map(drop)
+    let mut child = cmd.spawn()?;
+    // `open`/`xdg-open` exit at once; reap them so no finished process lingers until the app
+    // quits (tester note 37). The thread lives only as long as the opener.
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
 }
 
 /// Stop the long job that is running (narration now; clips and assembly later). The worker is
@@ -295,7 +301,13 @@ fn reveal(path: &Path) -> std::io::Result<()> {
         c.arg(path.parent().unwrap_or(path));
         c
     };
-    cmd.spawn().map(drop)
+    let mut child = cmd.spawn()?;
+    // `open`/`xdg-open` exit at once; reap them so no finished process lingers until the app
+    // quits (tester note 37). The thread lives only as long as the opener.
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
 }
 
 /// Let the webview load pictures and videos from the pipeline's `output/` folder.

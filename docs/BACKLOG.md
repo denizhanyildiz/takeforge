@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00034** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00033 used for fixes/records)
+**Next free TF number: TF-00035** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00034 used for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -54,6 +54,22 @@ cast answer).
 ### Tester notes 1–2 (cast form) — resolved in TF-00011
 1. ~~A `visual_bible["hands"]` override showed two hands cards~~ — one card, showing the override.
 2. ~~A bible key spelled `Setting` was saved as a second `setting` key~~ — the existing key is kept.
+
+### Notes from the TF-00018 tester (35–40)
+35. ~~Damaged scenario shapes or non-number lengths crashed the clip cards~~ — plain message;
+    unusable lengths are left out (TF-00034).
+36. ~~Scene/shot `true`, `2.7`, `1e999`, `0` were read loosely~~ — whole numbers of 1 or more only
+    (TF-00034). TF-00019's UI sends integers.
+37. ~~Each "Open Gemini" left a finished opener process until the app quit~~ — reaped (TF-00034).
+38. ~~`clip_segments` made `.import/` before the narration existed, and failed if it was a file~~
+    — refused / replaced (TF-00034).
+39. The light Rust commands `clips` and `open_gemini` have no Rust tests (they only forward a
+    call / open a fixed URL); covered by the worker tests and the tester's walk. Accepted.
+40. `clip_segments` runs FFmpeg (one frame per shot, a few seconds): TF-00019 decides whether it
+    takes the heavy-job permit. **TF-00019.**
+- Issue #48 (a file FFmpeg refuses cost the scene its clip) — fixed in TF-00034: non-videos are
+  refused before anything moves; if FFmpeg still fails, the half-written clip is removed and the
+  previous clip moved back from `old_clips/`.
 
 ### Notes from TF-00011 and its tester (16–22 resolved in TF-00031)
 16. ~~Damaged values in timing.json gave a raw Python error~~ — plain "make it again" message.

@@ -253,6 +253,12 @@ FAKE_LEGACY = {
         "        return None\n"
         "    out = job / 'veo_clips' / f'{scene:02d}.mp4'\n"
         "    out.parent.mkdir(exist_ok=True)\n"
+        "    if out.exists():\n"
+        "        (job / 'old_clips').mkdir(exist_ok=True)\n"
+        "        out.rename(job / 'old_clips' / f'{out.stem}_20261212-120000.mp4')\n"
+        "    if info.get('ffmpeg_fails'):\n"
+        "        out.write_text('half')\n"
+        "        raise RuntimeError('FFmpeg error: moov atom not found')\n"
         "    shots = len(info.get('cuts', [])) + 1\n"
         "    out.write_text(json.dumps({'from': src.name, 'segment': segment or shots}))\n"
         "    return out\n"
@@ -872,9 +878,14 @@ def test_merged_gemini_video_is_split_and_the_chosen_shot_kept(prepared):
     ("params", "expected"),
     [
         ({"scene": 9}, "there is no scene 9"),
-        ({"scene": 0}, "there is no scene 0"),
-        ({"scene": "two"}, "Scene must be a number"),
-        ({"scene": 1, "segment": "x"}, "Shot must be a number"),
+        ({"scene": 0}, "Scene must be a whole number"),
+        ({"scene": "two"}, "Scene must be a whole number"),
+        ({"scene": True}, "Scene must be a whole number"),
+        ({"scene": 2.7}, "Scene must be a whole number"),
+        ({"scene": 1e999}, "Scene must be a whole number"),
+        ({"scene": 1, "segment": "x"}, "Shot must be a whole number"),
+        ({"scene": 1, "segment": 0}, "Shot must be a whole number"),
+        ({"scene": 1, "segment": 1e999}, "Shot must be a whole number"),
         ({"scene": 1, "src": "/nonexistent/clip.mp4"}, "File not found"),
     ],
 )
@@ -935,3 +946,78 @@ def test_huge_duration_numbers_give_plain_message(prepared):
     (job / "timing.json").write_text('{"scene_durations": [' + "9" * 400 + ", 1, 1, 1]}")
     with pytest.raises(BridgeError, match="Make the narration again"):
         bridge.narration({"job": str(job)})
+
+
+def test_failed_import_keeps_the_scenes_clip(prepared):
+    """Issue #48: a file FFmpeg refuses must not cost the scene the clip it already had."""
+    bridge, job, downloads = prepared
+    bridge.add_clip({"job": str(job), "src": str(_video(downloads, "good.mp4", 5.0)), "scene": 2})
+    clip = job / "veo_clips" / "02.mp4"
+    before = clip.read_text()
+    bad = downloads / "bad.mp4"
+    bad.write_text(json.dumps({"duration": 5.0, "ffmpeg_fails": True}))
+    with pytest.raises(BridgeError, match="could not be used for scene 2"):
+        bridge.add_clip({"job": str(job), "src": str(bad), "scene": 2})
+    assert clip.read_text() == before
+    assert not list((job / "old_clips").glob("*")), "the moved clip went back"
+    assert bridge.clips({"job": str(job)})["done"] == 1
+
+
+def test_failed_import_leaves_no_half_written_clip(prepared):
+    bridge, job, downloads = prepared
+    bad = downloads / "bad.mp4"
+    bad.write_text(json.dumps({"duration": 5.0, "ffmpeg_fails": True}))
+    with pytest.raises(BridgeError, match="could not be used for scene 1"):
+        bridge.add_clip({"job": str(job), "src": str(bad), "scene": 1})
+    assert not (job / "veo_clips" / "01.mp4").exists()
+
+
+def test_a_non_video_is_refused_before_anything_moves(prepared):
+    bridge, job, downloads = prepared
+    bridge.add_clip({"job": str(job), "src": str(_video(downloads, "good.mp4", 5.0)), "scene": 3})
+    notes = downloads / "fake.mp4"
+    notes.write_text("not a video")
+    with pytest.raises(BridgeError, match="not a video Takeforge can read"):
+        bridge.add_clip({"job": str(job), "src": str(notes), "scene": 3})
+    assert (job / "veo_clips" / "03.mp4").is_file() and not (job / "old_clips").exists()
+
+
+def test_clip_segments_needs_the_narration(fake_bridge, tmp_path):
+    bridge, job = fake_bridge
+    _approved(job)
+    with pytest.raises(BridgeError, match="Make the narration first"):
+        bridge.clip_segments({"job": str(job), "src": str(_video(tmp_path, "a.mp4", 4.0))})
+    assert not (job / ".import").exists()
+
+
+def test_clip_segments_replaces_an_import_file(prepared):
+    bridge, job, downloads = prepared
+    (job / ".import").write_text("in the way")
+    seg = bridge.clip_segments({"job": str(job), "src": str(_video(downloads, "a.mp4", 4.0))})
+    assert (job / ".import").is_dir() and len(seg["segments"]) == 1
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        {"outro": [1]},
+        {"scenes": "oops"},
+    ],
+)
+def test_clip_cards_of_a_damaged_script_give_a_plain_message(prepared, damage):
+    """Tester note 35: shapes the legacy builders cannot read."""
+    bridge, job, _ = prepared
+    data = json.loads((job / "scenario.json").read_text())
+    (job / "scenario.json").write_text(json.dumps({**data, **damage}))
+    with pytest.raises(BridgeError, match=r"scenario.json\) is damaged"):
+        bridge.clips({"job": str(job)})
+
+
+def test_clip_cards_ignore_lengths_that_are_not_numbers(prepared):
+    bridge, job, _ = prepared
+    info = json.loads((job / "veo_brief.json").read_text())
+    info["clips"][0]["target_veo_s"] = "abc"
+    info["clips"][0]["narration_s"] = None
+    (job / "veo_brief.json").write_text(json.dumps(info))
+    first = bridge.clips({"job": str(job)})["cards"][0]
+    assert first["target"] is None and first["seconds"] is None
