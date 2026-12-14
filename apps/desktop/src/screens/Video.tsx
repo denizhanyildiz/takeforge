@@ -99,7 +99,10 @@ export default function Video({ job, onChanged, onClips, onVoice }: Props) {
     setCancelled(false);
     runHeavy(job, BUILD, () => assembleJob(job), CANCELLED)
       .then((stage) => {
-        if (open.current) setData(stage);
+        if (open.current) {
+          setData(stage);
+          if (stage.warning) setError(stage.warning);
+        }
         onChanged();
       })
       .catch((e) => {

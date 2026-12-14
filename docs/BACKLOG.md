@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00039** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00038 used for fixes/records)
+**Next free TF number: TF-00040** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00039 used for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -75,25 +75,25 @@ cast answer).
 67. Kill between writing `.assembling.json` and setting the old video aside, or between the
     last two unlinks, lost a video. Fixed in TF-00021 (the marker says whether a video was
     moved; on success the marker goes before the previous file).
-68. After a stopped rebuild, `thumbnail_*.png`, `subtitles.ass`, `youtube.txt` come from the
+68. After a stopped rebuild, `thumbnail_*.png`, `subtitles.ass`, `youtube.txt` come from the  → Fixed in TF-00039.
     stopped build, not from the restored video. Accepted (rebuilding fixes it).
-69. A failure at thumbnails/upload text discards a finished video. Accepted (safe).
+69. A failure at thumbnails/upload text discards a finished video. Accepted (safe).  → Fixed in TF-00039.
 70. A missing `narration.wav` started the build. Fixed in TF-00021 ("Make the narration first").
 71. The library lagged after a failed or cancelled build. Fixed in TF-00021.
 72. Errors other than RuntimeError/OSError/ImportError/ValueError skipped the plain message.
     Fixed in TF-00021 (KeyError, TypeError, AttributeError too).
-73. A reworded script with the same scene count is not refused by the build. Accepted (the
+73. A reworded script with the same scene count is not refused by the build. Accepted (the  → Fixed in TF-00039.
     Clips stage's stale flag covers it).
 
 ### Notes from the TF-00037 tester (62–66)
-62. A hand-made folder named `.importing.json` makes imports fail with the "cannot write" remedy,
+62. A hand-made folder named `.importing.json` makes imports fail with the "cannot write" remedy,  → Fixed in TF-00039.
     which points the wrong way. Accepted (only by hand).
-63. The "finished before Cancel" notice skips the short-clip warning. Accepted.
+63. The "finished before Cancel" notice skips the short-clip warning. Accepted.  → Mitigated in TF-00039 (the notice says to drop the file again if it was cut off).
 64. The after-Cancel re-check compares with the card loaded before the import; a clip changed
     outside the app meanwhile could read as "finished". Accepted.
-65. The note-57 fallback ignores an `old_clips` entry overwritten within the same second (legacy
+65. The note-57 fallback ignores an `old_clips` entry overwritten within the same second (legacy  → Fixed in TF-00039.
     naming). Accepted.
-66. Damaged-journal and kill-between-unlinks cases are verified by the tester, not by unit tests.
+66. Damaged-journal and kill-between-unlinks cases are verified by the tester, not by unit tests.  → Fixed in TF-00039 (tests added).
     Accepted (covered by `test_a_damaged_journal_never_blocks_the_stage` for the journal part).
 
 ### Notes from the TF-00036 tester (56–61)

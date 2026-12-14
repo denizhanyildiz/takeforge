@@ -1426,8 +1426,8 @@ def test_an_unexpected_step_error_still_keeps_the_previous_video(all_clips, monk
     def broken(_job, _data, _parts):
         raise KeyError("thumbnail")
 
-    monkeypatch.setattr(bridge._module("thumbnails"), "make_thumbnails", broken)
-    with pytest.raises(BridgeError, match="stopped at making the thumbnails"):
+    monkeypatch.setattr(bridge._module("subtitles"), "make_subs", broken)
+    with pytest.raises(BridgeError, match="stopped at making the subtitles"):
         bridge.assemble({"job": str(job), "record_topic": False})
     assert (job / "video.mp4").read_text() == "final video"
     assert not (job / ".assembling.json").exists()
@@ -1497,3 +1497,120 @@ def test_a_damaged_published_file_reads_as_not_published(all_clips):
     bridge, job, _ = all_clips
     (job / "published.json").write_text("[1, 2]")
     assert bridge.upload({"job": str(job)})["published"] is None
+
+
+def test_a_failure_after_the_video_is_made_keeps_the_new_video(all_clips, monkeypatch):
+    """Tester note 69: only the extras failed, so the finished video is not thrown away."""
+    bridge, job, _ = all_clips
+
+    def broken(_job, _data, _parts):
+        raise RuntimeError("no font")
+
+    monkeypatch.setattr(bridge._module("thumbnails"), "make_thumbnails", broken)
+    result = bridge.assemble({"job": str(job), "record_topic": False})
+    assert result["video"] and "thumbnails" in result["warning"]
+    assert not (job / ".assembling.json").exists() and not (job / ".video-previous.mp4").exists()
+    assert not (job / ".video-previous-extras").exists()
+
+
+def test_a_stopped_rebuild_gives_back_the_upload_text_of_the_previous_video(all_clips):
+    """Tester note 68: youtube.txt and the thumbnails belong to the video they were made for."""
+    bridge, job, _ = all_clips
+    bridge.assemble({"job": str(job), "record_topic": False})
+    old_text = (job / "youtube.txt").read_text()
+    (job / "thumbnail_1.png").write_text("old cover")
+    os.environ["FAIL_AT"] = "mix"
+    try:
+        with pytest.raises(BridgeError):
+            bridge.assemble({"job": str(job), "record_topic": False})
+    finally:
+        del os.environ["FAIL_AT"]
+    assert (job / "youtube.txt").read_text() == old_text
+    assert (job / "thumbnail_1.png").read_text() == "old cover"
+    assert not (job / ".video-previous-extras").exists()
+
+
+def test_a_killed_rebuild_gives_back_the_upload_text_too(all_clips):
+    bridge, job, _ = all_clips
+    bridge.assemble({"job": str(job), "record_topic": False})
+    old_text = (job / "youtube.txt").read_text()
+    # What a build killed mid-way leaves: marker, the old video and extras set aside, new junk.
+    (job / ".assembling.json").write_text(json.dumps({"moved": True}))
+    os.replace(job / "video.mp4", job / ".video-previous.mp4")
+    (job / ".video-previous-extras").mkdir()
+    os.replace(job / "youtube.txt", job / ".video-previous-extras" / "youtube.txt")
+    (job / "youtube.txt").write_text("from the stopped build")
+    (job / "video.mp4").write_text("half")
+    assert bridge.video({"job": str(job)})["video"]
+    assert (job / "youtube.txt").read_text() == old_text
+    assert (job / "video.mp4").read_text() == "final video"
+
+
+def test_reworded_script_with_the_same_scene_count_is_refused(all_clips):
+    """Tester note 73."""
+    bridge, job, _ = all_clips
+    data = json.loads((job / "scenario.json").read_text())
+    data["scenes"][0]["narration"] = "Completely different words that were never recorded."
+    (job / "scenario.json").write_text(json.dumps(data))
+    with pytest.raises(BridgeError, match="script changed"):
+        bridge.assemble({"job": str(job), "record_topic": False})
+
+
+def test_a_folder_in_the_place_of_the_journal_gets_a_clear_message(prepared):
+    """Tester note 62: not the misleading "cannot write" remedy."""
+    bridge, job, downloads = prepared
+    (job / ".importing.json").mkdir()
+    src = _video(downloads, "gemini.mp4", 6.0)
+    with pytest.raises(BridgeError, match="in the way"):
+        bridge.add_clip({"job": str(job), "src": str(src), "scene": 1})
+
+
+def test_a_kill_between_the_safety_copy_and_the_journal_going_undoes_the_import(prepared):
+    """Tester note 66: the import counts as cancelled (it never replied), so the previous
+    clip comes back from old_clips/ and the new one goes; nothing is left behind."""
+    bridge, job, _ = prepared
+    clip = bridge._clip_path(job, 2)
+    clip.parent.mkdir(parents=True, exist_ok=True)
+    clip.write_text("NEW")
+    old = job / "old_clips"
+    old.mkdir()
+    (old / f"{clip.stem}_20261214-2200.mp4").write_text("OLD")
+    (job / ".importing.json").write_text(
+        json.dumps(
+            {
+                "clip": clip.name,
+                "keep": f".keep-{clip.name}",
+                "old_clips": False,
+                "kept_before": [],
+                "kept_stamps": {},
+            }
+        )
+    )
+    bridge.clips({"job": str(job)})
+    assert clip.read_text() == "OLD"
+    assert not (job / ".importing.json").exists() and not old.exists()
+
+
+def test_a_same_named_copy_written_since_is_not_counted_as_before(prepared):
+    """Tester note 65: legacy names moved clips by the second, so a name can be reused."""
+    bridge, job, _ = prepared
+    clip = bridge._clip_path(job, 2)
+    clip.parent.mkdir(parents=True, exist_ok=True)
+    clip.write_text("NEW")
+    old = job / "old_clips"
+    old.mkdir()
+    name = f"{clip.stem}_20261214-2200.mp4"
+    (old / name).write_text("OLD, overwritten within the same second")
+    (job / ".importing.json").write_text(
+        json.dumps(
+            {
+                "clip": clip.name,
+                "keep": f".keep-{clip.name}",
+                "old_clips": True,
+                "kept_before": [name],
+                "kept_stamps": {name: [3, 1]},
+            }
+        )
+    )
+    bridge.clips({"job": str(job)})
+    assert clip.read_text() == "OLD, overwritten within the same second"
