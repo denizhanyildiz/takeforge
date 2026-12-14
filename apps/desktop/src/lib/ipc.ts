@@ -216,6 +216,8 @@ export interface ClipCard {
   target: number | null;
   prompt: string;
   clip: string | null;
+  /** When the clip file last changed (seconds), so a replaced clip reloads. */
+  modified: number | null;
 }
 
 /** Mirrors the result of `shorts.clips`. */
@@ -229,4 +231,35 @@ export interface ClipsData {
 }
 
 export const clips = (job: string) => invoke<ClipsData>("clips", { job });
+
+/** One shot of a downloaded clip, cut at its hard cuts (mirrors `shorts.clip_segments`). */
+export interface ClipSegment {
+  /** 1-based shot number, as `addClip` takes it. */
+  n: number;
+  start: number;
+  end: number;
+  seconds: number;
+  /** A frame from its middle (in the job's `.import/` folder), if FFmpeg could make one. */
+  preview: string | null;
+}
+
+/** Mirrors the result of `shorts.clip_segments`. */
+export interface ClipSegments {
+  src: string;
+  duration: number;
+  segments: ClipSegment[];
+}
+
+/** The Clips stage after an import, with the imported scene and its clip's length. */
+export interface ClipImported extends ClipsData {
+  imported: number;
+  seconds: number;
+}
+
+/** Shots of a downloaded clip (a long job: FFmpeg runs, Cancel stops it). */
+export const clipSegments = (job: string, src: string) =>
+  invoke<ClipSegments>("clip_segments", { job, src });
+/** Import `src` as scene `scene`'s clip, keeping shot `segment` (default: the last one). */
+export const addClip = (job: string, src: string, scene: number, segment?: number) =>
+  invoke<ClipImported>("add_clip", { job, src, scene, segment: segment ?? null });
 export const openGemini = () => invoke<void>("open_gemini");

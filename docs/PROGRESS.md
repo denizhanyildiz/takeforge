@@ -51,3 +51,5 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-14 18:55 | TF-00034 | in review | (this PR) | Fixes #48 and notes 35–38 (39 accepted, 40 for TF-00019).
 - 2026-12-14 19:30 | TF-00034 | failed | #49 | Tester (fresh subagent) on 5e1c785: #48 fixed (FFmpeg failures restore the clip, 5 cases), notes 35–38 verified, but issue #50 (put-back deletes the clip when the legacy step refused untouched). Notes 41–43.
 - 2026-12-14 19:50 | TF-00035 | in review | (this PR) | Fixes #50 and notes 41–42 (43 for TF-00019).
+- 2026-12-14 20:30 | TF-00035 | released | #51 | Tester (fresh subagent) passed on d55e779: suite green, #50 and #48 cases on the real pipeline (inode-level checks), restore edge cases, notes 41–42. Notes 44–49. TF-00018's Clips stage is released with it.
+- 2026-12-14 21:10 | TF-00019 | in review | (this PR) | Clip import: drag & drop / Choose file, shot picker for merged Gemini videos, short-clip warning; notes 25, 40, 43, 47–49.
