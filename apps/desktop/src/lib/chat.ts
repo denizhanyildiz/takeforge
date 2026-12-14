@@ -6,12 +6,14 @@
 import { useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
+  chatAnswer,
   chatLoad,
   chatPermission,
   chatSend,
   chatStop,
   scenarioPrompt,
   type AgentChange,
+  type Ask,
   type CliTool,
   type Conversation,
   type Permission,
@@ -35,6 +37,8 @@ export interface ChatState {
   actions: string[];
   /** Permission questions waiting for the user, oldest first. */
   asking: Permission[];
+  /** A question of the model waiting for the user. */
+  question: Ask | null;
   /** A send that never reached the tool. */
   failure: string | null;
 }
@@ -51,6 +55,7 @@ const fresh = (): ChatState => ({
   queue: [],
   actions: [],
   asking: [],
+  question: null,
   failure: null,
 });
 
@@ -100,6 +105,9 @@ function ensureListening() {
   listen<Permission>("chat-permission", ({ payload }) => {
     update(payload.id, (s) => ({ asking: [...s.asking, payload] }));
   }).catch(failed);
+  listen<Ask>("chat-question", ({ payload }) => {
+    update(payload.id, () => ({ question: payload }));
+  }).catch(failed);
   listen<AgentChange>("agent-changed", ({ payload }) => {
     // A video made from a conversation about no video takes the conversation with it.
     const key = keyOf(payload.id);
@@ -123,7 +131,7 @@ async function deliver(id: string, text: string, choice: Choice) {
         ? await scenarioPrompt(job).then((r) => r.prompt, () => null)
         : null;
     const conversation = await chatSend({ id, job, ...choice, text, context });
-    update(id, () => ({ conversation, pending: null, partial: "", actions: [], asking: [] }));
+    update(id, () => ({ conversation, pending: null, partial: "", actions: [], asking: [], question: null }));
     const answer = conversation.messages.at(-1);
     // After a failure or Stop the queued messages wait for the user.
     const key = keyOf(id);
@@ -134,7 +142,7 @@ async function deliver(id: string, text: string, choice: Choice) {
       void deliver(id, next, choice);
     }
   } catch (e) {
-    update(id, () => ({ pending: null, partial: "", actions: [], asking: [], failure: String(e) }));
+    update(id, () => ({ pending: null, partial: "", actions: [], asking: [], question: null, failure: String(e) }));
   }
 }
 
@@ -158,6 +166,12 @@ export function stop(job: string | null) {
 export function decide(permission: Permission, allow: boolean) {
   update(permission.id, (s) => ({ asking: s.asking.filter((p) => p.request !== permission.request) }));
   void chatPermission(permission.id, permission.request, allow);
+}
+
+/** Answer the model's question: a button's text or the user's own. */
+export function reply(ask: Ask, text: string) {
+  update(ask.id, () => ({ question: null }));
+  void chatAnswer(ask.id, ask.request, text);
 }
 
 export function startNew(job: string | null) {

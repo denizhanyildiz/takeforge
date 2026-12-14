@@ -337,6 +337,17 @@ export interface AgentChange {
   topic: string | null;
 }
 
+/** The model's own question with its choices (`chat-question`). */
+export interface Ask {
+  id: string;
+  request: number;
+  question: string;
+  options: string[];
+}
+
+export const chatAnswer = (id: string, request: number, text: string) =>
+  invoke<void>("chat_answer", { id, request, text });
+
 export const chatPermission = (id: string, request: number, allow: boolean) =>
   invoke<void>("chat_permission", { id, request, allow });
 

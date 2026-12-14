@@ -14,7 +14,7 @@ import { Message } from "@/components/panelui/message";
 import { Prompt } from "@/components/panelui/prompt";
 import { Spinner } from "@/components/panelui/spinner";
 import { Switch } from "@/components/panelui/switch";
-import { open as openConversation, decide, send, startNew, stop, unqueue, useChat, type Choice } from "@/lib/chat";
+import { open as openConversation, decide, reply, send, startNew, stop, unqueue, useChat, type Choice } from "@/lib/chat";
 import {
   appInfo,
   chatCancelSetup,
@@ -27,6 +27,7 @@ import {
   type ChatMessage,
   type CliTool,
   type ConversationSummary,
+  type Ask,
   type Permission,
   type ToolStatus,
 } from "@/lib/ipc";
@@ -116,7 +117,7 @@ function Column({ job, title, badge }: Props) {
   const messages = chat.conversation?.messages ?? [];
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
-  }, [messages.length, chat.pending, chat.partial, chat.queue.length, chat.asking.length, chat.actions.length]);
+  }, [messages.length, chat.pending, chat.partial, chat.queue.length, chat.asking.length, chat.actions.length, chat.question]);
 
   const usable = tools?.filter(ready) ?? [];
   // The remembered tool may be gone or signed out: fall back to one that works.
@@ -237,6 +238,11 @@ function Column({ job, title, badge }: Props) {
                     {chat.partial && <Turn message={{ role: "assistant", text: chat.partial }} />}
                     <Question permission={chat.asking[0]} />
                   </>
+                ) : chat.question ? (
+                  <>
+                    {chat.partial && <Turn message={{ role: "assistant", text: chat.partial }} />}
+                    <Choices ask={chat.question} />
+                  </>
                 ) : chat.partial ? (
                   <Turn message={{ role: "assistant", text: chat.partial }} />
                 ) : (
@@ -283,9 +289,11 @@ function Column({ job, title, badge }: Props) {
 
       <div className="shrink-0 px-3 pb-3">
         {current && !setupNeeded ? (
-          <Prompt onSubmit={({ text }) => send(job, text, current)}>
+          <Prompt onSubmit={({ text }) => (chat.question ? reply(chat.question, text) : send(job, text, current))}>
             <Prompt.Field>
-              <Prompt.Textarea placeholder={`Write to ${NAMES[current.tool]}…`} />
+              <Prompt.Textarea
+                placeholder={chat.question ? "Or type your own answer…" : `Write to ${NAMES[current.tool]}…`}
+              />
               <Prompt.Footer>
                 <Prompt.Tools>
                   <Menu open={modelOpen} onOpenChange={setModelOpen}>
@@ -325,7 +333,9 @@ function Column({ job, title, badge }: Props) {
                       <SquareIcon />
                     </Button>
                   )}
-                  <Prompt.Submit sendLabel={chat.pending !== null ? "Add to queue" : "Send"} />
+                  <Prompt.Submit
+                    sendLabel={chat.question ? "Answer" : chat.pending !== null ? "Add to queue" : "Send"}
+                  />
                 </div>
               </Prompt.Footer>
             </Prompt.Field>
@@ -384,6 +394,29 @@ function Actions({ list }: { list: string[] }) {
       {action}
     </p>
   ));
+}
+
+/** The model's question: one button per choice; the message box takes any other answer. */
+function Choices({ ask }: { ask: Ask }) {
+  return (
+    <Card>
+      <Card.Header>
+        <Card.Title className="text-base">{ask.question}</Card.Title>
+      </Card.Header>
+      <Card.Content className="flex flex-col gap-2">
+        {ask.options.map((option, i) => (
+          <Button
+            key={i}
+            variant="outline"
+            className="h-auto justify-start py-2 text-left whitespace-normal"
+            onClick={() => reply(ask, option)}
+          >
+            {option}
+          </Button>
+        ))}
+      </Card.Content>
+    </Card>
+  );
 }
 
 /** A tool waiting to change something. */
