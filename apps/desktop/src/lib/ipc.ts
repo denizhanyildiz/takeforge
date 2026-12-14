@@ -198,6 +198,9 @@ export interface WorkerProgress {
   job: string;
   stage: string;
   state: "started" | "finished";
+  /** For a stage that goes item by item (assembly's `fit`): which one, of how many. */
+  index?: number;
+  total?: number;
 }
 
 export const narration = (job: string) => invoke<Narration>("narration", { job });
@@ -255,6 +258,29 @@ export interface ClipImported extends ClipsData {
   imported: number;
   seconds: number;
 }
+
+/** Mirrors the result of `shorts.video` (the Video stage). */
+export interface VideoStage {
+  job: string;
+  /** The narration exists (the clip cards come from it). */
+  narrated: boolean;
+  /** Every clip is in: the video can be built. */
+  ready: boolean;
+  missing: { index: number; label: string }[];
+  /** The built `video.mp4`, if any. */
+  video: string | null;
+  /** When it was built (seconds), so a rebuilt video reloads. */
+  modified: number | null;
+  duration: number;
+  /** A clip or the narration changed after the video was built. */
+  stale: boolean;
+  thumbnails: string[];
+  upload_text: string | null;
+}
+
+export const videoStage = (job: string) => invoke<VideoStage>("video", { job });
+/** Build the video (a long job: a few minutes; Cancel stops it and keeps the previous one). */
+export const assembleJob = (job: string) => invoke<VideoStage>("assemble_job", { job });
 
 /** Shots of a downloaded clip (a long job: FFmpeg runs, Cancel stops it). */
 export const clipSegments = (job: string, src: string) =>

@@ -83,6 +83,8 @@ fn main() {
             commands::clips,
             commands::clip_segments,
             commands::add_clip,
+            commands::video,
+            commands::assemble_job,
             commands::open_gemini,
             commands::cancel_job,
         ])

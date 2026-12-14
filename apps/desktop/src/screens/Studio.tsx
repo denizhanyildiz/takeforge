@@ -1,23 +1,16 @@
 /**
  * Studio: the conversation on the left, the stage on the right (ADR-0008). The stage shows where
- * the job is in the flow and hosts the step's screen (Topic, Scenario, Review, Cast, Voice), the player
- * for a finished video, or a note for steps that still run in the legacy pipeline.
+ * the job is in the flow and hosts the step's screen (Topic, Scenario, Review, Cast, Voice, Clips, Video).
  *
  * The conversation pane is in place but not wired yet: talking to the user's own AI arrives with
  * TF-00015 (CLI sessions). Until then it says so plainly instead of offering a dead input.
  */
-import { Suspense, useState, type ReactNode } from "react";
-import { FolderIcon, PlayIcon } from "lucide-react";
+import { Suspense, type ReactNode } from "react";
 import { Badge } from "@/components/panelui/badge";
-import { Button } from "@/components/panelui/button";
-import { Card } from "@/components/panelui/card";
 import { Message } from "@/components/panelui/message";
 import { Spinner } from "@/components/panelui/spinner";
 import { Steps } from "@/components/panelui/steps";
-import { ErrorText } from "@/components/ScreenHeader";
-import { VideoView } from "@/components/Player";
-import { revealJob, type JobSummary } from "@/lib/ipc";
-import { STAGE_STEPS, STEP_BADGE } from "@/lib/jobs";
+import { STAGE_STEPS } from "@/lib/jobs";
 
 interface Props {
   /** Title in the conversation header. */
@@ -86,62 +79,5 @@ export function Loading() {
     <div className="flex justify-center py-16 text-muted-foreground">
       <Spinner className="size-5" />
     </div>
-  );
-}
-
-/** Stage content for a finished job: the video and a way to its file. */
-export function FinishedStage({ job }: { job: JobSummary }) {
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <section className="mx-auto flex max-w-2xl flex-col items-center gap-4">
-      <VideoView job={job} onError={setError} />
-      {error && <ErrorText>{error}</ErrorText>}
-      <Button variant="secondary" onClick={() => revealJob(job.path).catch((e) => setError(String(e)))}>
-        <FolderIcon />
-        Show in Finder
-      </Button>
-    </section>
-  );
-}
-
-/** Stage content for assembly, which still runs in the legacy pipeline until TF-00020. */
-export function PipelineStage({
-  job,
-  onNarration,
-  onClips,
-}: {
-  job: JobSummary;
-  onNarration: () => void;
-  onClips: () => void;
-}) {
-  const [error, setError] = useState<string | null>(null);
-  const step = STEP_BADGE[job.step].label.toLowerCase();
-  return (
-    <Card className="mx-auto max-w-2xl">
-      <Card.Header>
-        <Card.Title>This video is at the {step} step</Card.Title>
-        <Card.Description>
-          Video assembly comes to Takeforge in a later update. This page shows the new
-          state whenever you open it again.
-          {job.clipsTotal > 0 && ` ${job.clipsDone} of ${job.clipsTotal} clips are in.`}
-        </Card.Description>
-      </Card.Header>
-      <Card.Content className="flex flex-col items-start gap-3">
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={onClips}>
-            View clip cards
-          </Button>
-          <Button variant="secondary" onClick={onNarration}>
-            <PlayIcon />
-            Listen to the narration
-          </Button>
-          <Button variant="secondary" onClick={() => revealJob(job.path).catch((e) => setError(String(e)))}>
-            <FolderIcon />
-            Show in Finder
-          </Button>
-        </div>
-        {error && <ErrorText>{error}</ErrorText>}
-      </Card.Content>
-    </Card>
   );
 }

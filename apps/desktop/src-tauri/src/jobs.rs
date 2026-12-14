@@ -127,7 +127,10 @@ pub fn summarize(dir: &Path, clip_dir: &str) -> Option<JobSummary> {
     // `casting.py`; `prepare` re-checks the full gate before it runs.
     let cast_ok = scenario.get("casting_confirmed").is_some_and(truthy);
 
-    let step = if dir.join("video.mp4").is_file() {
+    // A build that is running or was killed leaves `.assembling.json`; its `video.mp4` may be
+    // half-written (the worker undoes it on its next call), so it never counts as done.
+    let building = dir.join(".assembling.json").exists();
+    let step = if dir.join("video.mp4").is_file() && !building {
         Step::Done
     } else if clips_total > 0 && clips_done == clips_total {
         Step::Assemble
@@ -296,6 +299,8 @@ mod tests {
         assert_eq!(step(&d), Step::Assemble);
         touch(d.join("video.mp4"));
         assert_eq!(step(&d), Step::Done);
+        touch(d.join(".assembling.json"));
+        assert_eq!(step(&d), Step::Assemble, "a half-written video is not done");
         let _ = std::fs::remove_dir_all(root);
     }
 
