@@ -207,11 +207,59 @@ def whole_number(value: Any, what: str, example: str) -> int:
         number = value
     elif isinstance(value, float) and math.isfinite(value) and value.is_integer():
         number = int(value)
-    elif isinstance(value, str) and value.strip().isdigit():
+    elif isinstance(value, str) and value.strip().isascii() and value.strip().isdigit():
         number = int(value.strip())
     if number is None or number < 1:
         raise BridgeError(f"{what} must be a whole number of 1 or more, e.g. {example}.")
     return number
+
+
+def _keep_copy(clip: Path, keep: Path) -> Path | None:
+    """Keep ``clip`` at ``keep`` (hard link, or a copy where links are not possible); None when
+    the scene has no clip yet."""
+    keep.unlink(missing_ok=True)
+    if not clip.is_file():
+        return None
+    try:
+        os.link(clip, keep)
+    except OSError:
+        shutil.copy2(clip, keep)
+    return keep
+
+
+def _restore(clip: Path, keep: Path | None, old_clips: Path, kept_before: set[Path]) -> None:
+    """Undo a failed import: put back exactly the clip the scene had (or no clip), and drop
+    the copy the legacy step moved to ``old_clips/`` meanwhile. Other files are never touched."""
+    if keep is None:
+        clip.unlink(missing_ok=True)  # it did not exist before: anything here is half-written
+        return
+    if clip.is_file() and os.path.samefile(keep, clip):
+        keep.unlink()  # untouched; renaming one link onto the other would do nothing (POSIX)
+    else:
+        os.replace(keep, clip)
+    if old_clips.is_dir():
+        same = clip.stat()
+        for path in old_clips.iterdir():
+            if path in kept_before or not path.is_file():
+                continue
+            info = path.stat()
+            if (info.st_ino, info.st_dev) == (same.st_ino, same.st_dev) or (
+                path.stem.startswith(f"{clip.stem}_") and _same_bytes(path, clip)
+            ):
+                path.unlink()
+
+
+def _same_bytes(a: Path, b: Path) -> bool:
+    """Whether two files hold the same bytes (compared in blocks; clips are a few MB)."""
+    if a.stat().st_size != b.stat().st_size:
+        return False
+    with a.open("rb") as fa, b.open("rb") as fb:
+        while True:
+            block = fa.read(1 << 20)
+            if block != fb.read(1 << 20):
+                return False
+            if not block:
+                return True
 
 
 def _seconds(value: Any) -> float | None:
@@ -936,10 +984,12 @@ class ShortsBridge:
         segment = params.get("segment")
         if segment is not None:
             segment = whole_number(segment, "Shot", "2")
-        card = self.clips({"job": str(job)})["cards"][scene - 1]
-        target = job / self._module("config").VEO_DIR / card["file"]
+        target = self._clip_path(job, scene)
         old_clips = job / "old_clips"
         kept_before = set(old_clips.glob("*")) if old_clips.is_dir() else set()
+        # Our own copy of the scene's clip (a hard link: no extra disk space), so a failed
+        # import can always restore exactly what was there, whatever the legacy step did.
+        keep = _keep_copy(target, job / f".keep-{target.name}")
         failed = BridgeError(
             f"{src.name} could not be used for scene {scene}. Choose the .mp4 Gemini "
             "downloaded and try again."
@@ -948,26 +998,27 @@ class ShortsBridge:
             out = self._run_stage(
                 job, "add_clip", self._module("pipeline").add_clip, job, src, scene, segment
             )
-        except RuntimeError as exc:  # FFmpeg refused the file
-            self._put_back(target, old_clips, kept_before)
+        # FFmpeg refused the file, or a file operation failed (on Windows a rename onto an
+        # existing name raises instead of replacing it).
+        except (RuntimeError, OSError) as exc:
+            _restore(target, keep, old_clips, kept_before)
             raise failed from exc
-        if out is None:
-            self._put_back(target, old_clips, kept_before)
+        except BaseException:
+            _restore(target, keep, old_clips, kept_before)
+            raise
+        if out is None:  # e.g. the file has no such shot
+            _restore(target, keep, old_clips, kept_before)
             raise failed
+        if keep is not None:
+            keep.unlink(missing_ok=True)
         shutil.rmtree(job / IMPORT_DIR, ignore_errors=True)
         return {**self.clips({"job": str(job)}), "imported": scene}
 
-    @staticmethod
-    def _put_back(target: Path, old_clips: Path, kept_before: set[Path]) -> None:
-        """Undo a failed import: drop a half-written clip and move the scene's previous clip
-        back from ``old_clips/``, where the legacy ``add_clip`` put it before running FFmpeg."""
-        target.unlink(missing_ok=True)
-        moved = sorted(
-            (p for p in old_clips.glob(f"{target.stem}_*") if p not in kept_before),
-            key=lambda p: p.stat().st_mtime,
-        )
-        if moved:
-            moved[-1].rename(target)
+    def _clip_path(self, job: Path, scene: int) -> Path:
+        """Where the legacy ``add_clip`` writes scene ``scene``'s clip (its own naming rule)."""
+        name = getattr(self._module("brief"), "clip_name", None)
+        file_name = name(scene) if callable(name) else f"{scene:02d}.mp4"
+        return job / self._module("config").VEO_DIR / Path(str(file_name)).name
 
     def assemble(self, params: dict[str, Any]) -> dict[str, Any]:
         """Final video, thumbnails and upload text."""

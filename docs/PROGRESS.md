@@ -49,3 +49,5 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-12 17:11 | TF-00018 | in review | (this PR) | Clip cards stage (shorts.clips, open_gemini, Clips UI with copy fallback and new-chat reminder); worker clip_segments/add_clip prep for TF-00019.
 - 2026-12-14 18:40 | TF-00018 | failed | #47 | Tester (fresh subagent) on de34c35: suite green, real pipeline (8 cards, prompts = BRIEF.md 8/8, 8-shot split, imports), but issue #48 (non-video import loses the scene's clip). Notes 35–40.
 - 2026-12-14 18:55 | TF-00034 | in review | (this PR) | Fixes #48 and notes 35–38 (39 accepted, 40 for TF-00019).
+- 2026-12-14 19:30 | TF-00034 | failed | #49 | Tester (fresh subagent) on 5e1c785: #48 fixed (FFmpeg failures restore the clip, 5 cases), notes 35–38 verified, but issue #50 (put-back deletes the clip when the legacy step refused untouched). Notes 41–43.
+- 2026-12-14 19:50 | TF-00035 | in review | (this PR) | Fixes #50 and notes 41–42 (43 for TF-00019).

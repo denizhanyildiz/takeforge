@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00035** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00034 used for fixes/records)
+**Next free TF number: TF-00036** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00035 used for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -70,6 +70,19 @@ cast answer).
 - Issue #48 (a file FFmpeg refuses cost the scene its clip) — fixed in TF-00034: non-videos are
   refused before anything moves; if FFmpeg still fails, the half-written clip is removed and the
   previous clip moved back from `old_clips/`.
+
+### Notes from the TF-00034 tester (41–43)
+41. ~~`"²"` gave a raw error and `"٣"` was read as 3~~ — ASCII digits only (TF-00035).
+42. ~~An old clip already named for the same second could stop the put-back~~ — the import keeps
+    its own hard-linked copy of the scene's clip and restores from it (TF-00035).
+43. A truncated clip whose container states a longer length imports as a short clip (legacy
+    behaviour). **TF-00019:** compare the imported length with the card's target and warn.
+- Issue #50 (the put-back of TF-00034 deleted the scene's clip when the legacy step refused
+  before touching anything, or a clip of another scene when the brief named it) — fixed in
+  TF-00035: the clip path follows the legacy naming rule, and a failed import restores exactly
+  what was there (or removes only a clip that did not exist before).
+- A worker killed during an import (Cancel) may leave `.keep-NN.mp4` in the job folder; the
+  scene's previous clip is then in `old_clips/`. The next import of that scene removes it.
 
 ### Notes from TF-00011 and its tester (16–22 resolved in TF-00031)
 16. ~~Damaged values in timing.json gave a raw Python error~~ — plain "make it again" message.

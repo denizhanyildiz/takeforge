@@ -251,6 +251,9 @@ FAKE_LEGACY = {
         "    info = json.loads(src.read_text())\n"
         "    if info.get('broken'):\n"
         "        return None\n"
+        "    shots = len(info.get('cuts', [])) + 1\n"
+        "    if segment is not None and not 1 <= segment <= shots:\n"
+        "        return None\n"
         "    out = job / 'veo_clips' / f'{scene:02d}.mp4'\n"
         "    out.parent.mkdir(exist_ok=True)\n"
         "    if out.exists():\n"
@@ -297,6 +300,8 @@ FAKE_LEGACY = {
         "              'target_veo_s': 4} for i, d in enumerate(durs, 1)]\n"
         "    (job / 'veo_brief.json').write_text(json.dumps({'clips': clips}))\n"
         "    return clips\n"
+        "def clip_name(i):\n"
+        "    return f'{i:02d}.mp4'\n"
         "def veo_full_prompt(veo_prompt, seconds=None, index=None, total=None, hands=None,\n"
         "                    setting=None, bible=None):\n"
         "    return f'Clip {index} of {total}, {seconds} s: {veo_prompt or \"\"}'\n"
@@ -886,6 +891,8 @@ def test_merged_gemini_video_is_split_and_the_chosen_shot_kept(prepared):
         ({"scene": 1, "segment": "x"}, "Shot must be a whole number"),
         ({"scene": 1, "segment": 0}, "Shot must be a whole number"),
         ({"scene": 1, "segment": 1e999}, "Shot must be a whole number"),
+        ({"scene": "\u00b2"}, "Scene must be a whole number"),
+        ({"scene": "\u0663"}, "Scene must be a whole number"),
         ({"scene": 1, "src": "/nonexistent/clip.mp4"}, "File not found"),
     ],
 )
@@ -1021,3 +1028,57 @@ def test_clip_cards_ignore_lengths_that_are_not_numbers(prepared):
     (job / "veo_brief.json").write_text(json.dumps(info))
     first = bridge.clips({"job": str(job)})["cards"][0]
     assert first["target"] is None and first["seconds"] is None
+
+
+def test_a_shot_that_does_not_exist_keeps_the_scenes_clip(prepared):
+    """Issue #50: the legacy step refuses before touching anything; nothing may be deleted."""
+    bridge, job, downloads = prepared
+    good = _video(downloads, "good.mp4", 5.0)
+    bridge.add_clip({"job": str(job), "src": str(good), "scene": 3})
+    clip = job / "veo_clips" / "03.mp4"
+    before = clip.read_text()
+    with pytest.raises(BridgeError, match="could not be used for scene 3"):
+        bridge.add_clip({"job": str(job), "src": str(good), "scene": 3, "segment": 5})
+    assert clip.read_text() == before
+    assert not (job / "old_clips").exists()
+    assert not list(job.glob(".keep-*")), "the safety copy is cleaned up"
+    assert bridge.clips({"job": str(job)})["done"] == 1
+
+
+def test_a_failed_import_never_touches_another_scenes_clip(prepared):
+    """Issue #50: the brief's file names are not trusted for the clip the legacy step writes."""
+    bridge, job, downloads = prepared
+    bridge.add_clip({"job": str(job), "src": str(_video(downloads, "a.mp4", 5.0)), "scene": 1})
+    info = json.loads((job / "veo_brief.json").read_text())
+    info["clips"][3]["file"] = "01.mp4"  # hand-edited brief
+    (job / "veo_brief.json").write_text(json.dumps(info))
+    bad = downloads / "bad.mp4"
+    bad.write_text(json.dumps({"duration": 5.0, "ffmpeg_fails": True}))
+    with pytest.raises(BridgeError, match="could not be used for scene 4"):
+        bridge.add_clip({"job": str(job), "src": str(bad), "scene": 4})
+    assert (job / "veo_clips" / "01.mp4").is_file()
+    assert not (job / "veo_clips" / "04.mp4").exists()
+
+
+def test_failed_import_restores_even_when_old_clips_name_was_taken(prepared):
+    """Tester note 42: the legacy rename may overwrite an old clip of the same second."""
+    bridge, job, downloads = prepared
+    bridge.add_clip({"job": str(job), "src": str(_video(downloads, "a.mp4", 5.0)), "scene": 2})
+    clip = job / "veo_clips" / "02.mp4"
+    before = clip.read_text()
+    (job / "old_clips").mkdir()
+    (job / "old_clips" / "02_20261212-120000.mp4").write_text("older take")
+    bad = downloads / "bad.mp4"
+    bad.write_text(json.dumps({"duration": 5.0, "ffmpeg_fails": True}))
+    with pytest.raises(BridgeError):
+        bridge.add_clip({"job": str(job), "src": str(bad), "scene": 2})
+    assert clip.read_text() == before
+    assert not list(job.glob(".keep-*"))
+
+
+def test_successful_import_drops_the_safety_copy(prepared):
+    bridge, job, downloads = prepared
+    bridge.add_clip({"job": str(job), "src": str(_video(downloads, "a.mp4", 5.0)), "scene": 2})
+    bridge.add_clip({"job": str(job), "src": str(_video(downloads, "b.mp4", 6.0)), "scene": 2})
+    assert not list(job.glob(".keep-*"))
+    assert len(list((job / "old_clips").iterdir())) == 1
