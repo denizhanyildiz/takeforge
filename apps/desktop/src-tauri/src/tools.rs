@@ -32,7 +32,10 @@ create videos, save scenarios, run the checks, approve the cast, record narratio
 and build the video. Use them when the user asks for something to be done; the app asks the user \
 for permission itself, so do not ask again in text. Never invent the user's choices for the cast: \
 propose looks and call approve_cast, which shows them to the user. If a tool is refused, say so \
-and do not retry it. Before writing a scenario, read writing_rules for that video.";
+and do not retry it. Before writing a scenario, read writing_rules for that video. Important: never end an answer with a list of \
+things you could do, or with a question such as \"Which would you like?\". Whenever the user has \
+a choice to make, call the ask_user tool with 2 to 4 short options; the app shows them as \
+buttons and gives you the one picked.";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -58,6 +61,8 @@ const VIDEO: (&str, &str, bool) = ("video", "string", true);
 
 #[rustfmt::skip]
 const TOOLS: &[Tool] = &[
+    Tool { name: "ask_user", kind: Kind::Read, title: "Ask you", args: &[("question", "string", true), ("options", "array", true)],
+        description: "Ask the user one question with 2 to 4 short choices shown as buttons; they may also type their own answer. Returns the answer." },
     Tool { name: "list_videos", kind: Kind::Read, title: "List videos", args: &[],
         description: "Every video with its folder id, title and current step." },
     Tool { name: "check_topic", kind: Kind::Read, title: "Check a topic", args: &[("topic", "string", true)],
@@ -98,7 +103,13 @@ fn catalog() -> Value {
             let properties: Map<String, Value> = tool
                 .args
                 .iter()
-                .map(|(name, kind, _)| ((*name).to_string(), json!({ "type": kind })))
+                .map(|(name, kind, _)| {
+                    let schema = match *kind {
+                        "array" => json!({ "type": kind, "items": { "type": "string" } }),
+                        _ => json!({ "type": kind }),
+                    };
+                    ((*name).to_string(), schema)
+                })
                 .collect();
             let required: Vec<&str> = tool
                 .args
@@ -121,7 +132,7 @@ fn catalog() -> Value {
 #[derive(Default)]
 pub struct Permissions {
     allowed: Mutex<HashMap<String, HashSet<&'static str>>>,
-    waiting: Mutex<HashMap<(String, u64), oneshot::Sender<bool>>>,
+    waiting: Mutex<HashMap<(String, u64), oneshot::Sender<Reply>>>,
     next: AtomicU64,
     /// Conversations whose tool is recording or building right now.
     long: Mutex<HashSet<String>>,
@@ -146,7 +157,7 @@ impl Permissions {
         policy.decide(SERVER, tool.name)
     }
 
-    fn wait(&self, conversation: &str) -> (u64, oneshot::Receiver<bool>) {
+    fn wait(&self, conversation: &str) -> (u64, oneshot::Receiver<Reply>) {
         let request = self.next.fetch_add(1, Ordering::Relaxed);
         let (send, receive) = oneshot::channel();
         if let Ok(mut waiting) = self.waiting.lock() {
@@ -156,14 +167,14 @@ impl Permissions {
     }
 
     /// The user's answer to question `request`; unknown or old questions are ignored.
-    pub fn answer(&self, conversation: &str, request: u64, allow: bool) {
+    pub fn answer(&self, conversation: &str, request: u64, reply: Reply) {
         let sender = self
             .waiting
             .lock()
             .ok()
             .and_then(|mut w| w.remove(&(conversation.to_string(), request)));
         if let Some(sender) = sender {
-            let _ = sender.send(allow);
+            let _ = sender.send(reply);
         }
     }
 
@@ -188,6 +199,15 @@ impl Permissions {
             waiting.retain(|(id, _), _| id != conversation);
         }
     }
+}
+
+/// What the user gave back to a waiting tool.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Reply {
+    /// Yes or no to a permission question.
+    Allow(bool),
+    /// The answer to the model's own question.
+    Text(String),
 }
 
 /// What a turn did, kept with the answer.
@@ -269,6 +289,21 @@ fn text<'a>(args: &'a Value, name: &str) -> Result<&'a str, String> {
 
 fn number(args: &Value, name: &str) -> Option<u32> {
     args[name].as_u64().and_then(|n| u32::try_from(n).ok())
+}
+
+/// The buttons of a question: at least two, at most four.
+fn choices(args: &Value) -> Result<Vec<&str>, String> {
+    let options: Vec<&str> = args["options"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|o| !o.trim().is_empty())
+        .collect();
+    match options.len() {
+        2..=4 => Ok(options),
+        _ => Err("Give 2 to 4 options.".into()),
+    }
 }
 
 /// The job folder of a video id, only if it is a folder of `<root>/output`.
@@ -357,6 +392,9 @@ impl Host for AppHost<'_> {
             .shorts_root
             .clone();
         let root = root.ok_or("No pipeline folder is set. Choose it in Settings → Pipeline.")?;
+        if name == "ask_user" {
+            return self.ask(args).await;
+        }
         // Refuse a wrong video before asking the user about it.
         let job = match tool.args.contains(&VIDEO) {
             true => Some(job_of(&root, text(args, "video")?)?),
@@ -377,7 +415,7 @@ impl Host for AppHost<'_> {
                         "everyTime": tool.kind == Kind::Gate,
                     }),
                 );
-                if !answer.await.unwrap_or(false) {
+                if !matches!(answer.await, Ok(Reply::Allow(true))) {
                     self.record(format!("Not allowed: {}", tool.title));
                     return Err("The user did not allow this.".into());
                 }
@@ -427,6 +465,29 @@ impl Host for AppHost<'_> {
 }
 
 impl AppHost<'_> {
+    /// Show the model's question with its choices and wait for the user.
+    async fn ask(&self, args: &Value) -> Result<String, String> {
+        let question = text(args, "question")?;
+        let options = choices(args)?;
+        let (request, answer) = self.permissions.wait(&self.conversation);
+        let _ = self.app.emit(
+            "chat-question",
+            json!({
+                "id": self.conversation,
+                "request": request,
+                "question": question,
+                "options": options,
+            }),
+        );
+        match answer.await {
+            Ok(Reply::Text(reply)) => {
+                self.record(format!("{question} → {reply}"));
+                Ok(reply)
+            }
+            _ => Err("The user did not answer.".into()),
+        }
+    }
+
     fn record(&self, action: String) {
         let _ = self.app.emit(
             "chat-action",
@@ -591,13 +652,24 @@ mod tests {
     fn a_question_is_answered_once_and_dropped_with_its_turn() {
         let permissions = Permissions::default();
         let (request, mut answer) = permissions.wait("c");
-        permissions.answer("other", request, true);
+        permissions.answer("other", request, Reply::Allow(true));
         assert!(answer.try_recv().is_err());
-        permissions.answer("c", request, true);
-        assert_eq!(answer.try_recv(), Ok(true));
+        permissions.answer("c", request, Reply::Text("two".into()));
+        assert_eq!(answer.try_recv(), Ok(Reply::Text("two".into())));
         let (_, mut left) = permissions.wait("c");
         permissions.end_turn("c");
         assert_eq!(left.try_recv(), Err(oneshot::error::TryRecvError::Closed));
+    }
+
+    #[test]
+    fn a_question_needs_two_to_four_choices() {
+        assert_eq!(
+            choices(&json!({ "options": ["a", "b"] })),
+            Ok(vec!["a", "b"])
+        );
+        for options in [json!(["a"]), json!(["a", "b", "c", "d", "e"]), json!("a")] {
+            assert!(choices(&json!({ "options": options })).is_err());
+        }
     }
 
     #[test]

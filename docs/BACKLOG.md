@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00044** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043 assigned below for fixes/records)
+**Next free TF number: TF-00045** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -20,6 +20,7 @@ Every UI item: prototype approved by the user first, built from PanelUI web comp
 | TF-00030 | Composer tools: select text in the message box → right-click → *Fix spelling* / *Make clearer*, done by a small fast model chosen in Settings (Claude Haiku via the CLI route, or a local Ollama / LM Studio model), shown as a diff and applied only on accept; `/` commands (`/new-video`, `/check`, …) and saved prompt templates. | Spelling fixed in place before sending, with the change visible first; `/` menu works; released. |
 | TF-00016 | Takeforge MCP server (stdio) exposing the worker methods as agent tools (new job, save scenario, check, cast, prepare, add clip, assemble) behind the existing validators; wired into CLI sessions; per-tool permission prompts as in bycoda: read-only tools run without asking, other tools ask once and the answer covers that tool for the rest of the conversation; casting approval asks every time. | The agent creates a job and saves a validated scenario from the chat; the casting gate cannot be skipped; released. In review (TF-00016), Claude Code only. |
 | TF-00043 | The app's tools for Codex and Gemini (Antigravity) conversations, which only talk today. | Each can create and check a video with the same permission questions; verified live. |
+| TF-00044 | The model can ask a question with 2–4 choices shown as buttons in the conversation (`ask_user`); typing answers too. | Picking a button continues the answer; in review (TF-00044), Claude Code only. |
 | TF-00017 | Conversation cards: topic check, scenario, quality report and cast form re-built as cards in the conversation / stage panels (replacing the wizard screens). | A Short reaches *cast approved* purely through chat and cards; released. |
 
 ## M1 — a full Short inside the app (bridge to the legacy pipeline)

@@ -20,7 +20,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::{Mutex, Notify};
 
-use crate::tools::{self, AppHost, Permissions};
+use crate::tools::{self, AppHost, Permissions, Reply};
 use crate::{bridge, commands};
 
 const INSTRUCTIONS: &str = "You are the assistant inside Takeforge, a desktop app that makes \
@@ -803,7 +803,13 @@ async fn turn(
 /// The user's answer to a tool's permission question.
 #[tauri::command]
 pub fn chat_permission(chat: State<'_, ChatState>, id: String, request: u64, allow: bool) {
-    chat.permissions.answer(&id, request, allow);
+    chat.permissions.answer(&id, request, Reply::Allow(allow));
+}
+
+/// The user's answer to the model's own question.
+#[tauri::command]
+pub fn chat_answer(chat: State<'_, ChatState>, id: String, request: u64, text: String) {
+    chat.permissions.answer(&id, request, Reply::Text(text));
 }
 
 /// Stop the answer being written; what arrived stays. A long step a tool started is cancelled.
