@@ -63,6 +63,14 @@ NARRATION_LINES = "narration_lines.json"
 #: Preview frames of a dropped clip's shots live here until the clip is imported.
 IMPORT_DIR = ".import"
 
+#: Written when the user marks the video published on YouTube (date, optional link).
+PUBLISHED_FILE = "published.json"
+#: Links accepted as "the published video": YouTube only, https.
+YOUTUBE_URL = re.compile(
+    r"https://(?:www\.|m\.)?(?:youtube\.com/(?:shorts/|watch\?v=)|youtu\.be/)[A-Za-z0-9_-]{6,20}"
+    r"(?:[?&][A-Za-z0-9_=&%.-]*)?"
+)
+
 #: Written while a video is being built; a killed build is undone by the next call.
 ASSEMBLY_MARKER = ".assembling.json"
 #: The video built before, kept until the new one is complete.
@@ -282,6 +290,27 @@ def _same_bytes(a: Path, b: Path) -> bool:
                 return True
 
 
+def parse_upload_text(text: str) -> dict[str, str]:
+    """Split the legacy ``youtube.txt`` (``TITLE:`` / ``DESCRIPTION:`` blocks, the last line of
+    the description being its hashtags) into the three fields YouTube asks for."""
+    title, description = "", ""
+    lines = text.replace("\r\n", "\n").split("\n")
+    section = None
+    body: dict[str, list[str]] = {"TITLE:": [], "DESCRIPTION:": []}
+    for line in lines:
+        if line.strip() in body:
+            section = line.strip()
+        elif section:
+            body[section].append(line)
+    title = "\n".join(body["TITLE:"]).strip()
+    rest = [line for line in "\n".join(body["DESCRIPTION:"]).strip().split("\n")]
+    hashtags = ""
+    if rest and rest[-1].strip().startswith("#"):
+        hashtags = rest.pop().strip()
+    description = "\n".join(rest).strip()
+    return {"title": title, "description": description, "hashtags": hashtags}
+
+
 def _last_line(exc: BaseException) -> str:
     """The useful end of an error: FFmpeg errors end with the line that says what failed."""
     lines = [line.strip() for line in str(exc).splitlines() if line.strip()]
@@ -362,6 +391,8 @@ class ShortsBridge:
             "add_clip",
             "video",
             "assemble",
+            "upload",
+            "save_published",
         ):
             server.method(f"shorts.{name}")(getattr(self, name))
 
@@ -1154,6 +1185,7 @@ class ShortsBridge:
         self._recover_import(job)
         self._recover_assembly(job)
         stage = self._clips(job)
+        narrated = stage["ready"] and (job / "narration.wav").is_file()
         missing = [
             {"index": c["index"], "label": c["label"]} for c in stage["cards"] if not c["clip"]
         ]
@@ -1161,8 +1193,8 @@ class ShortsBridge:
         built = video.is_file()
         result: dict[str, Any] = {
             "job": str(job),
-            "narrated": stage["ready"],
-            "ready": stage["ready"] and stage["total"] > 0 and not missing,
+            "narrated": narrated,
+            "ready": narrated and stage["total"] > 0 and not missing,
             "missing": missing,
             "video": str(video) if built else None,
             "modified": round(video.stat().st_mtime, 3) if built else None,
@@ -1180,16 +1212,81 @@ class ShortsBridge:
             result["stale"] = any(p.is_file() and p.stat().st_mtime > built_at + 1 for p in inputs)
         return result
 
+    # ---- upload (TF-00021) ------------------------------------------------
+    def upload(self, params: dict[str, Any]) -> dict[str, Any]:
+        """What to paste into YouTube: title, description and hashtags from ``youtube.txt``
+        (written by the build), the thumbnails, and whether the video was marked published."""
+        job = self._job(params)
+        text_file = job / "youtube.txt"
+        result: dict[str, Any] = {
+            "job": str(job),
+            "ready": text_file.is_file(),
+            "title": "",
+            "description": "",
+            "hashtags": "",
+            "thumbnails": sorted(str(p) for p in job.glob("thumbnail_*.png")),
+            "published": None,
+        }
+        if text_file.is_file():
+            try:
+                result.update(parse_upload_text(text_file.read_text(encoding="utf-8")))
+            except (OSError, UnicodeDecodeError) as exc:
+                raise BridgeError(
+                    "The upload text of this video cannot be read. Build the video again."
+                ) from exc
+        result["published"] = self._published(job)
+        return result
+
+    @staticmethod
+    def _published(job: Path) -> dict[str, Any] | None:
+        try:
+            info = json.loads((job / PUBLISHED_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        if not isinstance(info, dict) or not isinstance(info.get("at"), str):
+            return None
+        url = info.get("url")
+        return {"at": info["at"], "url": url if isinstance(url, str) and url else None}
+
+    def save_published(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Mark the video published (with its YouTube link, optional) or not published."""
+        job = self._job(params)
+        if not (job / "video.mp4").is_file():
+            raise BridgeError("Build the video first; only a built video can be published.")
+        target = job / PUBLISHED_FILE
+        if not params.get("published"):
+            target.unlink(missing_ok=True)
+            return self.upload({"job": str(job)})
+        url = str(params.get("url") or "").strip()
+        if url and not YOUTUBE_URL.fullmatch(url):
+            raise BridgeError(
+                "That is not a YouTube link. Paste the link YouTube shows for the video, "
+                "e.g. https://youtube.com/shorts/…, or leave it empty."
+            )
+        info = {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "url": url or None}
+        tmp = target.with_suffix(".tmp")
+        tmp.write_text(json.dumps(info, indent=2), encoding="utf-8")
+        os.replace(tmp, target)
+        return self.upload({"job": str(job)})
+
     def _recover_assembly(self, job: Path) -> None:
         """Undo a build that was killed (Cancel, or the app quit): its half-written
         ``video.mp4`` goes, and the video built before it comes back."""
         marker = job / ASSEMBLY_MARKER
         if not marker.exists():
             return
-        (job / "video.mp4").unlink(missing_ok=True)
         previous = job / PREVIOUS_VIDEO
+        try:
+            moved = bool(json.loads(marker.read_text(encoding="utf-8")).get("moved", True))
+        except (OSError, ValueError, AttributeError):
+            moved = True
         if previous.is_file():
+            # The old video was set aside: whatever is at video.mp4 is the stopped build's.
             os.replace(previous, job / "video.mp4")
+        elif not moved:
+            # A first build: nothing was built before, so a video.mp4 here is the stopped one.
+            (job / "video.mp4").unlink(missing_ok=True)
+        # Otherwise the build stopped before the old video was set aside: it is intact.
         if marker.is_dir() and not marker.is_symlink():
             shutil.rmtree(marker, ignore_errors=True)
         else:
@@ -1214,7 +1311,7 @@ class ShortsBridge:
         self._recover_import(job)  # never assemble a half-written clip of a killed import
         self._recover_assembly(job)
         stage = self._clips(job)
-        if not stage["ready"]:
+        if not (stage["ready"] and (job / "narration.wav").is_file()):
             raise BridgeError("Make the narration first (Voice stage); the video is built on it.")
         missing = [f"{c['index']} · {c['label']}" for c in stage["cards"] if not c["clip"]]
         if missing:
@@ -1241,8 +1338,10 @@ class ShortsBridge:
             )
 
         video, previous, marker = job / "video.mp4", job / PREVIOUS_VIDEO, job / ASSEMBLY_MARKER
-        marker.write_text(json.dumps({"started": time.time()}), encoding="utf-8")
-        if video.is_file():
+        moved = video.is_file()
+        previous.unlink(missing_ok=True)
+        marker.write_text(json.dumps({"started": time.time(), "moved": moved}), encoding="utf-8")
+        if moved:
             os.replace(video, previous)
         current = "fit"
         try:
@@ -1296,7 +1395,15 @@ class ShortsBridge:
             current = "upload_text"
             self._progress(job, current)
             self._module("youtube").write_youtube(job, data)
-        except (RuntimeError, OSError, ImportError, ValueError) as exc:
+        except (
+            RuntimeError,
+            OSError,
+            ImportError,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+        ) as exc:
             video.unlink(missing_ok=True)
             if previous.is_file():
                 os.replace(previous, video)
@@ -1305,8 +1412,8 @@ class ShortsBridge:
                 f"Building the video stopped at {ASSEMBLY_STEPS.get(current, current)}: "
                 f"{_last_line(exc)}"
             ) from exc
+        marker.unlink(missing_ok=True)  # first: from here on the new video is the video
         previous.unlink(missing_ok=True)
-        marker.unlink(missing_ok=True)
         if params.get("record_topic", True):
             try:
                 self._module("topics").append_topic(topic, data.get("title"))

@@ -150,7 +150,7 @@ function JobCard({ job, onOpen }: { job: JobSummary; onOpen: () => void }) {
           dot={job.step !== "done"}
           className="absolute left-2 top-2 bg-background/80 backdrop-blur"
         >
-          {badge.label}
+          {job.published ? "Published" : badge.label}
         </Badge>
         {job.video && (
           <span className="absolute inset-0 flex items-center justify-center opacity-0 transition group-hover:bg-black/30 group-hover:opacity-100 group-focus-visible:opacity-100">

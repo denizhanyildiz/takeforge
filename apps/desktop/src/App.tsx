@@ -39,7 +39,7 @@ const RECENT = 4;
 /** Stand-in summary for a job that was just created and is not in the list yet. */
 function freshJob(path: string, title: string): JobSummary {
   const id = path.split(/[\\/]/).pop() ?? path;
-  return { id, path, title, step: "scenario", clipsDone: 0, clipsTotal: 0, thumbnail: null, video: null };
+  return { id, path, title, step: "scenario", clipsDone: 0, clipsTotal: 0, thumbnail: null, video: null, published: false };
 }
 
 export default function App() {
