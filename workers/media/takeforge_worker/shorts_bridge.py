@@ -277,6 +277,47 @@ def _restore(clip: Path, keep: Path | None, old_clips: Path, kept_before: set[Pa
                 path.unlink()
 
 
+#: Files that belong to the built video (its upload text and cover pictures): set aside with it
+#: while a new one is built, so a stopped build cannot leave them from the wrong video.
+EXTRAS_DIR = ".video-previous-extras"
+
+
+def _extras(job: Path) -> list[Path]:
+    return [p for p in [job / "youtube.txt", *job.glob("thumbnail*")] if p.is_file()]
+
+
+def _set_aside_extras(job: Path) -> None:
+    keep = job / EXTRAS_DIR
+    keep.mkdir(exist_ok=True)
+    for path in _extras(job):
+        os.replace(path, keep / path.name)
+
+
+def _restore_extras(job: Path) -> None:
+    keep = job / EXTRAS_DIR
+    if not keep.is_dir():
+        return
+    for path in _extras(job):
+        path.unlink(missing_ok=True)  # the stopped build's
+    for path in keep.iterdir():
+        if path.is_file():
+            os.replace(path, job / path.name)
+    shutil.rmtree(keep, ignore_errors=True)
+
+
+def _drop_extras(job: Path) -> None:
+    shutil.rmtree(job / EXTRAS_DIR, ignore_errors=True)
+
+
+def _stamp(path: Path) -> list[int]:
+    """Size and modified time of ``path``, to tell a file from a later one of the same name."""
+    try:
+        info = path.stat()
+    except OSError:
+        return [0, 0]
+    return [info.st_size, info.st_mtime_ns]
+
+
 def _same_bytes(a: Path, b: Path) -> bool:
     """Whether two files hold the same bytes (compared in blocks; clips are a few MB)."""
     if a.stat().st_size != b.stat().st_size:
@@ -1058,6 +1099,11 @@ class ShortsBridge:
         kept_before = set(old_clips.glob("*")) if old_clips.is_dir() else set()
         # Our own copy of the scene's clip (a hard link: no extra disk space), so a failed
         # import can always restore exactly what was there, whatever the legacy step did.
+        if (job / IMPORT_JOURNAL).is_symlink() or (job / IMPORT_JOURNAL).is_dir():
+            raise BridgeError(
+                f"A folder or link named {IMPORT_JOURNAL} is in this video's folder and in the "
+                "way. Move it out of the folder, then try again."
+            )
         try:
             keep = _keep_copy(target, job / f".keep-{target.name}")
             (job / IMPORT_JOURNAL).write_text(
@@ -1067,6 +1113,9 @@ class ShortsBridge:
                         "keep": keep.name if keep else None,
                         "old_clips": had_old_clips,
                         "kept_before": sorted(p.name for p in kept_before),
+                        # Name, size and time: legacy names a moved clip by the second, so a
+                        # new copy can carry the name of an old one.
+                        "kept_stamps": {p.name: _stamp(p) for p in kept_before},
                     }
                 ),
                 encoding="utf-8",
@@ -1147,7 +1196,14 @@ class ShortsBridge:
             keep_name = info.get("keep")
             keep = job / Path(str(keep_name)).name if keep_name else None
             old_clips = job / "old_clips"
-            before = {old_clips / Path(str(n)).name for n in info.get("kept_before") or []}
+            stamps = info.get("kept_stamps") if isinstance(info.get("kept_stamps"), dict) else {}
+            before = {
+                old_clips / Path(str(n)).name
+                for n in info.get("kept_before") or []
+                # A same-named file that is not the one noted was written since: not "before".
+                if not (old_clips / Path(str(n)).name).exists()
+                or stamps.get(str(n)) in (None, _stamp(old_clips / Path(str(n)).name))
+            }
             if keep is None or keep.is_file():
                 _restore(clip, keep, old_clips, before)
             else:
@@ -1283,6 +1339,7 @@ class ShortsBridge:
         if previous.is_file():
             # The old video was set aside: whatever is at video.mp4 is the stopped build's.
             os.replace(previous, job / "video.mp4")
+            _restore_extras(job)
         elif not moved:
             # A first build: nothing was built before, so a video.mp4 here is the stopped one.
             (job / "video.mp4").unlink(missing_ok=True)
@@ -1332,7 +1389,7 @@ class ShortsBridge:
             self._module(m) for m in ("pipeline", "render", "brief", "ffmpeg_utils")
         )
         scenes = pipeline._full_scenes(data, topic)
-        if len(durations) != len(scenes):
+        if len(durations) != len(scenes) or self._words_changed(job, data, job / "narration.wav"):
             raise BridgeError(
                 "The script changed after the narration was made. Make the narration again."
             )
@@ -1340,10 +1397,13 @@ class ShortsBridge:
         video, previous, marker = job / "video.mp4", job / PREVIOUS_VIDEO, job / ASSEMBLY_MARKER
         moved = video.is_file()
         previous.unlink(missing_ok=True)
+        _drop_extras(job)
         marker.write_text(json.dumps({"started": time.time(), "moved": moved}), encoding="utf-8")
         if moved:
             os.replace(video, previous)
+            _set_aside_extras(job)
         current = "fit"
+        warning: str | None = None
         try:
             veo = job / self._module("config").VEO_DIR
             (job / "scenes").mkdir(exist_ok=True)
@@ -1404,19 +1464,33 @@ class ShortsBridge:
             TypeError,
             AttributeError,
         ) as exc:
-            video.unlink(missing_ok=True)
-            if previous.is_file():
-                os.replace(previous, video)
-            marker.unlink(missing_ok=True)
-            raise BridgeError(
-                f"Building the video stopped at {ASSEMBLY_STEPS.get(current, current)}: "
-                f"{_last_line(exc)}"
-            ) from exc
+            if current in ("thumbnails", "upload_text") and video.is_file():
+                # The video itself is complete; only its extras failed. Keep it (a rebuild takes
+                # minutes) and say what is missing.
+                warning = (
+                    f"The video is ready, but {ASSEMBLY_STEPS.get(current, current)} stopped: "
+                    f"{_last_line(exc)} Build the video again to get the thumbnails and the "
+                    "upload text."
+                )
+            else:
+                video.unlink(missing_ok=True)
+                if previous.is_file():
+                    os.replace(previous, video)
+                    _restore_extras(job)
+                marker.unlink(missing_ok=True)
+                raise BridgeError(
+                    f"Building the video stopped at {ASSEMBLY_STEPS.get(current, current)}: "
+                    f"{_last_line(exc)}"
+                ) from exc
         marker.unlink(missing_ok=True)  # first: from here on the new video is the video
         previous.unlink(missing_ok=True)
+        _drop_extras(job)
         if params.get("record_topic", True):
             try:
                 self._module("topics").append_topic(topic, data.get("title"))
             except Exception as exc:
                 print(f"warning: topic log not updated: {exc}", file=sys.stderr)
-        return self.video({"job": str(job)})
+        result = self.video({"job": str(job)})
+        if warning:
+            result["warning"] = warning
+        return result

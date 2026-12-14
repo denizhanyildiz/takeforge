@@ -535,8 +535,8 @@ const finishedBeforeCancel = (card: ClipCard): Notice => ({
   tone: "info",
   title: "The import finished before Cancel",
   text: card.clip
-    ? `Scene ${card.index} has the new clip; the previous one is in the old_clips folder.`
-    : `Scene ${card.index} has the new clip.`,
+    ? `Scene ${card.index} has the new clip; the previous one is in the old_clips folder. If the download was cut off, drop it again.`
+    : `Scene ${card.index} has the new clip. If the download was cut off, drop it again.`,
 });
 
 /** After Cancel: the worker puts the scene back as it was before its next answer. */

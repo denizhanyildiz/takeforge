@@ -278,6 +278,8 @@ export interface VideoStage {
   stale: boolean;
   thumbnails: string[];
   upload_text: string | null;
+  /** The video is ready but its thumbnails or upload text could not be made (say so). */
+  warning?: string;
 }
 
 export const videoStage = (job: string) => invoke<VideoStage>("video", { job });
