@@ -11,6 +11,8 @@
 //! adapter that waits for the user to paste a reply from their own chat app.
 //! Adapters are added in M1; this crate currently defines the contract.
 
+#[cfg(feature = "personal-cli")]
+pub mod cli;
 mod error;
 mod types;
 

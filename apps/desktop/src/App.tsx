@@ -290,7 +290,7 @@ function StudioView({ view, onScreen, onOpen, onBack, onChanged }: StudioViewPro
   }
 
   return (
-    <Studio title={title} badge={job ? STEP_BADGE[job.step] : undefined} stage={stage}>
+    <Studio job={job?.path ?? null} title={title} badge={job ? STEP_BADGE[job.step] : undefined} stage={stage}>
       {content}
     </Studio>
   );

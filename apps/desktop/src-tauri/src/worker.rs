@@ -130,7 +130,7 @@ impl Drop for Running {
 /// Kill process `pid` and its descendants with the system's own tools (no `unsafe` code).
 /// Unix: the worker leads its own process group (see `spawn`), so the whole group is killed.
 /// Windows: `taskkill /T` walks the tree from the worker, so it runs before the worker dies.
-fn kill_tree(pid: u32) {
+pub(crate) fn kill_tree(pid: u32) {
     #[cfg(unix)]
     let status = std::process::Command::new("kill")
         .args(["-KILL", "--", &format!("-{pid}")])

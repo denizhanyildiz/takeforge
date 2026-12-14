@@ -10,10 +10,16 @@ publish.workspace = true
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+# Personal builds only (ADR-0008): build for other people with `--no-default-features`.
+default = ["personal-cli"]
+personal-cli = ["dep:takeforge-providers", "takeforge-providers/personal-cli"]
+
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
 takeforge-core.workspace = true
+takeforge-providers = { workspace = true, optional = true }
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 thiserror.workspace = true

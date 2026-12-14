@@ -1,0 +1,483 @@
+/**
+ * The conversation column of the studio (TF-00015): talking to the user's own Claude Code or
+ * Codex. In this version the model only talks; the stage's screens do the work (TF-00016 gives it
+ * tools). The route is off until switched on, sign-in is the tool's own, and the column says in
+ * plain words what is missing instead of offering a dead input.
+ */
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { CheckIcon, ChevronDownIcon, ClockIcon, CopyIcon, PlusIcon, SquareIcon, XIcon } from "lucide-react";
+import { Badge } from "@/components/panelui/badge";
+import { Button } from "@/components/panelui/button";
+import { Card } from "@/components/panelui/card";
+import { Menu } from "@/components/panelui/menu";
+import { Message } from "@/components/panelui/message";
+import { Prompt } from "@/components/panelui/prompt";
+import { Spinner } from "@/components/panelui/spinner";
+import { Switch } from "@/components/panelui/switch";
+import { open as openConversation, send, startNew, stop, unqueue, useChat, type Choice } from "@/lib/chat";
+import {
+  appInfo,
+  chatCancelSetup,
+  chatEnabled,
+  chatInstall,
+  chatList,
+  chatSetEnabled,
+  chatSignIn,
+  chatTools,
+  type ChatMessage,
+  type CliTool,
+  type ConversationSummary,
+  type ToolStatus,
+} from "@/lib/ipc";
+
+const NAMES: Record<CliTool, string> = { claude: "Claude Code", codex: "Codex" };
+const CHOICE_KEY = "takeforge.chat.choice";
+
+/** Asking the tools whether they are signed in starts processes: ask once, then on demand. */
+let knownTools: ToolStatus[] | null = null;
+
+function savedChoice(): Choice {
+  try {
+    const value = JSON.parse(localStorage.getItem(CHOICE_KEY) ?? "");
+    if (value?.tool in NAMES && typeof value.model === "string") return value;
+  } catch {
+    /* none saved yet */
+  }
+  return { tool: "claude", model: "sonnet" };
+}
+
+const ready = (t: ToolStatus) => t.installed && t.signIn !== "signedOut";
+
+interface Props {
+  job: string | null;
+  title: string;
+  badge?: ReactNode;
+}
+
+/** Builds without the own-plan route (ADR-0008) have no conversation column at all. */
+let routeBuilt: boolean | null = null;
+
+export function Conversation(props: Props) {
+  const [built, setBuilt] = useState(routeBuilt);
+  useEffect(() => {
+    if (routeBuilt === null) {
+      appInfo().then(
+        (info) => setBuilt((routeBuilt = info.personalCli)),
+        () => setBuilt(false),
+      );
+    }
+  }, []);
+  return built ? <Column {...props} /> : null;
+}
+
+function Column({ job, title, badge }: Props) {
+  const chat = useChat(job);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [tools, setTools] = useState(knownTools);
+  const [choice, setChoice] = useState(savedChoice);
+  const [showSetup, setShowSetup] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [history, setHistory] = useState<ConversationSummary[]>([]);
+  const [modelOpen, setModelOpen] = useState(false);
+  const bottom = useRef<HTMLDivElement>(null);
+
+  const probe = useCallback(() => {
+    setError(null);
+    return chatTools()
+      .then((found) => {
+        knownTools = found;
+        setTools(found);
+      })
+      .catch((e) => setError(String(e)));
+  }, []);
+
+  useEffect(() => {
+    chatEnabled()
+      .then((on) => {
+        setEnabled(on);
+        if (on && !knownTools) void probe();
+      })
+      .catch((e) => setError(String(e)));
+  }, [probe]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      // By key position: with Shift the typed character differs between layouts.
+      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.code === "Period") {
+        event.preventDefault();
+        setModelOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const messages = chat.conversation?.messages ?? [];
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: "end" });
+  }, [messages.length, chat.pending, chat.partial, chat.queue.length]);
+
+  const usable = tools?.filter(ready) ?? [];
+  // The remembered tool may be gone or signed out: fall back to one that works.
+  const tool = usable.find((t) => t.id === choice.tool) ?? usable[0];
+  const current: Choice | null = tool
+    ? {
+        tool: tool.id,
+        model: tool.models.some((m) => m.value === choice.model) ? choice.model : (tool.models[0]?.value ?? ""),
+      }
+    : null;
+  const modelLabel = tool?.models.find((m) => m.value === current?.model)?.label;
+
+  const choose = (next: Choice) => {
+    setChoice(next);
+    localStorage.setItem(CHOICE_KEY, JSON.stringify(next));
+  };
+
+  const toggle = (on: boolean) => {
+    chatSetEnabled(on)
+      .then(() => {
+        setEnabled(on);
+        if (on) void probe();
+      })
+      .catch((e) => setError(String(e)));
+  };
+
+  const setupNeeded = enabled === true && tools !== null && (usable.length === 0 || showSetup);
+  const last = messages.at(-1);
+  const retry = (model?: string) => {
+    const question = [...messages].reverse().find((m) => m.role === "user");
+    if (question && current) send(job, question.text, model ? { ...current, model } : current);
+  };
+
+  return (
+    <section aria-label="Conversation" className="hidden w-[420px] shrink-0 flex-col border-r lg:flex">
+      <header className="flex h-20 shrink-0 items-center gap-2 border-b px-4">
+        <p className="min-w-0 flex-1 truncate font-medium">{title}</p>
+        {badge}
+        {enabled && (
+          <>
+            <Menu
+              onOpenChange={(isOpen) => {
+                if (isOpen) chatList(job).then(setHistory, (e) => setError(String(e)));
+              }}
+            >
+              <Menu.Trigger render={<Button variant="ghost" size="icon" aria-label="Past conversations" />}>
+                <ClockIcon />
+              </Menu.Trigger>
+              <Menu.Content>
+                {history.length === 0 && <Menu.Item disabled>No past conversations here</Menu.Item>}
+                {history.map((h) => (
+                  <Menu.Item key={h.id} onClick={() => void openConversation(job, h.id)}>
+                    <span className="max-w-56 truncate">{h.title}</span>
+                    <span className="ml-auto text-xs text-muted-foreground">
+                      {new Date(h.updated * 1000).toLocaleDateString()}
+                    </span>
+                  </Menu.Item>
+                ))}
+                <Menu.Separator />
+                <Menu.Item onClick={() => setShowSetup((s) => !s)}>Connections…</Menu.Item>
+              </Menu.Content>
+            </Menu>
+            <Button variant="ghost" size="icon" aria-label="New conversation" onClick={() => startNew(job)}>
+              <PlusIcon />
+            </Button>
+          </>
+        )}
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 text-sm">
+        {enabled === false && (
+          <Card className="mt-auto">
+            <Card.Header>
+              <Card.Title>Talk with your own plan</Card.Title>
+              <Card.Description>
+                Takeforge runs Claude Code or Codex on this computer. You sign in on their own page; Takeforge
+                never sees your password or tokens. For personal use.
+              </Card.Description>
+            </Card.Header>
+            <Card.Content>
+              <label className="flex items-center gap-3">
+                <Switch checked={false} onCheckedChange={toggle} />
+                Use my own plan
+              </label>
+            </Card.Content>
+          </Card>
+        )}
+        {enabled && tools === null && !error && (
+          <p className="m-auto flex items-center gap-2 text-muted-foreground">
+            <Spinner size="sm" /> Looking for Claude Code and Codex…
+          </p>
+        )}
+        {setupNeeded ? (
+          <Setup
+            tools={tools}
+            onChanged={probe}
+            onOff={() => toggle(false)}
+            onClose={usable.length > 0 ? () => setShowSetup(false) : undefined}
+          />
+        ) : (
+          <>
+            {enabled && usable.length > 0 && messages.length === 0 && chat.pending === null && (
+              <p className="mt-auto text-muted-foreground">
+                Ask about this video: a scenario to paste into the Scenario step, title ideas, a safety note. It
+                can only talk for now; the steps on the right do the work.
+              </p>
+            )}
+            {messages.map((m, i) => (
+              <Turn key={i} message={m} />
+            ))}
+            {chat.pending !== null && (
+              <>
+                <Turn message={{ role: "user", text: chat.pending }} />
+                {chat.partial ? (
+                  <Turn message={{ role: "assistant", text: chat.partial }} />
+                ) : (
+                  <p className="flex items-center gap-2 text-muted-foreground">
+                    <Spinner size="sm" /> Thinking…
+                  </p>
+                )}
+              </>
+            )}
+            {chat.pending === null && (last?.error || chat.failure) && (
+              <div className="flex flex-col gap-2 rounded-xl border border-warning/40 p-3">
+                <p>{chat.failure ?? last?.error}</p>
+                {last?.error && (
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={() => retry()}>
+                      Try again
+                    </Button>
+                    {current?.tool === "claude" && current.model !== "haiku" && (
+                      <Button size="sm" variant="outline" onClick={() => retry("haiku")}>
+                        Try with Haiku
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            {chat.queue.map((text, i) => (
+              <div
+                key={i}
+                className="flex max-w-[85%] items-center gap-2 self-end rounded-xl border border-dashed px-3 py-1.5"
+              >
+                <span className="text-xs text-muted-foreground">Queued</span>
+                <span className="min-w-0 truncate">{text}</span>
+                <Button size="icon-sm" variant="ghost" aria-label="Remove queued message" onClick={() => unqueue(job, i)}>
+                  <XIcon />
+                </Button>
+              </div>
+            ))}
+          </>
+        )}
+        {error && <p className="text-destructive">{error}</p>}
+        <div ref={bottom} />
+      </div>
+
+      <div className="shrink-0 px-3 pb-3">
+        {current && !setupNeeded ? (
+          <Prompt onSubmit={({ text }) => send(job, text, current)}>
+            <Prompt.Field>
+              <Prompt.Textarea placeholder={`Write to ${NAMES[current.tool]}…`} />
+              <Prompt.Footer>
+                <Prompt.Tools>
+                  <Menu open={modelOpen} onOpenChange={setModelOpen}>
+                    <Menu.Trigger render={<Button type="button" variant="outline" size="sm" shape="pill" />}>
+                      {modelLabel}
+                      <ChevronDownIcon />
+                    </Menu.Trigger>
+                    <Menu.Content>
+                      {tools?.map((t) => (
+                        <Menu.Group key={t.id}>
+                          <Menu.GroupLabel>{NAMES[t.id]}</Menu.GroupLabel>
+                          {ready(t) ? (
+                            t.models.map((m) => (
+                              <Menu.Item key={m.value} onClick={() => choose({ tool: t.id, model: m.value })}>
+                                {current.tool === t.id && current.model === m.value ? (
+                                  <CheckIcon />
+                                ) : (
+                                  <span className="size-4" />
+                                )}
+                                <span className="flex flex-col">
+                                  {m.label}
+                                  <Menu.Description>{m.note}</Menu.Description>
+                                </span>
+                              </Menu.Item>
+                            ))
+                          ) : (
+                            <Menu.Item onClick={() => setShowSetup(true)}>Set up…</Menu.Item>
+                          )}
+                        </Menu.Group>
+                      ))}
+                    </Menu.Content>
+                  </Menu>
+                </Prompt.Tools>
+                <div className="flex items-center gap-2">
+                  {chat.pending !== null && (
+                    <Button type="button" variant="secondary" size="icon" aria-label="Stop" onClick={() => stop(job)}>
+                      <SquareIcon />
+                    </Button>
+                  )}
+                  <Prompt.Submit sendLabel={chat.pending !== null ? "Add to queue" : "Send"} />
+                </div>
+              </Prompt.Footer>
+            </Prompt.Field>
+          </Prompt>
+        ) : (
+          <p className="rounded-xl border p-3 text-xs text-muted-foreground">You can write here once connected.</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** One turn; fenced blocks become cards that can be copied into a step. */
+function Turn({ message }: { message: Pick<ChatMessage, "role" | "text"> & Partial<ChatMessage> }) {
+  const parts = message.text.split(/```[^\n]*\n?/);
+  return (
+    <Message from={message.role}>
+      <Message.Content>
+        <Message.Bubble>
+          <Message.BubbleContent>
+            {message.role === "user" ? (
+              <p className="whitespace-pre-wrap">{message.text}</p>
+            ) : (
+              <div className="flex flex-col gap-2 select-text">
+                {parts.map((part, i) =>
+                  i % 2 ? (
+                    <Code key={i} text={part.replace(/\n$/, "")} />
+                  ) : (
+                    part.trim() && (
+                      <p key={i} className="whitespace-pre-wrap">
+                        {part.trim()}
+                      </p>
+                    )
+                  ),
+                )}
+              </div>
+            )}
+          </Message.BubbleContent>
+        </Message.Bubble>
+        {message.stopped && <Badge variant="secondary">Stopped</Badge>}
+      </Message.Content>
+    </Message>
+  );
+}
+
+function Code({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="overflow-hidden rounded-lg border">
+      <div className="flex justify-end border-b px-1">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() =>
+            navigator.clipboard.writeText(text).then(
+              () => setCopied(true),
+              () => setCopied(false), // the text is selectable
+            )
+          }
+        >
+          {copied ? <CheckIcon /> : <CopyIcon />}
+          {copied ? "Copied" : "Copy"}
+        </Button>
+      </div>
+      <pre className="max-h-64 overflow-auto p-3 text-xs whitespace-pre-wrap">{text}</pre>
+    </div>
+  );
+}
+
+/** Install and sign in, one card per tool. */
+function Setup({
+  tools,
+  onChanged,
+  onOff,
+  onClose,
+}: {
+  tools: ToolStatus[];
+  onChanged: () => Promise<void>;
+  onOff: () => void;
+  onClose?: () => void;
+}) {
+  const [running, setRunning] = useState<{ tool: CliTool; what: "install" | "sign-in" } | null>(null);
+  const [seconds, setSeconds] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!running) return;
+    setSeconds(0);
+    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [running]);
+
+  const run = (tool: CliTool, what: "install" | "sign-in") => {
+    setError(null);
+    setRunning({ tool, what });
+    (what === "install" ? chatInstall(tool) : chatSignIn(tool))
+      .catch((e) => setError(String(e)))
+      .finally(() => {
+        setRunning(null);
+        void onChanged();
+      });
+  };
+
+  return (
+    <div className="mt-auto flex flex-col gap-3">
+      {tools.map((t) => (
+        <Card key={t.id}>
+          <Card.Header>
+            <Card.Title>{NAMES[t.id]}</Card.Title>
+            <Card.Description>
+              {running?.tool === t.id
+                ? running.what === "install"
+                  ? `Installing… ${seconds} s`
+                  : `Finish signing in on the page that opened in your browser. Waiting… ${seconds} s`
+                : !t.installed
+                  ? t.canInstall
+                    ? "Not installed. Takeforge runs the provider's official installer."
+                    : "Not installed. Install it from the provider's website, then check again."
+                  : t.signIn === "signedOut"
+                    ? "Installed, not signed in."
+                    : t.signIn === "signedIn"
+                      ? "Signed in."
+                      : "Installed. It did not say whether it is signed in."}
+            </Card.Description>
+          </Card.Header>
+          <Card.Content className="flex gap-2">
+            {running?.tool === t.id ? (
+              <Button size="sm" variant="outline" onClick={() => void chatCancelSetup()}>
+                Cancel
+              </Button>
+            ) : (
+              <>
+                {!t.installed && t.canInstall && (
+                  <Button size="sm" disabled={running !== null} onClick={() => run(t.id, "install")}>
+                    Install
+                  </Button>
+                )}
+                {t.installed && t.signIn !== "signedIn" && (
+                  <Button size="sm" disabled={running !== null} onClick={() => run(t.id, "sign-in")}>
+                    Sign in
+                  </Button>
+                )}
+              </>
+            )}
+          </Card.Content>
+        </Card>
+      ))}
+      {error && <p className="text-destructive">{error}</p>}
+      <div className="flex gap-2">
+        <Button size="sm" variant="outline" disabled={running !== null} onClick={() => void onChanged()}>
+          Check again
+        </Button>
+        {onClose && (
+          <Button size="sm" variant="ghost" onClick={onClose}>
+            Back to the conversation
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" className="ml-auto" disabled={running !== null} onClick={onOff}>
+          Turn off
+        </Button>
+      </div>
+    </div>
+  );
+}
