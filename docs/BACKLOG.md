@@ -28,7 +28,7 @@ From TF-00018 on, "screen" means a card or stage panel of the studio (ADR-0008).
 |---|---|---|
 | TF-00011 | Voice stage — make the narration and brief from the app (`shorts.prepare`, replayed step by step so no Finder window opens; gates reported in plain words), progress by part and elapsed time, cancel (worker killed), timeline with scenes over the waveform, per-scene playback, stale warning when the script changed afterwards (`shorts.narration`). | Prepare runs from the app with visible progress and cancel (terminate worker); audio plays; released. |
 | TF-00018 | Clip cards — per-scene full Veo prompt with Copy, target length, filename, persistent "NEW Gemini chat per scene" hint, optional open-in-browser link (never automated). | All cards render from `veo_brief.json`; copy works in the app window; released. |
-| TF-00019 | Clip import — drag & drop onto scene cards, auto-split of merged Gemini videos with a thumbnail strip of the kept segment (`shorts.add_clip`). | Clips import without a terminal; missing scenes highlighted; released. |
+| TF-00019 | Clip import — drag & drop onto scene cards (or Choose file), auto-split of merged Gemini videos with a frame per shot to pick from (`shorts.clip_segments` / `shorts.add_clip`); warns when a clip is shorter than its narration. | Clips import without a terminal; missing scenes highlighted; in review (TF-00019). |
 | TF-00020 | Assemble & preview — progress per stage, built-in player (`shorts.assemble`); result appears in the library. | Final `video.mp4` plays in the app; released. |
 | TF-00021 | Upload text — title, description, hashtags, both thumbnails, copy buttons, mark as published (topic log). | Upload text copyable; published flag written; released. |
 | TF-00022 | Local model route in the conversation: OpenAI-compatible localhost provider (Ollama / LM Studio), auto-detected, with tool calling against the Takeforge MCP tools. | A scenario can be written by a local model from the chat and saved through the same validation; released. |
@@ -70,6 +70,19 @@ cast answer).
 - Issue #48 (a file FFmpeg refuses cost the scene its clip) — fixed in TF-00034: non-videos are
   refused before anything moves; if FFmpeg still fails, the half-written clip is removed and the
   previous clip moved back from `old_clips/`.
+
+### Notes from the TF-00035 tester (44–49)
+44. A symlinked clip comes back as a regular file after a failed import (same bytes). Accepted.
+45. A dangling symlink at a scene without a clip is removed by a failed import. Accepted.
+46. The legacy rename overwrites an old clip named for the same second. Accepted (needs two
+    imports of one scene within a second).
+47. ~~A 4300+ digit number gave a raw error~~ — refused plainly (TF-00019).
+48. ~~A folder where the safety copy cannot be made gave a raw OSError~~ — plain message (TF-00019).
+49. ~~A failed import left an empty `old_clips/`~~ — removed (TF-00019). The shot picker only
+    offers shots that exist, so "no such shot" is no longer reachable from the app.
+- Notes 25, 40, 43 done in TF-00019: `clip_segments` and `add_clip` take the heavy-job permit,
+  call `begin_long_job` and can be cancelled; the import returns the clip's length and the UI
+  warns when it is shorter than the narration.
 
 ### Notes from the TF-00034 tester (41–43)
 41. ~~`"²"` gave a raw error and `"٣"` was read as 3~~ — ASCII digits only (TF-00035).

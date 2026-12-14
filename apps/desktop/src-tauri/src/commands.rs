@@ -164,6 +164,9 @@ pub async fn save_cast(
     .await
 }
 
+/// Refusal while another long job holds the heavy-job permit.
+const BUSY: &str = "Another long job is running. Wait for it to finish, then try again.";
+
 /// Make the narration and the clip brief (Kokoro on this machine, about a minute). Holds the
 /// heavy-job permit, so it refuses while another long job runs. Progress arrives as
 /// `worker-progress` events (`narration`, then `brief`); `cancel_job` stops it.
@@ -176,9 +179,7 @@ pub async fn prepare_job(
 ) -> Result<Value, String> {
     let _permit = lock
         .try_acquire(HeavyJobKind::TextToSpeech)
-        .ok_or_else(|| {
-            "Another long job is running. Wait for it to finish, then try again.".to_owned()
-        })?;
+        .ok_or_else(|| BUSY.to_owned())?;
     state.worker.begin_long_job();
     call_worker(&app, &state, "shorts.prepare", json!({ "job": job })).await
 }
@@ -203,6 +204,59 @@ pub async fn clips(
     job: PathBuf,
 ) -> Result<Value, String> {
     call_worker(&app, &state, "shorts.clips", json!({ "job": job })).await
+}
+
+/// Split a downloaded clip at its hard cuts and make one preview frame per shot
+/// (`shorts.clip_segments`). FFmpeg runs a few seconds, so it holds the heavy-job permit and can
+/// be cancelled like any long job.
+#[tauri::command]
+pub async fn clip_segments(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    lock: State<'_, HeavyJobLock>,
+    job: PathBuf,
+    src: PathBuf,
+) -> Result<Value, String> {
+    let _permit = lock
+        .try_acquire(HeavyJobKind::MediaAssembly)
+        .ok_or_else(|| BUSY.to_owned())?;
+    state.worker.begin_long_job();
+    call_worker(
+        &app,
+        &state,
+        "shorts.clip_segments",
+        json!({ "job": job, "src": src }),
+    )
+    .await
+}
+
+/// Import a downloaded clip as scene `scene`'s video, keeping shot `segment` of a merged file
+/// (`shorts.add_clip`; default the last shot). The previous clip moves to `old_clips/`; a failed
+/// import leaves the scene exactly as it was. Returns the updated Clips stage.
+#[tauri::command]
+pub async fn add_clip(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    lock: State<'_, HeavyJobLock>,
+    job: PathBuf,
+    src: PathBuf,
+    scene: u32,
+    segment: Option<u32>,
+) -> Result<Value, String> {
+    if scene == 0 || segment == Some(0) {
+        return Err("Scenes and shots are numbered from 1.".to_owned());
+    }
+    let _permit = lock
+        .try_acquire(HeavyJobKind::MediaAssembly)
+        .ok_or_else(|| BUSY.to_owned())?;
+    state.worker.begin_long_job();
+    call_worker(
+        &app,
+        &state,
+        "shorts.add_clip",
+        json!({ "job": job, "src": src, "scene": scene, "segment": segment }),
+    )
+    .await
 }
 
 /// Fixed Gemini web app URL opened by the Clips stage ("Open Gemini").

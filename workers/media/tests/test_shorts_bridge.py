@@ -893,6 +893,7 @@ def test_merged_gemini_video_is_split_and_the_chosen_shot_kept(prepared):
         ({"scene": 1, "segment": 1e999}, "Shot must be a whole number"),
         ({"scene": "\u00b2"}, "Scene must be a whole number"),
         ({"scene": "\u0663"}, "Scene must be a whole number"),
+        ({"scene": "9" * 5000}, "Scene must be a whole number"),
         ({"scene": 1, "src": "/nonexistent/clip.mp4"}, "File not found"),
     ],
 )
@@ -1040,7 +1041,7 @@ def test_a_shot_that_does_not_exist_keeps_the_scenes_clip(prepared):
     with pytest.raises(BridgeError, match="could not be used for scene 3"):
         bridge.add_clip({"job": str(job), "src": str(good), "scene": 3, "segment": 5})
     assert clip.read_text() == before
-    assert not (job / "old_clips").exists()
+    assert not (job / "old_clips").exists(), "no empty old_clips/ is left behind (note 49)"
     assert not list(job.glob(".keep-*")), "the safety copy is cleaned up"
     assert bridge.clips({"job": str(job)})["done"] == 1
 
@@ -1082,3 +1083,26 @@ def test_successful_import_drops_the_safety_copy(prepared):
     bridge.add_clip({"job": str(job), "src": str(_video(downloads, "b.mp4", 6.0)), "scene": 2})
     assert not list(job.glob(".keep-*"))
     assert len(list((job / "old_clips").iterdir())) == 1
+
+
+def test_import_reports_the_clips_length(prepared):
+    """Tester note 43: the UI warns when the imported clip is shorter than the narration."""
+    bridge, job, downloads = prepared
+    result = bridge.add_clip(
+        {"job": str(job), "src": str(_video(downloads, "a.mp4", 5.0)), "scene": 1}
+    )
+    assert result["imported"] == 1 and isinstance(result["seconds"], float)
+
+
+def test_read_only_job_folder_gives_a_plain_message(prepared, monkeypatch):
+    """Tester note 48: the safety copy cannot be made."""
+    bridge, job, downloads = prepared
+    bridge.add_clip({"job": str(job), "src": str(_video(downloads, "a.mp4", 5.0)), "scene": 2})
+    import takeforge_worker.shorts_bridge as sb
+
+    def refuse(_clip, _keep):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(sb, "_keep_copy", refuse)
+    with pytest.raises(BridgeError, match="cannot write in this video's folder"):
+        bridge.add_clip({"job": str(job), "src": str(_video(downloads, "b.mp4", 5.0)), "scene": 2})

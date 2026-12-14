@@ -208,7 +208,8 @@ def whole_number(value: Any, what: str, example: str) -> int:
     elif isinstance(value, float) and math.isfinite(value) and value.is_integer():
         number = int(value)
     elif isinstance(value, str) and value.strip().isascii() and value.strip().isdigit():
-        number = int(value.strip())
+        text = value.strip().lstrip("0") or "0"
+        number = int(text) if len(text) <= 9 else None  # no scene or shot is that large
     if number is None or number < 1:
         raise BridgeError(f"{what} must be a whole number of 1 or more, e.g. {example}.")
     return number
@@ -891,6 +892,7 @@ class ShortsBridge:
                         bible,
                     ),
                     "clip": str(path) if path.is_file() else None,
+                    "modified": round(path.stat().st_mtime, 3) if path.is_file() else None,
                 }
             )
         done = sum(1 for c in cards if c["clip"])
@@ -986,10 +988,23 @@ class ShortsBridge:
             segment = whole_number(segment, "Shot", "2")
         target = self._clip_path(job, scene)
         old_clips = job / "old_clips"
+        had_old_clips = old_clips.exists()
         kept_before = set(old_clips.glob("*")) if old_clips.is_dir() else set()
         # Our own copy of the scene's clip (a hard link: no extra disk space), so a failed
         # import can always restore exactly what was there, whatever the legacy step did.
-        keep = _keep_copy(target, job / f".keep-{target.name}")
+        try:
+            keep = _keep_copy(target, job / f".keep-{target.name}")
+        except OSError as exc:
+            raise BridgeError(
+                f"Takeforge cannot write in this video's folder ({exc.strerror or exc}). Check "
+                "the folder is not read-only and the disk is not full, then try again."
+            ) from exc
+
+        def undo() -> None:
+            _restore(target, keep, old_clips, kept_before)
+            if not had_old_clips and old_clips.is_dir() and not any(old_clips.iterdir()):
+                old_clips.rmdir()  # the legacy step made it for nothing
+
         failed = BridgeError(
             f"{src.name} could not be used for scene {scene}. Choose the .mp4 Gemini "
             "downloaded and try again."
@@ -1001,18 +1016,24 @@ class ShortsBridge:
         # FFmpeg refused the file, or a file operation failed (on Windows a rename onto an
         # existing name raises instead of replacing it).
         except (RuntimeError, OSError) as exc:
-            _restore(target, keep, old_clips, kept_before)
+            undo()
             raise failed from exc
         except BaseException:
-            _restore(target, keep, old_clips, kept_before)
+            undo()
             raise
         if out is None:  # e.g. the file has no such shot
-            _restore(target, keep, old_clips, kept_before)
+            undo()
             raise failed
         if keep is not None:
             keep.unlink(missing_ok=True)
         shutil.rmtree(job / IMPORT_DIR, ignore_errors=True)
-        return {**self.clips({"job": str(job)}), "imported": scene}
+        # The UI compares this with the narration: a truncated download imports as a short clip.
+        length = float(self._module("ffmpeg_utils").dur(Path(out)) or 0.0)
+        return {
+            **self.clips({"job": str(job)}),
+            "imported": scene,
+            "seconds": round(length, 3) if math.isfinite(length) else 0.0,
+        }
 
     def _clip_path(self, job: Path, scene: int) -> Path:
         """Where the legacy ``add_clip`` writes scene ``scene``'s clip (its own naming rule)."""

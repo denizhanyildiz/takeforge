@@ -42,7 +42,12 @@ const NON_IDEMPOTENT: &[&str] = &[
 ];
 
 /// Long media steps that `Worker::cancel` may stop. Light calls are never cancelled.
-const CANCELLABLE: &[&str] = &["shorts.prepare", "shorts.add_clip", "shorts.assemble"];
+const CANCELLABLE: &[&str] = &[
+    "shorts.prepare",
+    "shorts.clip_segments",
+    "shorts.add_clip",
+    "shorts.assemble",
+];
 
 /// Whether `method` may be resent after the worker exited without answering.
 fn safe_to_resend(method: &str) -> bool {

@@ -1,10 +1,16 @@
 /**
- * Clips stage (TF-00018): one card per scene with the full Veo prompt, target length, expected
- * filename and a persistent reminder to start a fresh Gemini chat for every scene.
+ * Clips stage (TF-00018/19): one card per scene with the full Veo prompt, target length, expected
+ * filename and a persistent reminder to start a fresh Gemini chat for every scene; downloaded
+ * clips are dropped onto (or chosen for) a card and imported.
  *
- * Reads `veo_brief.json` via `shorts.clips` (light; never runs FFmpeg or the narrator). Drag-and-drop
- * clip import and merged-video splitting arrive in TF-00019; until then, missing slots name the
- * target file and a Refresh button re-scans what is on disk.
+ * Import: `clip_segments` cuts the file at its hard cuts first. One shot is imported at once; a
+ * file where Gemini joined several scenes opens a picker with a frame per shot (the last one, the
+ * new scene, chosen). Both are long jobs (FFmpeg) in the `heavy` store, so leaving the stage keeps
+ * them and Cancel stops them; a failed import leaves the scene exactly as it was (worker).
+ *
+ * Drag and drop uses the webview's own event, which gives real file paths. Its position is in
+ * logical points on macOS and Linux but in physical pixels on Windows (WebView2), so it is
+ * scaled there before `elementFromPoint` finds the card under the cursor (`data-scene`).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -15,15 +21,35 @@ import {
   FolderIcon,
   MicIcon,
   RotateCcwIcon,
+  UploadIcon,
+  XIcon,
 } from "lucide-react";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { Alert } from "@/components/panelui/alert";
 import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
+import { Dialog } from "@/components/panelui/dialog";
+import { Spinner } from "@/components/panelui/spinner";
 import { Micro } from "@/components/panelui/micro";
 import { Textarea } from "@/components/panelui/textarea";
 import { ErrorText } from "@/components/ScreenHeader";
-import { clips, fileUrl, openGemini, revealJob, type ClipCard, type ClipsData } from "@/lib/ipc";
+import {
+  addClip,
+  CANCELLED,
+  cancelJob,
+  clips,
+  clipSegments,
+  fileUrl,
+  openGemini,
+  revealJob,
+  type ClipCard,
+  type ClipImported,
+  type ClipSegments,
+  type ClipsData,
+} from "@/lib/ipc";
+import { runHeavy, takeFailure, useHeavyRun } from "@/lib/heavy";
 import { Loading } from "@/screens/Studio";
 
 interface Props {
@@ -36,9 +62,50 @@ interface Props {
   onNext: () => void;
 }
 
+/** Kind of the import runs in the `heavy` store. */
+const IMPORT = "clip-import";
+/** Files the picker offers; a drop of anything else is refused by the worker in plain words. */
+const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "webm"];
+/** A clip this much shorter than its narration is worth a word (a cut-off download?). */
+const SHORT_BY = 0.3;
+
+/** A merged download waiting for the user to choose which shot belongs to the scene. */
+interface Pick {
+  scene: number;
+  label: string;
+  replaces: boolean;
+  found: ClipSegments;
+  chosen: number;
+}
+
+/** What the last import did, said under the header until the next one. */
+interface Notice {
+  tone: "success" | "warning";
+  title: string;
+  text: string;
+}
+
+/** The scene the running import is for; module-level so a remounted screen still knows. */
+let importScene: number | null = null;
+
+const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
+
 export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
   const [data, setData] = useState<ClipsData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pick, setPick] = useState<Pick | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [dropOver, setDropOver] = useState<number | null>(null);
+  const run = useHeavyRun();
+  const importing = run?.job === job && run.kind === IMPORT ? run : null;
+  const busy = run !== null;
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   const load = useCallback(
     (refreshList = false) => {
@@ -56,6 +123,158 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
   useEffect(() => {
     load(false);
   }, [load]);
+
+  // An import that failed while this screen was closed still says why when it opens again.
+  useEffect(() => {
+    const failure = takeFailure(job, IMPORT);
+    if (failure) setError(failure);
+  }, [job]);
+  const wasImporting = useRef(importing !== null);
+  useEffect(() => {
+    if (wasImporting.current && !importing) {
+      const failure = takeFailure(job, IMPORT);
+      if (failure) setError(failure);
+      load(true);
+    }
+    wasImporting.current = importing !== null;
+  }, [importing, job, load]);
+
+  const finish = useCallback(
+    (result: ClipImported, label: string, replaced: boolean) => {
+      setData(result);
+      onChanged();
+      const card = result.cards[result.imported - 1];
+      const needs = card?.seconds ?? null;
+      if (needs !== null && result.seconds > 0 && result.seconds < needs - SHORT_BY) {
+        setNotice({
+          tone: "warning",
+          title: `${label}: the clip is shorter than its narration`,
+          text: `The clip runs ${result.seconds.toFixed(1)} s but the narration needs ${needs.toFixed(1)} s. If the download was cut off, download it again and drop it here.`,
+        });
+      } else {
+        setNotice({
+          tone: "success",
+          title: `${label}: clip in`,
+          text: replaced
+            ? "The previous clip was moved to the old_clips folder."
+            : `${result.seconds.toFixed(1)} s, saved as ${card?.file ?? "the scene's clip"}.`,
+        });
+      }
+    },
+    [onChanged],
+  );
+
+  /** Import shot `segment` (or the only one) of `src` as `card`'s clip. */
+  const importShot = useCallback(
+    (card: ClipCard, src: string, segment?: number) => {
+      setError(null);
+      setNotice(null);
+      importScene = card.index;
+      runHeavy(job, IMPORT, () => addClip(job, src, card.index, segment), CANCELLED)
+        .then((result) => {
+          if (open.current) finish(result, `${card.index} · ${card.label}`, card.clip !== null);
+        })
+        .catch((e) => {
+          if (open.current && String(e) !== CANCELLED) setError(takeFailure(job, IMPORT) ?? String(e));
+        });
+    },
+    [job, finish],
+  );
+
+  /** A file was dropped on, or chosen for, `card`: look at its shots first. */
+  const startImport = useCallback(
+    (card: ClipCard, src: string) => {
+      if (busy) {
+        setError("Another long job is running. Wait for it to finish, then try again.");
+        return;
+      }
+      setError(null);
+      setNotice(null);
+      importScene = card.index;
+      runHeavy(job, IMPORT, () => clipSegments(job, src), CANCELLED)
+        .then((found) => {
+          if (!open.current) return;
+          if (found.segments.length === 1) {
+            importShot(card, src);
+          } else {
+            setPick({
+              scene: card.index,
+              label: `${card.index} · ${card.label}`,
+              replaces: card.clip !== null,
+              found,
+              chosen: found.segments.length,
+            });
+          }
+        })
+        .catch((e) => {
+          if (open.current && String(e) !== CANCELLED) setError(takeFailure(job, IMPORT) ?? String(e));
+        });
+    },
+    [busy, job, importShot],
+  );
+
+  const chooseFile = async (card: ClipCard) => {
+    try {
+      const path = await openFile({
+        title: `Choose the clip for scene ${card.index}`,
+        multiple: false,
+        directory: false,
+        filters: [{ name: "Video", extensions: VIDEO_EXTENSIONS }],
+      });
+      if (typeof path === "string") startImport(card, path);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  // Files dragged from Finder / Explorer onto a scene card.
+  const cards = useRef<ClipCard[]>([]);
+  cards.current = data?.cards ?? [];
+  const startRef = useRef(startImport);
+  startRef.current = startImport;
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let gone = false;
+    const sceneAt = (x: number, y: number) => {
+      const scale = navigator.userAgent.includes("Windows") ? window.devicePixelRatio || 1 : 1;
+      const hit = document.elementFromPoint(x / scale, y / scale)?.closest<HTMLElement>("[data-scene]");
+      return hit ? Number(hit.dataset.scene) : null;
+    };
+    try {
+      getCurrentWebview()
+        .onDragDropEvent(({ payload }) => {
+          if (payload.type === "leave") {
+            setDropOver(null);
+          } else if (payload.type === "enter" || payload.type === "over") {
+            setDropOver(sceneAt(payload.position.x, payload.position.y));
+          } else {
+            setDropOver(null);
+            const scene = sceneAt(payload.position.x, payload.position.y);
+            const card = cards.current.find((c) => c.index === scene);
+            const [first] = payload.paths;
+            if (card && first) {
+              startRef.current(card, first);
+              if (payload.paths.length > 1) {
+                setError(`Drop one clip at a time; ${fileName(first)} was used for scene ${card.index}.`);
+              }
+            }
+          }
+        })
+        .then((stop) => {
+          if (gone) stop();
+          else unlisten = stop;
+        })
+        .catch(() => {
+          // Not in the Tauri window (browser preview): only "Choose file" imports.
+        });
+    } catch {
+      // getCurrentWebview throws outside Tauri.
+    }
+    return () => {
+      gone = true;
+      unlisten?.();
+    };
+  }, []);
 
   if (!data) return error ? <ErrorText>{error}</ErrorText> : <Loading />;
 
@@ -113,6 +332,19 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
         </Alert.Description>
       </Alert>
 
+      {notice && (
+        <Alert tone={notice.tone}>
+          <Alert.Icon />
+          <Alert.Title>{notice.title}</Alert.Title>
+          <Alert.Description>{notice.text}</Alert.Description>
+          <Alert.Actions>
+            <Button size="sm" variant="ghost" onClick={() => setNotice(null)} aria-label="Dismiss">
+              <XIcon />
+            </Button>
+          </Alert.Actions>
+        </Alert>
+      )}
+
       {data.stale && (
         <Alert tone="warning">
           <Alert.Icon />
@@ -131,11 +363,89 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
 
       {error && <ErrorText>{error}</ErrorText>}
 
+      <p className="-mb-2 text-sm text-muted-foreground">
+        Drop each downloaded clip onto its scene, or use Choose file. A video where Gemini joined several scenes
+        is split, and you pick the shot that belongs to the scene.
+      </p>
+
       <div className="grid gap-4 xl:grid-cols-2">
         {data.cards.map((card) => (
-          <SceneClipCard key={card.index} card={card} />
+          <SceneClipCard
+            key={card.index}
+            card={card}
+            dropOver={dropOver === card.index}
+            busy={busy}
+            working={importing !== null && importScene === card.index}
+            stage={importing?.stage ?? null}
+            onChoose={() => void chooseFile(card)}
+            onCancel={() => void cancelJob()}
+          />
         ))}
       </div>
+
+      {pick && (
+        <Dialog
+          open
+          onOpenChange={(next) => {
+            if (!next) setPick(null);
+          }}
+        >
+          <Dialog.Content size="lg">
+            <Dialog.Header
+              title={`Which shot is scene ${pick.label}?`}
+              description={`${fileName(pick.found.src)} holds ${pick.found.segments.length} scenes (${pick.found.duration.toFixed(1)} s): Gemini added this one to an earlier video. The last shot is usually the new scene.${pick.replaces ? " The scene's current clip moves to old_clips." : ""}`}
+            />
+            <Dialog.Body>
+              <div role="radiogroup" aria-label="Shots" className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+                {pick.found.segments.map((shot) => {
+                  const chosen = shot.n === pick.chosen;
+                  return (
+                    <button
+                      key={shot.n}
+                      type="button"
+                      role="radio"
+                      aria-checked={chosen}
+                      onClick={() => setPick({ ...pick, chosen: shot.n })}
+                      className={`flex flex-col items-center gap-1.5 rounded-lg border-2 p-1.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
+                        chosen ? "border-primary bg-primary/10" : "border-transparent hover:bg-muted"
+                      }`}
+                    >
+                      {shot.preview ? (
+                        <img
+                          src={fileUrl(shot.preview)}
+                          alt={`Shot ${shot.n}`}
+                          className="aspect-[9/16] w-full rounded-md bg-black object-cover"
+                        />
+                      ) : (
+                        <span className="flex aspect-[9/16] w-full items-center justify-center rounded-md bg-muted">
+                          <FilmIcon className="size-4 text-muted-foreground" />
+                        </span>
+                      )}
+                      <span className="tabular-nums">
+                        Shot {shot.n} · {shot.seconds.toFixed(1)} s
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Dialog.Body>
+            <Dialog.Footer>
+              <Dialog.Close render={<Button variant="secondary" />}>Cancel</Dialog.Close>
+              <Button
+                onClick={() => {
+                  const card = data.cards.find((c) => c.index === pick.scene);
+                  const { src } = pick.found;
+                  const shot = pick.chosen;
+                  setPick(null);
+                  if (card) importShot(card, src, shot);
+                }}
+              >
+                Use shot {pick.chosen}
+              </Button>
+            </Dialog.Footer>
+          </Dialog.Content>
+        </Dialog>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <div className="flex flex-wrap gap-2">
@@ -163,7 +473,21 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
   );
 }
 
-function SceneClipCard({ card }: { card: ClipCard }) {
+interface CardProps {
+  card: ClipCard;
+  /** A file is being dragged over this card. */
+  dropOver: boolean;
+  /** Some long job runs (this or another): importing waits. */
+  busy: boolean;
+  /** The running import is for this card. */
+  working: boolean;
+  /** The worker's latest stage of that import, if any. */
+  stage: string | null;
+  onChoose: () => void;
+  onCancel: () => void;
+}
+
+function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, onCancel }: CardProps) {
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyBlocked, setCopyBlocked] = useState(false);
@@ -204,14 +528,28 @@ function SceneClipCard({ card }: { card: ClipCard }) {
   ].filter(Boolean);
 
   return (
-    <Card>
+    <Card
+      data-scene={card.index}
+      className={`transition-shadow ${dropOver ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : ""}`}
+    >
       <Card.Header>
         <Card.Title>
           {card.index} · {card.label}
         </Card.Title>
         <Card.Description>{parts.join(" · ")}</Card.Description>
         <Card.Action>
-          {card.clip ? <Badge variant="success">In</Badge> : <Badge variant="warning" dot>Missing</Badge>}
+          {working ? (
+            <Badge variant="info">
+              <Spinner size="sm" />
+              {stage === "add_clip" ? "Importing" : "Reading"}
+            </Badge>
+          ) : card.clip ? (
+            <Badge variant="success">In</Badge>
+          ) : (
+            <Badge variant="warning" dot>
+              Missing
+            </Badge>
+          )}
         </Card.Action>
       </Card.Header>
       <Card.Content className="flex gap-4">
@@ -253,26 +591,41 @@ function SceneClipCard({ card }: { card: ClipCard }) {
             </div>
           </div>
         </div>
-        {card.clip ? (
-          <div className="flex w-24 shrink-0 flex-col items-center gap-1.5">
+        <div className="flex w-24 shrink-0 flex-col items-center gap-1.5">
+          {card.clip ? (
             <video
-              src={fileUrl(card.clip)}
+              // The file name stays the same when a clip is replaced: a new URL reloads it.
+              key={`${card.clip}?${card.modified ?? ""}`}
+              src={`${fileUrl(card.clip)}?v=${card.modified ?? 0}#t=1`}
               muted
               playsInline
               preload="metadata"
               aria-label={`Clip for scene ${card.index}`}
               className="aspect-[9/16] w-24 rounded-lg bg-black object-cover"
             />
-          </div>
-        ) : (
-          <div
-            aria-label={`Missing clip ${card.file}`}
-            className="flex aspect-[9/16] w-24 shrink-0 flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-warning/40 bg-warning/5 px-2 text-center text-xs text-muted-foreground"
-          >
-            <FilmIcon className="size-4 text-warning" />
-            <span className="font-mono">{card.file}</span>
-          </div>
-        )}
+          ) : (
+            <div
+              aria-label={`Missing clip ${card.file}`}
+              className={`flex aspect-[9/16] w-24 flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed px-2 text-center text-xs text-muted-foreground ${
+                dropOver ? "border-primary bg-primary/10" : "border-warning/40 bg-warning/5"
+              }`}
+            >
+              <FilmIcon className={`size-4 ${dropOver ? "text-primary" : "text-warning"}`} />
+              <span>{dropOver ? "Drop to import" : "Drop the clip here"}</span>
+              <span className="font-mono">{card.file}</span>
+            </div>
+          )}
+          {working ? (
+            <Button variant="ghost" size="sm" onClick={onCancel}>
+              Cancel
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" disabled={busy} onClick={onChoose}>
+              <UploadIcon />
+              {card.clip ? "Replace" : "Choose file"}
+            </Button>
+          )}
+        </div>
       </Card.Content>
     </Card>
   );
