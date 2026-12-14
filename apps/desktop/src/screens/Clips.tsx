@@ -80,13 +80,17 @@ interface Pick {
 
 /** What the last import did, said under the header until the next one. */
 interface Notice {
-  tone: "success" | "warning";
+  tone: "success" | "warning" | "info";
   title: string;
   text: string;
 }
 
 /** The scene the running import is for; module-level so a remounted screen still knows. */
 let importScene: number | null = null;
+/** What an import that ended while the stage was closed has to say, per job (once). */
+const leftNotices = new Map<string, Notice>();
+/** A merged file whose shots were read while the stage was closed: the picker opens on return. */
+const leftPicks = new Map<string, Pick>();
 
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
@@ -109,7 +113,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
 
   const load = useCallback(
     (refreshList = false) => {
-      setError(null);
+      // Errors stay: a failed import's message must survive the reload that follows it.
       clips(job)
         .then((result) => {
           setData(result);
@@ -139,29 +143,32 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
     wasImporting.current = importing !== null;
   }, [importing, job, load]);
 
+  // Picks up what an import said, or the shot picker it needed, while this stage was closed.
+  useEffect(() => {
+    const said = leftNotices.get(job);
+    if (said) setNotice(said);
+    leftNotices.delete(job);
+    const waiting = leftPicks.get(job);
+    if (waiting) setPick(waiting);
+    leftPicks.delete(job);
+  }, [job]);
+
+  /** Show `next`, or keep it for the stage's next opening if it was left meanwhile. */
+  const say = useCallback(
+    (next: Notice) => {
+      if (open.current) setNotice(next);
+      else leftNotices.set(job, next);
+    },
+    [job],
+  );
+
   const finish = useCallback(
     (result: ClipImported, label: string, replaced: boolean) => {
-      setData(result);
+      if (open.current) setData(result);
       onChanged();
-      const card = result.cards[result.imported - 1];
-      const needs = card?.seconds ?? null;
-      if (needs !== null && result.seconds > 0 && result.seconds < needs - SHORT_BY) {
-        setNotice({
-          tone: "warning",
-          title: `${label}: the clip is shorter than its narration`,
-          text: `The clip runs ${result.seconds.toFixed(1)} s but the narration needs ${needs.toFixed(1)} s. If the download was cut off, download it again and drop it here.`,
-        });
-      } else {
-        setNotice({
-          tone: "success",
-          title: `${label}: clip in`,
-          text: replaced
-            ? "The previous clip was moved to the old_clips folder."
-            : `${result.seconds.toFixed(1)} s, saved as ${card?.file ?? "the scene's clip"}.`,
-        });
-      }
+      say(importNotice(result, label, replaced));
     },
-    [onChanged],
+    [onChanged, say],
   );
 
   /** Import shot `segment` (or the only one) of `src` as `card`'s clip. */
@@ -171,14 +178,13 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
       setNotice(null);
       importScene = card.index;
       runHeavy(job, IMPORT, () => addClip(job, src, card.index, segment), CANCELLED)
-        .then((result) => {
-          if (open.current) finish(result, `${card.index} · ${card.label}`, card.clip !== null);
-        })
+        .then((result) => finish(result, `${card.index} · ${card.label}`, card.clip !== null))
         .catch((e) => {
-          if (open.current && String(e) !== CANCELLED) setError(takeFailure(job, IMPORT) ?? String(e));
+          if (String(e) === CANCELLED) say(cancelledNotice(card));
+          else if (open.current) setError(takeFailure(job, IMPORT) ?? String(e));
         });
     },
-    [job, finish],
+    [job, finish, say],
   );
 
   /** A file was dropped on, or chosen for, `card`: look at its shots first. */
@@ -193,24 +199,26 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
       importScene = card.index;
       runHeavy(job, IMPORT, () => clipSegments(job, src), CANCELLED)
         .then((found) => {
-          if (!open.current) return;
           if (found.segments.length === 1) {
             importShot(card, src);
-          } else {
-            setPick({
-              scene: card.index,
-              label: `${card.index} · ${card.label}`,
-              replaces: card.clip !== null,
-              found,
-              chosen: found.segments.length,
-            });
+            return;
           }
+          const next: Pick = {
+            scene: card.index,
+            label: `${card.index} · ${card.label}`,
+            replaces: card.clip !== null,
+            found,
+            chosen: found.segments.length,
+          };
+          if (open.current) setPick(next);
+          else leftPicks.set(job, next);
         })
         .catch((e) => {
-          if (open.current && String(e) !== CANCELLED) setError(takeFailure(job, IMPORT) ?? String(e));
+          if (String(e) === CANCELLED) say(cancelledNotice(card));
+          else if (open.current) setError(takeFailure(job, IMPORT) ?? String(e));
         });
     },
-    [busy, job, importShot],
+    [busy, job, importShot, say],
   );
 
   const chooseFile = async (card: ClipCard) => {
@@ -232,6 +240,8 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
   cards.current = data?.cards ?? [];
   const startRef = useRef(startImport);
   startRef.current = startImport;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     let gone = false;
@@ -252,11 +262,19 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
             const scene = sceneAt(payload.position.x, payload.position.y);
             const card = cards.current.find((c) => c.index === scene);
             const [first] = payload.paths;
-            if (card && first) {
-              startRef.current(card, first);
-              if (payload.paths.length > 1) {
-                setError(`Drop one clip at a time; ${fileName(first)} was used for scene ${card.index}.`);
-              }
+            if (!first) return;
+            if (!card) {
+              setError("Drop the clip onto the card of the scene it belongs to.");
+              return;
+            }
+            const several = payload.paths.length > 1 && !busyRef.current;
+            startRef.current(card, first);
+            if (several) {
+              setNotice({
+                tone: "info",
+                title: "One clip at a time",
+                text: `${fileName(first)} was used for scene ${card.index}; drop the others onto their own scenes.`,
+              });
             }
           }
         })
@@ -456,7 +474,13 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
             <FolderIcon />
             Show in Finder
           </Button>
-          <Button variant="ghost" onClick={() => load(true)}>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setError(null);
+              load(true);
+            }}
+          >
             <RotateCcwIcon />
             Refresh
           </Button>
@@ -472,6 +496,34 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
     </div>
   );
 }
+
+/** What a finished import says: in, or shorter than the narration it has to cover. */
+function importNotice(result: ClipImported, label: string, replaced: boolean): Notice {
+  const card = result.cards[result.imported - 1];
+  const needs = card?.seconds ?? null;
+  const length = `${result.seconds.toFixed(1)} s`;
+  if (needs !== null && result.seconds > 0 && result.seconds < needs - SHORT_BY) {
+    return {
+      tone: "warning",
+      title: `${label}: the clip is shorter than its narration`,
+      text: `The clip runs ${length} but the narration needs ${needs.toFixed(1)} s. If the download was cut off, download it again and drop it here.`,
+    };
+  }
+  return {
+    tone: "success",
+    title: `${label}: clip in`,
+    text: replaced
+      ? `${length}. The previous clip was moved to the old_clips folder.`
+      : `${length}, saved as ${card?.file ?? "the scene's clip"}.`,
+  };
+}
+
+/** After Cancel: the worker puts the scene back as it was before its next answer. */
+const cancelledNotice = (card: ClipCard): Notice => ({
+  tone: "info",
+  title: "Import cancelled",
+  text: `Scene ${card.index} is as it was before.`,
+});
 
 interface CardProps {
   card: ClipCard;

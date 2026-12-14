@@ -53,3 +53,5 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-14 19:50 | TF-00035 | in review | (this PR) | Fixes #50 and notes 41–42 (43 for TF-00019).
 - 2026-12-14 20:30 | TF-00035 | released | #51 | Tester (fresh subagent) passed on d55e779: suite green, #50 and #48 cases on the real pipeline (inode-level checks), restore edge cases, notes 41–42. Notes 44–49. TF-00018's Clips stage is released with it.
 - 2026-12-14 21:10 | TF-00019 | in review | (this PR) | Clip import: drag & drop / Choose file, shot picker for merged Gemini videos, short-clip warning; notes 25, 40, 43, 47–49.
+- 2026-12-14 22:00 | TF-00019 | failed | #52 | Tester (fresh subagent) on a9dac92: suite green, real pipeline imports fine, UI reviewed, but issue #53 (Cancel left FFmpeg running; clip replaced anyway). Notes 50–55.
+- 2026-12-14 22:40 | TF-00036 | in review | (this PR) | Fixes #53 (kill the worker's process tree; import journal restores a killed import) and notes 50–52, 54–55.

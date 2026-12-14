@@ -62,6 +62,10 @@ NARRATION_LINES = "narration_lines.json"
 #: Preview frames of a dropped clip's shots live here until the clip is imported.
 IMPORT_DIR = ".import"
 
+#: Written while a clip import runs; found by the next call when that import was killed
+#: (Cancel stops the worker and its FFmpeg), so the scene can be put back as it was.
+IMPORT_JOURNAL = ".importing.json"
+
 #: Loudness samples returned for the narration waveform (the UI resamples them to its width).
 PEAK_COUNT = 600
 
@@ -831,6 +835,7 @@ class ShortsBridge:
         ``BRIEF.md``.
         """
         job = self._job(params)
+        self._recover_import(job)
         brief_file = job / "veo_brief.json"
         empty = {
             "job": str(job),
@@ -994,6 +999,17 @@ class ShortsBridge:
         # import can always restore exactly what was there, whatever the legacy step did.
         try:
             keep = _keep_copy(target, job / f".keep-{target.name}")
+            (job / IMPORT_JOURNAL).write_text(
+                json.dumps(
+                    {
+                        "clip": target.name,
+                        "keep": keep.name if keep else None,
+                        "old_clips": had_old_clips,
+                        "kept_before": sorted(p.name for p in kept_before),
+                    }
+                ),
+                encoding="utf-8",
+            )
         except OSError as exc:
             raise BridgeError(
                 f"Takeforge cannot write in this video's folder ({exc.strerror or exc}). Check "
@@ -1004,6 +1020,7 @@ class ShortsBridge:
             _restore(target, keep, old_clips, kept_before)
             if not had_old_clips and old_clips.is_dir() and not any(old_clips.iterdir()):
                 old_clips.rmdir()  # the legacy step made it for nothing
+            (job / IMPORT_JOURNAL).unlink(missing_ok=True)
 
         failed = BridgeError(
             f"{src.name} could not be used for scene {scene}. Choose the .mp4 Gemini "
@@ -1026,6 +1043,7 @@ class ShortsBridge:
             raise failed
         if keep is not None:
             keep.unlink(missing_ok=True)
+        (job / IMPORT_JOURNAL).unlink(missing_ok=True)
         shutil.rmtree(job / IMPORT_DIR, ignore_errors=True)
         # The UI compares this with the narration: a truncated download imports as a short clip.
         length = float(self._module("ffmpeg_utils").dur(Path(out)) or 0.0)
@@ -1034,6 +1052,38 @@ class ShortsBridge:
             "imported": scene,
             "seconds": round(length, 3) if math.isfinite(length) else 0.0,
         }
+
+    def _recover_import(self, job: Path) -> None:
+        """Put a scene back as it was when its import was killed (Cancel, or the app quit).
+
+        The worker answers one call at a time, so a journal found here belongs to an import
+        that is no longer running. Its clip is restored from the safety copy (or removed if the
+        scene had none, since the import never finished), and the copy the legacy step moved to
+        ``old_clips/`` is dropped."""
+        journal = job / IMPORT_JOURNAL
+        try:
+            info = json.loads(journal.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            for stale in job.glob(".keep-*"):  # killed before the journal was written
+                stale.unlink(missing_ok=True)
+            return
+        except (OSError, ValueError):
+            journal.unlink(missing_ok=True)
+            return
+        try:
+            veo = job / self._module("config").VEO_DIR
+            clip = veo / Path(str(info["clip"])).name
+            keep_name = info.get("keep")
+            keep = job / Path(str(keep_name)).name if keep_name else None
+            old_clips = job / "old_clips"
+            before = {old_clips / Path(str(n)).name for n in info.get("kept_before") or []}
+            if keep is None or keep.is_file():
+                _restore(clip, keep, old_clips, before)
+            if not info.get("old_clips") and old_clips.is_dir() and not any(old_clips.iterdir()):
+                old_clips.rmdir()
+        except (OSError, KeyError, TypeError):
+            pass  # nothing more can be done safely; the journal must not block the next call
+        journal.unlink(missing_ok=True)
 
     def _clip_path(self, job: Path, scene: int) -> Path:
         """Where the legacy ``add_clip`` writes scene ``scene``'s clip (its own naming rule)."""
