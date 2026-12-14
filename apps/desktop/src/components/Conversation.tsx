@@ -30,7 +30,7 @@ import {
   type ToolStatus,
 } from "@/lib/ipc";
 
-const NAMES: Record<CliTool, string> = { claude: "Claude Code", codex: "Codex" };
+const NAMES: Record<CliTool, string> = { claude: "Claude Code", codex: "Codex", antigravity: "Gemini (Antigravity)" };
 const CHOICE_KEY = "takeforge.chat.choice";
 
 /** Asking the tools whether they are signed in starts processes: ask once, then on demand. */
@@ -191,7 +191,7 @@ function Column({ job, title, badge }: Props) {
             <Card.Header>
               <Card.Title>Talk with your own plan</Card.Title>
               <Card.Description>
-                Takeforge runs Claude Code or Codex on this computer. You sign in on their own page; Takeforge
+                Takeforge runs Claude Code, Codex or Gemini (Antigravity) on this computer. You sign in on their own page; Takeforge
                 never sees your password or tokens. For personal use.
               </Card.Description>
             </Card.Header>
@@ -205,7 +205,7 @@ function Column({ job, title, badge }: Props) {
         )}
         {enabled && tools === null && !error && (
           <p className="m-auto flex items-center gap-2 text-muted-foreground">
-            <Spinner size="sm" /> Looking for Claude Code and Codex…
+            <Spinner size="sm" /> Looking for Claude Code, Codex and Gemini…
           </p>
         )}
         {setupNeeded ? (
@@ -299,7 +299,7 @@ function Column({ job, title, badge }: Props) {
                                 )}
                                 <span className="flex flex-col">
                                   {m.label}
-                                  <Menu.Description>{m.note}</Menu.Description>
+                                  {m.note && <Menu.Description>{m.note}</Menu.Description>}
                                 </span>
                               </Menu.Item>
                             ))
@@ -440,6 +440,7 @@ function Setup({
                     : t.signIn === "signedIn"
                       ? "Signed in."
                       : "Installed. It did not say whether it is signed in."}
+              {t.id === "antigravity" && " Google may use conversations to improve its products unless you turn that off in Antigravity."}
             </Card.Description>
           </Card.Header>
           <Card.Content className="flex gap-2">

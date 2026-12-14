@@ -22,8 +22,8 @@ turns a topic into a finished short-form video. Architecture: [docs/ARCHITECTURE
 ## Non-negotiables
 1. **Accuracy first** for generated how-to content; rules live in `packs/` and are enforced by code.
 2. **Provider terms:** API keys (BYOK), local OpenAI-compatible servers, the manual hand-off, or —
-   in personal builds only — the user's own unmodified, signed-in `claude`/`codex` CLI (ADR-0008).
-   The CLI route works as in bycoda: Takeforge starts the user's own `claude`/`codex`, sign-in is the
+   in personal builds only — the user's own unmodified, signed-in `claude`/`codex`/`agy` CLI (ADR-0008).
+   The CLI route works as in bycoda: Takeforge starts the user's own `claude`/`codex`/`agy`, sign-in is the
    CLI's own, and Takeforge asks it only whether it is signed in (status, never its output or
    credentials). See ARCHITECTURE §4.
 3. **Performance:** follow [docs/PERFORMANCE.md](docs/PERFORMANCE.md). Never keep memory or a process
