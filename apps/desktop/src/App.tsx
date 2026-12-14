@@ -10,6 +10,7 @@ import { FilmIcon, PlusIcon, SettingsIcon } from "lucide-react";
 import { NavRail } from "@/components/panelui/nav-rail";
 import { Spinner } from "@/components/panelui/spinner";
 import { LogoMark } from "@/components/Logo";
+import { onAgentChange } from "@/lib/chat";
 import { appInfo, listJobs, type AppInfo, type JobSummary } from "@/lib/ipc";
 import { STEP_BADGE, stageIndex } from "@/lib/jobs";
 import { Library } from "@/screens/Library";
@@ -70,6 +71,25 @@ export default function App() {
     void loadJobs();
   }, [loadJobs]);
 
+  // Bumped when the conversation's tool changes a video, so the stage reads it again.
+  const [revision, setRevision] = useState(0);
+  useEffect(
+    () =>
+      onAgentChange(({ created, topic }) => {
+        setRevision((r) => r + 1);
+        void loadJobs();
+        // A video created from "New video" opens, with the conversation that made it.
+        if (created) {
+          setView((v) =>
+            v.kind === "studio" && v.job === null
+              ? { kind: "studio", screen: "scenario", job: freshJob(created, topic ?? "") }
+              : v,
+          );
+        }
+      }),
+    [loadJobs],
+  );
+
   const toLibrary = () => {
     setView({ kind: "library" });
     void loadJobs();
@@ -100,6 +120,7 @@ export default function App() {
     const job = (view.job && jobs.find((j) => j.path === view.job?.path)) ?? view.job;
     body = (
       <StudioView
+        revision={revision}
         view={{ ...view, job }}
         onScreen={setScreen}
         onOpen={openJob}
@@ -204,10 +225,11 @@ interface StudioViewProps {
   onOpen: (job: JobSummary) => void;
   onBack: () => void;
   onChanged: () => void;
+  revision: number;
 }
 
 /** The studio with the stage content for the open job and screen. */
-function StudioView({ view, onScreen, onOpen, onBack, onChanged }: StudioViewProps) {
+function StudioView({ view, onScreen, onOpen, onBack, onChanged, revision }: StudioViewProps) {
   const { job, screen } = view;
   const title = job ? job.title || job.id : "New video";
 
@@ -228,7 +250,7 @@ function StudioView({ view, onScreen, onOpen, onBack, onChanged }: StudioViewPro
     stage = 1;
     content = (
       <Scenario
-        key={job.path}
+        key={`${job.path}:${revision}`}
         job={job.path}
         title={title}
         onBack={onBack}
@@ -240,7 +262,7 @@ function StudioView({ view, onScreen, onOpen, onBack, onChanged }: StudioViewPro
     stage = 2;
     content = (
       <Quality
-        key={job.path}
+        key={`${job.path}:${revision}`}
         job={job.path}
         title={title}
         onBack={onBack}
@@ -252,7 +274,7 @@ function StudioView({ view, onScreen, onOpen, onBack, onChanged }: StudioViewPro
     stage = 3;
     content = (
       <Cast
-        key={job.path}
+        key={`${job.path}:${revision}`}
         job={job.path}
         title={title}
         onBack={() => onScreen("quality")}
@@ -264,12 +286,12 @@ function StudioView({ view, onScreen, onOpen, onBack, onChanged }: StudioViewPro
     );
   } else if (screen === "voice" || (screen === "job" && job.step === "narration")) {
     stage = 4;
-    content = <Voice key={job.path} job={job.path} clipsDone={job.clipsDone} onChanged={onChanged} onNext={() => onScreen("clips")} />;
+    content = <Voice key={`${job.path}:${revision}`} job={job.path} clipsDone={job.clipsDone} onChanged={onChanged} onNext={() => onScreen("clips")} />;
   } else if (screen === "clips" || (screen === "job" && job.step === "clips")) {
     stage = 5;
     content = (
       <Clips
-        key={job.path}
+        key={`${job.path}:${revision}`}
         job={job.path}
         onChanged={onChanged}
         onVoice={() => onScreen("voice")}
@@ -280,7 +302,7 @@ function StudioView({ view, onScreen, onOpen, onBack, onChanged }: StudioViewPro
     stage = stageIndex(job.step === "done" ? "done" : "assemble");
     content = (
       <Video
-        key={job.path}
+        key={`${job.path}:${revision}`}
         job={job.path}
         onChanged={onChanged}
         onClips={() => onScreen("clips")}

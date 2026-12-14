@@ -15,16 +15,22 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use takeforge_providers::cli::{is_scrubbed_env, is_session_id, CliEvent, CliTool, SignIn};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::{Mutex, Notify};
 
-const INSTRUCTIONS: &str = "You are the writing assistant inside Takeforge, a desktop app that \
-makes short how-to videos. In this version you can only talk: you have no tools and cannot read \
-files, open links or change anything in the app, so never claim you did. When the user wants a \
-text to paste into the app (such as a scenario), give it alone in one fenced code block. Answer \
-in the language the user writes in.";
+use crate::tools::{self, AppHost, Permissions};
+use crate::{bridge, commands};
+
+const INSTRUCTIONS: &str = "You are the assistant inside Takeforge, a desktop app that makes \
+short how-to videos. You cannot read files or open links yourself. Answer in the language the user \
+writes in.";
+
+/// For a tool that has not been given the app's tools.
+const TALK_ONLY: &str = "You can only talk: you cannot change anything in the app, so never claim \
+you did. When the user wants a text to paste into the app (such as a scenario), give it alone in \
+one fenced code block.";
 
 /// Why a chat command failed, in words for the screen.
 #[derive(Debug, thiserror::Error)]
@@ -75,6 +81,9 @@ pub struct Message {
     /// The user pressed Stop.
     #[serde(default)]
     pub stopped: bool,
+    /// What the answer did in the app, in words for the screen.
+    #[serde(default)]
+    pub actions: Vec<String>,
 }
 
 /// The tool's own session and how much of the transcript it has seen.
@@ -134,6 +143,7 @@ pub struct ChatState {
     dir: PathBuf,
     running: Mutex<HashMap<String, Arc<Notify>>>,
     setup: Mutex<Option<Arc<Notify>>>,
+    permissions: Permissions,
 }
 
 impl ChatState {
@@ -143,6 +153,7 @@ impl ChatState {
             dir,
             running: Mutex::default(),
             setup: Mutex::default(),
+            permissions: Permissions::default(),
         }
     }
 
@@ -443,6 +454,13 @@ fn last_line(text: &str) -> String {
         )
 }
 
+/// An unguessable word for one turn's tool server.
+fn token() -> std::io::Result<String> {
+    let mut bytes = [0_u8; 24];
+    getrandom::fill(&mut bytes).map_err(|e| std::io::Error::other(e.to_string()))?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+
 // ---- commands ------------------------------------------------------------
 
 /// Whether the user switched the route on.
@@ -635,10 +653,11 @@ pub async fn chat_send(
         running.insert(message.id.clone(), stop.clone());
     }
     let id = message.id.clone();
-    let result = turn(&chat, &program, message, text, &stop, |piece| {
+    let result = turn(&chat, &program, message, text, &stop, Some(&app), |piece| {
         let _ = app.emit("chat-event", json!({ "id": id, "text": piece }));
     })
     .await;
+    chat.permissions.end_turn(&id);
     chat.running.lock().await.remove(&id);
     Ok(result?)
 }
@@ -649,6 +668,7 @@ async fn turn(
     send: Outgoing,
     text: String,
     stop: &Notify,
+    app: Option<&AppHandle>,
     on_text: impl FnMut(&str),
 ) -> Result<Conversation, ChatError> {
     let mut conversation = chat.load(&send.id)?.unwrap_or_else(|| Conversation {
@@ -667,35 +687,98 @@ async fn turn(
         model: send.model.clone(),
         error: None,
         stopped: false,
+        actions: Vec::new(),
     };
     conversation.messages.push(message(Role::User, text));
     conversation.updated = now();
     chat.save(&conversation)?;
 
-    let instructions = if conversation.context.is_empty() {
-        INSTRUCTIONS.to_string()
-    } else {
-        format!(
-            "{INSTRUCTIONS}\n\nRules of the video being worked on:\n{}",
-            conversation.context
-        )
-    };
+    // The app's tools, where the CLI can take them.
+    let app = app.filter(|_| send.tool.takes_app_tools());
+    let mut instructions = format!(
+        "{INSTRUCTIONS}\n\n{}",
+        if app.is_some() {
+            tools::INSTRUCTIONS
+        } else {
+            TALK_ONLY
+        }
+    );
+    if let Some(video) = conversation
+        .job
+        .as_deref()
+        .and_then(|j| Path::new(j).file_name())
+    {
+        instructions.push_str(&format!(
+            "\n\nThe open video's id is `{}`.",
+            video.to_string_lossy()
+        ));
+    }
+    if !conversation.context.is_empty() {
+        instructions.push_str("\n\nRules of the video being worked on:\n");
+        instructions.push_str(&conversation.context);
+    }
     let name = send.tool.program();
     let session = conversation.sessions.get(name).map(|s| s.id.clone());
+    let exe = match app {
+        Some(_) => Some(std::env::current_exe().map_err(|e| ChatError::Start(name, e))?),
+        None => None,
+    };
+    let exe = exe.as_ref().map(|p| p.to_string_lossy().into_owned());
     let args = send
         .tool
-        .turn_args(&send.model, session.as_deref(), &instructions)
+        .turn_args(
+            &send.model,
+            session.as_deref(),
+            &instructions,
+            exe.as_deref(),
+        )
         .map_err(ChatError::Refused)?;
     let prompt = prompt_for(&conversation, send.tool, &instructions);
-    let cmd = command(program, &args, &chat.workspace()?);
-    let turn = run_turn(send.tool, cmd, &prompt, stop, on_text)
-        .await
-        .map_err(|e| ChatError::Start(name, e))?;
+    let mut cmd = command(program, &args, &chat.workspace()?);
+    let mut log = tools::Log::default();
+    let turn = match app {
+        None => run_turn(send.tool, cmd, &prompt, stop, on_text).await,
+        Some(app) => {
+            // A server of this turn only, reachable with a token only its CLI is given.
+            let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+                .await
+                .map_err(|e| ChatError::Start(name, e))?;
+            let port = listener
+                .local_addr()
+                .map_err(|e| ChatError::Start(name, e))?
+                .port();
+            let token = token().map_err(|e| ChatError::Start(name, e))?;
+            cmd.env(bridge::ENV, format!("{port}:{token}"))
+                // A tool waits for the user's permission and for long builds.
+                .env("MCP_TOOL_TIMEOUT", "3600000")
+                .env("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1");
+            let host = AppHost {
+                app: app.clone(),
+                permissions: &chat.permissions,
+                conversation: send.id.clone(),
+                log: Default::default(),
+            };
+            let turn = tokio::select! {
+                turn = run_turn(send.tool, cmd, &prompt, stop, on_text) => turn,
+                () = tools::serve(listener, &token, &host) => {
+                    Err(std::io::Error::other("the app's tool server stopped"))
+                }
+            };
+            log = host.log.into_inner().unwrap_or_default();
+            turn
+        }
+    }
+    .map_err(|e| ChatError::Start(name, e))?;
+    // A video made from a conversation that had none takes the conversation with it.
+    if conversation.job.is_none() {
+        conversation.job = log.created.take();
+    }
 
     let failed_without_answer = turn.error.is_some() && turn.text.is_empty();
     let mut answer = message(Role::Assistant, turn.text);
     answer.error = turn.error;
     answer.stopped = turn.stopped;
+    answer.actions = log.actions;
     conversation.messages.push(answer);
     conversation.updated = now();
     let lost_session = failed_without_answer
@@ -717,9 +800,22 @@ async fn turn(
     Ok(conversation)
 }
 
-/// Stop the answer being written; what arrived stays.
+/// The user's answer to a tool's permission question.
 #[tauri::command]
-pub async fn chat_stop(chat: State<'_, ChatState>, id: String) -> Result<(), String> {
+pub fn chat_permission(chat: State<'_, ChatState>, id: String, request: u64, allow: bool) {
+    chat.permissions.answer(&id, request, allow);
+}
+
+/// Stop the answer being written; what arrived stays. A long step a tool started is cancelled.
+#[tauri::command]
+pub async fn chat_stop(
+    app: AppHandle,
+    chat: State<'_, ChatState>,
+    id: String,
+) -> Result<(), String> {
+    if chat.permissions.long_step(&id) {
+        commands::cancel_job(app.state());
+    }
     if let Some(stop) = chat.running.lock().await.get(&id) {
         stop.notify_one();
     }
@@ -758,6 +854,7 @@ mod tests {
             model: String::new(),
             error: None,
             stopped: false,
+            actions: Vec::new(),
         }
     }
 

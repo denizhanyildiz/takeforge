@@ -1,0 +1,7 @@
+{
+  "name": "takeforge",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix apps/desktop run tauri dev"
+  }
+}

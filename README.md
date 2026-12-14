@@ -20,7 +20,7 @@ macOS (Apple Silicon) and Windows. Tauri 2 + Rust core, React + PanelUI UI, on-d
 ## Develop
 ```bash
 npm --prefix apps/desktop ci
-npm --prefix apps/desktop run tauri dev      # opens the app with hot reload
+npm run dev                                   # opens the app with hot reload
 ```
 ```bash
 cd workers/media && python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]" && .venv/bin/pytest -q

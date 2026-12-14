@@ -81,6 +81,13 @@ model proxy, and sharing entitlements. Route 4 therefore also covers `agy`, unde
 guardrails, with every acting tool denied by session settings. The Gemini CLI stays excluded.
 Google may use interactions to improve its products unless the user turns that off.
 
+### Amendment 2026-12-14 (TF-00016): the app's tools
+Claude Code turns get the Takeforge MCP server and nothing else (`--tools ""`,
+`--strict-mcp-config`). Because `--safe-mode` would also disable MCP, such turns use
+`--setting-sources=` and `--disable-slash-commands` with auto memory off, so the user's hooks,
+rules and skills stay out. The CLI's own permission prompt is bypassed for these tools only
+(`--allowedTools mcp__takeforge`); Takeforge asks the user itself, inside the app.
+
 ## Consequences
 - Matches the user's vision: conversation-driven, subscription-backed, local-only possible.
 - MCP moves from M4 to the front (Takeforge as an MCP **server** for the agent first; hosting

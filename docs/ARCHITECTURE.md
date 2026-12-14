@@ -101,7 +101,7 @@ Therefore the app ships **four ways to use a model** (route 4 added by ADR-0008,
    zero API cost. This is how today's Veo flow already works (one new chat per scene).
 
 4. **CLI session (personal builds only)** — Takeforge starts the user's own unmodified `claude`
-   (Claude Code) or `codex` CLI in its documented non-interactive mode and renders the conversation
+   (Claude Code), `codex` or `agy` (Antigravity) CLI in its documented non-interactive mode and renders the conversation
    in its UI; the user signs in through the CLI's own login. Takeforge never touches the CLI's
    credentials. Behind a Cargo feature that is off in any build given to other people. Guardrails
    and the research behind it: ADR-0008.
@@ -110,6 +110,10 @@ Therefore the app ships **four ways to use a model** (route 4 added by ADR-0008,
 claude.ai login to other users, the Gemini CLI (its terms forbid third-party use), or browser
 automation of chat sites. Anthropic *linked billing* (OAuth for Console API orgs) is the candidate
 route if Takeforge is ever distributed.
+
+Claude Code turns are also given Takeforge's own tools: the CLI starts
+`takeforge-desktop --mcp-bridge`, which carries bytes to a server that lives in the app for that
+turn (loopback, one-time token). Every change is asked for in the app; cast approval every time.
 
 ### Adapter interface (Rust)
 ```rust

@@ -101,6 +101,12 @@ impl CliTool {
         self != CliTool::Claude
     }
 
+    /// Whether this tool can be given the app's tools (TF-00016). Codex and Antigravity only
+    /// talk for now.
+    pub fn takes_app_tools(self) -> bool {
+        self == CliTool::Claude
+    }
+
     /// What goes to standard input for `prompt`.
     pub fn stdin(self, prompt: &str) -> String {
         match self {
@@ -119,6 +125,7 @@ impl CliTool {
         model: &str,
         session: Option<&str>,
         instructions: &str,
+        app_tools: Option<&str>,
     ) -> Result<Vec<String>, &'static str> {
         if !self.accepts_model(model) {
             return Err("unknown model");
@@ -135,15 +142,36 @@ impl CliTool {
                     "stream-json",
                     "--verbose",
                     "--include-partial-messages",
-                    "--safe-mode",
                     "--strict-mcp-config",
                     "--tools",
                     "",
+                ]);
+                match app_tools {
+                    // `--safe-mode` would also switch MCP off, so the user's own settings,
+                    // commands and memory are left out one by one instead.
+                    Some(server) => {
+                        let config = serde_json::json!({ "mcpServers": { "takeforge": {
+                            "command": server,
+                            "args": ["--mcp-bridge"],
+                            "env": { "TAKEFORGE_BRIDGE": "${TAKEFORGE_BRIDGE}" },
+                        }}});
+                        args.extend(text(&[
+                            "--setting-sources=",
+                            "--disable-slash-commands",
+                            "--mcp-config",
+                            &config.to_string(),
+                            "--allowedTools",
+                            "mcp__takeforge",
+                        ]));
+                    }
+                    None => args.push("--safe-mode".into()),
+                }
+                args.extend(text(&[
                     "--model",
                     model,
                     "--append-system-prompt",
                     instructions,
-                ]);
+                ]));
                 if let Some(id) = session {
                     args.extend(text(&["--resume", id]));
                 }
@@ -419,7 +447,7 @@ mod tests {
     #[test]
     fn claude_turns_have_no_tools_and_resume_by_id() {
         let args = CliTool::Claude
-            .turn_args("sonnet", Some("1fbb-e88c"), "be brief")
+            .turn_args("sonnet", Some("1fbb-e88c"), "be brief", None)
             .expect("args");
         let tools = args.iter().position(|a| a == "--tools").expect("--tools");
         assert_eq!(args[tools + 1], "");
@@ -429,9 +457,30 @@ mod tests {
     }
 
     #[test]
+    fn app_tools_are_the_only_tools_claude_gets() {
+        let args = CliTool::Claude
+            .turn_args("opus", None, "", Some("/Applications/Takeforge"))
+            .expect("args");
+        let tools = args.iter().position(|a| a == "--tools").expect("--tools");
+        assert_eq!(args[tools + 1], "");
+        assert!(args.contains(&"--strict-mcp-config".to_string()));
+        assert!(args.contains(&"--setting-sources=".to_string()));
+        assert!(args
+            .windows(2)
+            .any(|w| w == ["--allowedTools", "mcp__takeforge"]));
+        let at = args
+            .iter()
+            .position(|a| a == "--mcp-config")
+            .expect("config");
+        let config: Value = serde_json::from_str(&args[at + 1]).expect("json");
+        assert_eq!(config["mcpServers"]["takeforge"]["args"][0], "--mcp-bridge");
+        assert!(!args.iter().any(|a| a.contains("dangerously")));
+    }
+
+    #[test]
     fn codex_turns_are_read_only_and_read_the_prompt_from_stdin() {
         let args = CliTool::Codex
-            .turn_args("", Some("abc-1"), "")
+            .turn_args("", Some("abc-1"), "", None)
             .expect("args");
         assert!(args.windows(2).any(|w| w == ["--sandbox", "read-only"]));
         assert!(args.windows(2).any(|w| w == ["resume", "abc-1"]));
@@ -440,9 +489,11 @@ mod tests {
 
     #[test]
     fn models_and_session_ids_cannot_smuggle_arguments() {
-        assert!(CliTool::Claude.turn_args("--debug", None, "").is_err());
         assert!(CliTool::Claude
-            .turn_args("opus", Some("--dangerously-skip-permissions"), "")
+            .turn_args("--debug", None, "", None)
+            .is_err());
+        assert!(CliTool::Claude
+            .turn_args("opus", Some("--dangerously-skip-permissions"), "", None)
             .is_err());
         assert!(!is_session_id("a b"));
     }
@@ -517,7 +568,7 @@ mod tests {
     fn antigravity_runs_with_every_acting_tool_denied() {
         let t = CliTool::Antigravity;
         let args = t
-            .turn_args("gemini-4-hydrogen-high", Some("133f-1594"), "")
+            .turn_args("gemini-4-hydrogen-high", Some("133f-1594"), "", None)
             .expect("args");
         let settings = args
             .iter()
@@ -531,7 +582,7 @@ mod tests {
                 .is_some_and(|d| d.iter().any(|r| r == &rule)));
         }
         assert!(!args.iter().any(|a| a.contains("dangerously")));
-        assert!(t.turn_args("--prompt", None, "").is_err());
+        assert!(t.turn_args("--prompt", None, "", None).is_err());
         assert_eq!(
             t.stdin("a \"b\"\nc"),
             "{\"event\":\"user\",\"message\":{\"content\":\"a \\\"b\\\"\\nc\"}}\n"

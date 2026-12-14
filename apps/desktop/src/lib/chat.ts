@@ -5,7 +5,17 @@
  */
 import { useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { chatLoad, chatSend, chatStop, scenarioPrompt, type CliTool, type Conversation } from "@/lib/ipc";
+import {
+  chatLoad,
+  chatPermission,
+  chatSend,
+  chatStop,
+  scenarioPrompt,
+  type AgentChange,
+  type CliTool,
+  type Conversation,
+  type Permission,
+} from "@/lib/ipc";
 
 export interface Choice {
   tool: CliTool;
@@ -21,6 +31,10 @@ export interface ChatState {
   partial: string;
   /** Messages written while busy, sent one after another. */
   queue: string[];
+  /** What the answer being written has done in the app. */
+  actions: string[];
+  /** Permission questions waiting for the user, oldest first. */
+  asking: Permission[];
   /** A send that never reached the tool. */
   failure: string | null;
 }
@@ -35,6 +49,8 @@ const fresh = (): ChatState => ({
   pending: null,
   partial: "",
   queue: [],
+  actions: [],
+  asking: [],
   failure: null,
 });
 
@@ -47,66 +63,101 @@ function get(key: string): ChatState {
   return state;
 }
 
-/** Change the entry holding conversation `id`, if the user has not moved on from it. */
-function update(key: string, id: string, change: (s: ChatState) => Partial<ChatState>) {
-  const state = states.get(key);
-  if (!state || state.id !== id) return;
+/** Where conversation `id` is now, if the user has not moved on from it. */
+function keyOf(id: string): string | undefined {
+  for (const [key, state] of states) if (state.id === id) return key;
+}
+
+/** Change the entry holding conversation `id`. */
+function update(id: string, change: (s: ChatState) => Partial<ChatState>) {
+  const key = keyOf(id);
+  if (key === undefined) return;
+  const state = get(key);
   states.set(key, { ...state, ...change(state) });
   listeners.forEach((l) => l());
+}
+
+const changeListeners = new Set<(change: AgentChange) => void>();
+
+/** Hear when a tool changed a video, so the screens can show it. */
+export function onAgentChange(listener: (change: AgentChange) => void): () => void {
+  changeListeners.add(listener);
+  return () => changeListeners.delete(listener);
 }
 
 function ensureListening() {
   if (listening) return;
   listening = true;
-  void listen<{ id: string; text: string }>("chat-event", ({ payload }) => {
-    for (const [key, state] of states) {
-      if (state.id === payload.id && state.pending !== null) {
-        update(key, payload.id, (s) => ({ partial: s.partial + payload.text }));
-      }
-    }
-  }).catch(() => {
+  const failed = () => {
     listening = false; // not in the Tauri window: no events
-  });
+  };
+  listen<{ id: string; text: string }>("chat-event", ({ payload }) => {
+    update(payload.id, (s) => (s.pending === null ? {} : { partial: s.partial + payload.text }));
+  }).catch(failed);
+  listen<{ id: string; text: string }>("chat-action", ({ payload }) => {
+    update(payload.id, (s) => ({ actions: [...s.actions, payload.text] }));
+  }).catch(failed);
+  listen<Permission>("chat-permission", ({ payload }) => {
+    update(payload.id, (s) => ({ asking: [...s.asking, payload] }));
+  }).catch(failed);
+  listen<AgentChange>("agent-changed", ({ payload }) => {
+    // A video made from a conversation about no video takes the conversation with it.
+    const key = keyOf(payload.id);
+    if (payload.created && key === "") {
+      states.set(payload.created, get(""));
+      states.delete("");
+      listeners.forEach((l) => l());
+    }
+    changeListeners.forEach((l) => l(payload));
+  }).catch(failed);
 }
 
-async function deliver(key: string, id: string, job: string | null, text: string, choice: Choice) {
-  update(key, id, () => ({ pending: text, partial: "", failure: null }));
+async function deliver(id: string, text: string, choice: Choice) {
+  update(id, () => ({ pending: text, partial: "", actions: [], failure: null }));
   try {
+    // The video may have changed hands since the message was written.
+    const job = keyOf(id) || null;
     // A conversation that begins on a video carries that video's writing rules.
     const context =
-      job && !get(key).conversation
+      job && !get(job).conversation
         ? await scenarioPrompt(job).then((r) => r.prompt, () => null)
         : null;
     const conversation = await chatSend({ id, job, ...choice, text, context });
-    update(key, id, () => ({ conversation, pending: null, partial: "" }));
+    update(id, () => ({ conversation, pending: null, partial: "", actions: [], asking: [] }));
     const answer = conversation.messages.at(-1);
     // After a failure or Stop the queued messages wait for the user.
+    const key = keyOf(id);
+    if (key === undefined || answer?.error || answer?.stopped) return;
     const [next, ...rest] = get(key).queue;
-    if (next !== undefined && get(key).id === id && !answer?.error && !answer?.stopped) {
-      update(key, id, () => ({ queue: rest }));
-      void deliver(key, id, job, next, choice);
+    if (next !== undefined) {
+      update(id, () => ({ queue: rest }));
+      void deliver(id, next, choice);
     }
   } catch (e) {
-    update(key, id, () => ({ pending: null, partial: "", failure: String(e) }));
+    update(id, () => ({ pending: null, partial: "", actions: [], asking: [], failure: String(e) }));
   }
 }
 
 /** Send now, or queue behind the answer being written. */
 export function send(job: string | null, text: string, choice: Choice) {
   ensureListening();
-  const key = job ?? "";
-  const state = get(key);
-  if (state.pending !== null) update(key, state.id, (s) => ({ queue: [...s.queue, text] }));
-  else void deliver(key, state.id, job, text, choice);
+  const state = get(job ?? "");
+  if (state.pending !== null) update(state.id, (s) => ({ queue: [...s.queue, text] }));
+  else void deliver(state.id, text, choice);
 }
 
 export function unqueue(job: string | null, index: number) {
-  const key = job ?? "";
-  update(key, get(key).id, (s) => ({ queue: s.queue.filter((_, i) => i !== index) }));
+  update(get(job ?? "").id, (s) => ({ queue: s.queue.filter((_, i) => i !== index) }));
 }
 
 export function stop(job: string | null) {
   void chatStop(get(job ?? "").id);
+}
+
+/** Answer the oldest permission question. */
+export function decide(permission: Permission, allow: boolean) {
+  update(permission.id, (s) => ({ asking: s.asking.filter((p) => p.request !== permission.request) }));
+  void chatPermission(permission.id, permission.request, allow);
 }
 
 export function startNew(job: string | null) {
