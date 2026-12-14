@@ -58,6 +58,8 @@ export interface JobSummary {
   thumbnail: string | null;
   /** Final video, once the job is done. */
   video: string | null;
+  /** The user marked the finished video published on YouTube. */
+  published: boolean;
 }
 
 /** Mirrors `JobsList` in `src-tauri/src/commands.rs`. */
@@ -281,6 +283,25 @@ export interface VideoStage {
 export const videoStage = (job: string) => invoke<VideoStage>("video", { job });
 /** Build the video (a long job: a few minutes; Cancel stops it and keeps the previous one). */
 export const assembleJob = (job: string) => invoke<VideoStage>("assemble_job", { job });
+
+/** Mirrors the result of `shorts.upload`: what to paste into YouTube. */
+export interface UploadText {
+  job: string;
+  /** The build wrote the upload text. */
+  ready: boolean;
+  title: string;
+  description: string;
+  hashtags: string;
+  thumbnails: string[];
+  /** Set when the user marked the video published: when, and its link if they gave one. */
+  published: { at: string; url: string | null } | null;
+}
+
+export const uploadText = (job: string) => invoke<UploadText>("upload_text", { job });
+/** Mark published (with an optional YouTube link) or take the mark back. */
+export const savePublished = (job: string, published: boolean, url?: string) =>
+  invoke<UploadText>("save_published", { job, published, url: url ?? null });
+export const openYoutubeStudio = () => invoke<void>("open_youtube_studio");
 
 /** Shots of a downloaded clip (a long job: FFmpeg runs, Cancel stops it). */
 export const clipSegments = (job: string, src: string) =>

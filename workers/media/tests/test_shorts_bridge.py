@@ -1389,3 +1389,111 @@ def test_assemble_refuses_when_the_script_changed(all_clips):
     (job / "timing.json").write_text(json.dumps({"scene_durations": [1.0, 1.0]}))
     with pytest.raises(BridgeError, match="Make the narration again"):
         bridge.assemble({"job": str(job), "record_topic": False})
+
+
+def test_a_build_killed_before_the_old_video_was_set_aside_keeps_it(all_clips):
+    """Tester note 67: the marker is written first; the old video must survive a kill there."""
+    bridge, job, _ = all_clips
+    bridge.assemble({"job": str(job), "record_topic": False})
+    (job / ".assembling.json").write_text(json.dumps({"moved": True}))
+    assert bridge.video({"job": str(job)})["video"]
+    assert (job / "video.mp4").read_text() == "final video"
+
+
+def test_a_killed_first_build_leaves_no_video(all_clips):
+    bridge, job, _ = all_clips
+    (job / ".assembling.json").write_text(json.dumps({"moved": False}))
+    (job / "video.mp4").write_text("half")
+    assert bridge.video({"job": str(job)})["video"] is None
+    assert not (job / ".assembling.json").exists()
+
+
+def test_a_missing_narration_recording_is_not_ready(all_clips):
+    """Tester note 70."""
+    bridge, job, _ = all_clips
+    (job / "narration.wav").unlink()
+    stage = bridge.video({"job": str(job)})
+    assert stage["narrated"] is False and stage["ready"] is False
+    with pytest.raises(BridgeError, match="Make the narration first"):
+        bridge.assemble({"job": str(job), "record_topic": False})
+
+
+def test_an_unexpected_step_error_still_keeps_the_previous_video(all_clips, monkeypatch):
+    """Tester note 72: a KeyError from a legacy step gives the plain message too."""
+    bridge, job, _ = all_clips
+    bridge.assemble({"job": str(job), "record_topic": False})
+
+    def broken(_job, _data, _parts):
+        raise KeyError("thumbnail")
+
+    monkeypatch.setattr(bridge._module("thumbnails"), "make_thumbnails", broken)
+    with pytest.raises(BridgeError, match="stopped at making the thumbnails"):
+        bridge.assemble({"job": str(job), "record_topic": False})
+    assert (job / "video.mp4").read_text() == "final video"
+    assert not (job / ".assembling.json").exists()
+
+
+# ---- upload (TF-00021) ----------------------------------------------------------------------
+
+
+def test_upload_text_is_split_into_the_fields_youtube_asks_for():
+    from takeforge_worker.shorts_bridge import parse_upload_text
+
+    text = (
+        "TITLE:\nHow to Froth Milk #shorts #coffee\n\nDESCRIPTION:\nLine one.\nLine two.\n\n"
+        "#shorts #howto #coffee\n"
+    )
+    assert parse_upload_text(text) == {
+        "title": "How to Froth Milk #shorts #coffee",
+        "description": "Line one.\nLine two.",
+        "hashtags": "#shorts #howto #coffee",
+    }
+    assert parse_upload_text("garbage") == {"title": "", "description": "", "hashtags": ""}
+
+
+def test_upload_before_the_build_is_not_ready(prepared):
+    bridge, job, _ = prepared
+    result = bridge.upload({"job": str(job)})
+    assert result["ready"] is False and result["published"] is None
+
+
+def test_mark_published_with_and_without_a_link(all_clips):
+    bridge, job, _ = all_clips
+    with pytest.raises(BridgeError, match="Build the video first"):
+        bridge.save_published({"job": str(job), "published": True})
+    bridge.assemble({"job": str(job), "record_topic": False})
+    upload = bridge.upload({"job": str(job)})
+    assert upload["ready"] and upload["title"] == "How to Poach an Egg" and upload["thumbnails"]
+    done = bridge.save_published(
+        {"job": str(job), "published": True, "url": "https://youtube.com/shorts/abcDEF12345"}
+    )
+    assert done["published"]["url"] == "https://youtube.com/shorts/abcDEF12345"
+    assert done["published"]["at"]
+    plain = bridge.save_published({"job": str(job), "published": True, "url": ""})
+    assert plain["published"]["url"] is None
+    undone = bridge.save_published({"job": str(job), "published": False})
+    assert undone["published"] is None and not (job / "published.json").exists()
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://youtube.com/shorts/abcDEF12345",
+        "https://evil.example/shorts/abcDEF12345",
+        "https://youtube.com.evil.example/shorts/abcDEF12345",
+        "javascript:alert(1)",
+        "https://youtube.com/shorts/abc DEF",
+    ],
+)
+def test_mark_published_refuses_links_that_are_not_youtube(all_clips, url):
+    bridge, job, _ = all_clips
+    bridge.assemble({"job": str(job), "record_topic": False})
+    with pytest.raises(BridgeError, match="not a YouTube link"):
+        bridge.save_published({"job": str(job), "published": True, "url": url})
+    assert not (job / "published.json").exists()
+
+
+def test_a_damaged_published_file_reads_as_not_published(all_clips):
+    bridge, job, _ = all_clips
+    (job / "published.json").write_text("[1, 2]")
+    assert bridge.upload({"job": str(job)})["published"] is None

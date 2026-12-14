@@ -85,6 +85,9 @@ fn main() {
             commands::add_clip,
             commands::video,
             commands::assemble_job,
+            commands::upload_text,
+            commands::save_published,
+            commands::open_youtube_studio,
             commands::open_gemini,
             commands::cancel_job,
         ])

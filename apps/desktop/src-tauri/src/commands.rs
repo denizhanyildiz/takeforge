@@ -292,6 +292,47 @@ pub async fn assemble_job(
     .await
 }
 
+/// The upload text of a built video (`shorts.upload`: title, description, hashtags,
+/// thumbnails, published state; light).
+#[tauri::command]
+pub async fn upload_text(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job: PathBuf,
+) -> Result<Value, String> {
+    call_worker(&app, &state, "shorts.upload", json!({ "job": job })).await
+}
+
+/// Mark the video published on YouTube (with its link, optional) or take the mark back
+/// (`shorts.save_published`; the worker checks the link is a YouTube one).
+#[tauri::command]
+pub async fn save_published(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job: PathBuf,
+    published: bool,
+    url: Option<String>,
+) -> Result<Value, String> {
+    call_worker(
+        &app,
+        &state,
+        "shorts.save_published",
+        json!({ "job": job, "published": published, "url": url }),
+    )
+    .await
+}
+
+/// Fixed YouTube Studio upload page opened by the Video stage ("Open YouTube Studio").
+const YOUTUBE_STUDIO_URL: &str = "https://studio.youtube.com/";
+
+/// Open YouTube Studio in the user's default browser, where they upload the video themselves
+/// (the app never signs in to or automates YouTube).
+#[tauri::command]
+pub fn open_youtube_studio() -> Result<(), String> {
+    open_url(YOUTUBE_STUDIO_URL)
+        .map_err(|e| format!("Could not open YouTube Studio in your browser: {e}"))
+}
+
 /// Fixed Gemini web app URL opened by the Clips stage ("Open Gemini").
 const GEMINI_URL: &str = "https://gemini.google.com/app";
 

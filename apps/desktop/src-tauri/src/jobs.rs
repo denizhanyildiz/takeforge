@@ -64,6 +64,8 @@ pub struct JobSummary {
     pub thumbnail: Option<PathBuf>,
     /// Final video, once the job is done.
     pub video: Option<PathBuf>,
+    /// The user marked the finished video as published on YouTube (`published.json`).
+    pub published: bool,
 }
 
 /// Cover pictures the legacy pipeline may write, in order of preference.
@@ -164,6 +166,7 @@ pub fn summarize(dir: &Path, clip_dir: &str) -> Option<JobSummary> {
         clips_done,
         clips_total,
         thumbnail,
+        published: video.is_some() && dir.join("published.json").is_file(),
         video,
     })
 }
@@ -299,8 +302,12 @@ mod tests {
         assert_eq!(step(&d), Step::Assemble);
         touch(d.join("video.mp4"));
         assert_eq!(step(&d), Step::Done);
+        touch(d.join("published.json"));
+        let s = summarize(&d, DEFAULT_CLIP_DIR).expect("summary");
+        assert!(s.published, "a done video marked published");
         touch(d.join(".assembling.json"));
         assert_eq!(step(&d), Step::Assemble, "a half-written video is not done");
+        assert!(!summarize(&d, DEFAULT_CLIP_DIR).expect("summary").published);
         let _ = std::fs::remove_dir_all(root);
     }
 

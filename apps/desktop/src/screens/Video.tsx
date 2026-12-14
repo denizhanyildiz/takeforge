@@ -18,6 +18,7 @@ import { Spinner } from "@/components/panelui/spinner";
 import { Steps } from "@/components/panelui/steps";
 import { ErrorText } from "@/components/ScreenHeader";
 import { Loading } from "@/screens/Studio";
+import { Upload } from "@/screens/Upload";
 import { assembleJob, CANCELLED, cancelJob, fileUrl, revealJob, videoStage, type VideoStage } from "@/lib/ipc";
 import { runHeavy, takeFailure, useHeavyRun, type HeavyRun } from "@/lib/heavy";
 
@@ -102,6 +103,7 @@ export default function Video({ job, onChanged, onClips, onVoice }: Props) {
         onChanged();
       })
       .catch((e) => {
+        onChanged(); // the library shows the step the worker left the job at
         if (!open.current) return; // the next Video screen for this job shows it
         if (String(e) === CANCELLED) setCancelled(true);
         else {
@@ -221,21 +223,7 @@ export default function Video({ job, onChanged, onClips, onVoice }: Props) {
         onError={() => setError("This video could not be played here. Use Show in Finder to open it.")}
       />
 
-      {data.thumbnails.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-medium">Thumbnails</h3>
-          <div className="flex flex-wrap gap-3">
-            {data.thumbnails.map((path, i) => (
-              <img
-                key={path}
-                src={`${fileUrl(path)}?v=${data.modified ?? 0}`}
-                alt={`Thumbnail ${i + 1}`}
-                className="h-40 rounded-lg border bg-muted object-cover"
-              />
-            ))}
-          </div>
-        </div>
-      )}
+      <Upload job={job} version={data.modified} onChanged={onChanged} />
     </div>
   );
 }
