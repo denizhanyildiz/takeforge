@@ -197,6 +197,30 @@ def _as_dict(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def whole_number(value: Any, what: str, example: str) -> int:
+    """``value`` as a whole number of 1 or more, else a plain ``BridgeError``.
+
+    JSON gives ints, floats or strings; ``True``, ``2.7``, ``1e999`` and ``0`` are refused
+    rather than read as 1, 2, an overflow or "the default"."""
+    number: int | None = None
+    if isinstance(value, int) and not isinstance(value, bool):
+        number = value
+    elif isinstance(value, float) and math.isfinite(value) and value.is_integer():
+        number = int(value)
+    elif isinstance(value, str) and value.strip().isdigit():
+        number = int(value.strip())
+    if number is None or number < 1:
+        raise BridgeError(f"{what} must be a whole number of 1 or more, e.g. {example}.")
+    return number
+
+
+def _seconds(value: Any) -> float | None:
+    """A length in seconds from ``veo_brief.json``, or None when it is not a usable number."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+        return value
+    return None
+
+
 def narration_lines(data: dict[str, Any]) -> list[str]:
     """The words the narration reads, scene by scene, then the outro."""
     scenes = data.get("scenes")
@@ -351,10 +375,7 @@ class ShortsBridge:
             self.server.notify("progress", {"job": str(job), "stage": stage, "state": "finished"})
 
     def _scene_number(self, params: dict[str, Any]) -> int:
-        try:
-            return int(self._require(params, "scene"))
-        except (TypeError, ValueError) as exc:
-            raise BridgeError("Scene must be a number, e.g. 1.") from exc
+        return whole_number(self._require(params, "scene"), "Scene", "1")
 
     # ---- light methods ---------------------------------------------------
     def health(self, _params: dict[str, Any]) -> dict[str, Any]:
@@ -782,14 +803,23 @@ class ShortsBridge:
         data = self._spoken(job, self._read_scenario_file(job))
         pipeline, brief, config = (self._module(m) for m in ("pipeline", "brief", "config"))
         topic = data.get("topic") or data.get("title") or job.name
-        scenes = pipeline._full_scenes(data, topic)
+        damaged = BridgeError(
+            "The script of this video (scenario.json) is damaged, so its clip cards cannot be "
+            "built. Fix the script and make the narration again."
+        )
+        if not isinstance(data.get("scenes"), list):
+            raise damaged
+        try:
+            scenes = pipeline._full_scenes(data, topic)
+        except (AttributeError, TypeError, ValueError, KeyError) as exc:
+            raise damaged from exc
         bible = _as_dict(data.get("visual_bible"))
         veo_name = Path(str(info.get("veo_dir") or config.VEO_DIR)).name
         veo_dir = job / (veo_name if veo_name not in ("", ".", "..") else config.VEO_DIR)
         cards = []
         for i, (scene, clip) in enumerate(zip(scenes, planned, strict=False), 1):
             scene = _as_dict(scene)
-            target = clip.get("target_veo_s")
+            target = _seconds(clip.get("target_veo_s"))
             path = veo_dir / Path(str(clip["file"])).name
             cards.append(
                 {
@@ -801,7 +831,7 @@ class ShortsBridge:
                     else f"Step {i - 1}",
                     "file": path.name,
                     "narration": str(scene.get("narration") or ""),
-                    "seconds": clip.get("narration_s"),
+                    "seconds": _seconds(clip.get("narration_s")),
                     "target": target,
                     "prompt": brief.veo_full_prompt(
                         scene.get("veo_prompt") or scene.get("image_prompt"),
@@ -825,12 +855,18 @@ class ShortsBridge:
             "cards": cards,
         }
 
-    def _source(self, params: dict[str, Any]) -> Path:
-        """The dropped or chosen file, checked to be a readable video."""
+    def _source(self, params: dict[str, Any]) -> tuple[Path, float]:
+        """The dropped or chosen file and its length, checked to be a video FFmpeg can read."""
         src = Path(str(self._require(params, "src"))).expanduser()
         if not src.is_file():
             raise BridgeError(f"File not found: {src}")
-        return src
+        length = float(self._module("ffmpeg_utils").dur(src) or 0.0)
+        if not (math.isfinite(length) and length > 0):
+            raise BridgeError(
+                f"{src.name} is not a video Takeforge can read. Choose the .mp4 file Gemini "
+                "downloaded."
+            )
+        return src, length
 
     def _scene_of(self, job: Path, params: dict[str, Any]) -> int:
         """The 1-based scene number of the request, checked against this video's clip list."""
@@ -845,18 +881,17 @@ class ShortsBridge:
         make one preview frame per shot in ``<job>/.import/``, so the user can pick the shot
         when Gemini joined several scenes into one file."""
         job = self._job(params)
-        src = self._source(params)
+        if not self.clips({"job": str(job)})["ready"]:
+            raise BridgeError("Make the narration first: the clip cards come from it.")
+        src, total = self._source(params)
         ff = self._module("ffmpeg_utils")
-        total = float(ff.dur(src) or 0.0)
-        if total <= 0:
-            raise BridgeError(
-                f"{src.name} is not a video Takeforge can read. Choose the .mp4 file Gemini "
-                "downloaded."
-            )
         cuts = [c for c in ff.scene_cuts(src) if 0.5 < c < total - 0.5]
         bounds = [0.0, *cuts, total]
         previews = job / IMPORT_DIR
-        shutil.rmtree(previews, ignore_errors=True)
+        if previews.is_dir() and not previews.is_symlink():
+            shutil.rmtree(previews, ignore_errors=True)
+        else:
+            previews.unlink(missing_ok=True)
         previews.mkdir()
         segments = []
         for n, (start, end) in enumerate(itertools.pairwise(bounds), 1):
@@ -896,24 +931,43 @@ class ShortsBridge:
         updated Clips stage.
         """
         job = self._job(params)
-        src = self._source(params)
+        src, _ = self._source(params)
         scene = self._scene_of(job, params)
         segment = params.get("segment")
         if segment is not None:
-            try:
-                segment = int(segment)
-            except (TypeError, ValueError) as exc:
-                raise BridgeError("Shot must be a number, e.g. 2.") from exc
-        out = self._run_stage(
-            job, "add_clip", self._module("pipeline").add_clip, job, src, scene, segment
+            segment = whole_number(segment, "Shot", "2")
+        card = self.clips({"job": str(job)})["cards"][scene - 1]
+        target = job / self._module("config").VEO_DIR / card["file"]
+        old_clips = job / "old_clips"
+        kept_before = set(old_clips.glob("*")) if old_clips.is_dir() else set()
+        failed = BridgeError(
+            f"{src.name} could not be used for scene {scene}. Choose the .mp4 Gemini "
+            "downloaded and try again."
         )
-        if out is None:
-            raise BridgeError(
-                f"{src.name} could not be used for scene {scene}. Choose the .mp4 Gemini "
-                "downloaded and try again."
+        try:
+            out = self._run_stage(
+                job, "add_clip", self._module("pipeline").add_clip, job, src, scene, segment
             )
+        except RuntimeError as exc:  # FFmpeg refused the file
+            self._put_back(target, old_clips, kept_before)
+            raise failed from exc
+        if out is None:
+            self._put_back(target, old_clips, kept_before)
+            raise failed
         shutil.rmtree(job / IMPORT_DIR, ignore_errors=True)
         return {**self.clips({"job": str(job)}), "imported": scene}
+
+    @staticmethod
+    def _put_back(target: Path, old_clips: Path, kept_before: set[Path]) -> None:
+        """Undo a failed import: drop a half-written clip and move the scene's previous clip
+        back from ``old_clips/``, where the legacy ``add_clip`` put it before running FFmpeg."""
+        target.unlink(missing_ok=True)
+        moved = sorted(
+            (p for p in old_clips.glob(f"{target.stem}_*") if p not in kept_before),
+            key=lambda p: p.stat().st_mtime,
+        )
+        if moved:
+            moved[-1].rename(target)
 
     def assemble(self, params: dict[str, Any]) -> dict[str, Any]:
         """Final video, thumbnails and upload text."""

@@ -47,3 +47,5 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-12 17:06 | TF-00032 | released | #45 | Tester (fresh subagent) passed on afffdcd: full suite (Rust 28, desktop tsc+vite, Python worker 57 incl. legacy), diff review, #44 and notes 23, 26–28 verified.
 - 2026-12-12 17:06 | TF-00033 | released | (this PR) | Docs: record TF-00032 release; next free TF-00034.
 - 2026-12-12 17:11 | TF-00018 | in review | (this PR) | Clip cards stage (shorts.clips, open_gemini, Clips UI with copy fallback and new-chat reminder); worker clip_segments/add_clip prep for TF-00019.
+- 2026-12-14 18:40 | TF-00018 | failed | #47 | Tester (fresh subagent) on de34c35: suite green, real pipeline (8 cards, prompts = BRIEF.md 8/8, 8-shot split, imports), but issue #48 (non-video import loses the scene's clip). Notes 35–40.
+- 2026-12-14 18:55 | TF-00034 | in review | (this PR) | Fixes #48 and notes 35–38 (39 accepted, 40 for TF-00019).
