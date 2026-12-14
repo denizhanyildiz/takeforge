@@ -15,6 +15,9 @@ export interface HeavyRun {
   kind: string;
   /** Latest stage the worker reported as started, if any. */
   stage: string | null;
+  /** Within a stage that goes item by item (assembly's `fit`): which one, of how many. */
+  index?: number;
+  total?: number;
   /** `Date.now()` when it began, for the elapsed-time readout. */
   startedAt: number;
 }
@@ -36,7 +39,7 @@ function ensureListening() {
   listening = true;
   void listen<WorkerProgress>("worker-progress", ({ payload }) => {
     if (current && payload.job === current.job && payload.state === "started") {
-      set({ ...current, stage: payload.stage });
+      set({ ...current, stage: payload.stage, index: payload.index, total: payload.total });
     }
   }).catch(() => {
     listening = false; // not in the Tauri window (e.g. a browser preview): no progress events

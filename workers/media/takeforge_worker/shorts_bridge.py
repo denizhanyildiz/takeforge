@@ -25,6 +25,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import wave
 from pathlib import Path
 from typing import Any
@@ -61,6 +62,20 @@ NARRATION_LINES = "narration_lines.json"
 
 #: Preview frames of a dropped clip's shots live here until the clip is imported.
 IMPORT_DIR = ".import"
+
+#: Written while a video is being built; a killed build is undone by the next call.
+ASSEMBLY_MARKER = ".assembling.json"
+#: The video built before, kept until the new one is complete.
+PREVIOUS_VIDEO = ".video-previous.mp4"
+#: What each build step is called in messages.
+ASSEMBLY_STEPS = {
+    "fit": "fitting the clips",
+    "join": "joining the clips",
+    "subtitles": "making the subtitles",
+    "mix": "mixing the sound",
+    "thumbnails": "making the thumbnails",
+    "upload_text": "writing the upload text",
+}
 
 #: Written while a clip import runs; found by the next call when that import was killed
 #: (Cancel stops the worker and its FFmpeg), so the scene can be put back as it was.
@@ -267,6 +282,15 @@ def _same_bytes(a: Path, b: Path) -> bool:
                 return True
 
 
+def _last_line(exc: BaseException) -> str:
+    """The useful end of an error: FFmpeg errors end with the line that says what failed."""
+    lines = [line.strip() for line in str(exc).splitlines() if line.strip()]
+    text = lines[-1] if lines else exc.__class__.__name__
+    if isinstance(exc, ImportError):
+        text = f"a part of the video engine is missing ({exc.name or text})"
+    return text[:300]
+
+
 def _seconds(value: Any) -> float | None:
     """A length in seconds from ``veo_brief.json``, or None when it is not a usable number."""
     if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
@@ -336,6 +360,7 @@ class ShortsBridge:
             "clips",
             "clip_segments",
             "add_clip",
+            "video",
             "assemble",
         ):
             server.method(f"shorts.{name}")(getattr(self, name))
@@ -1119,21 +1144,172 @@ class ShortsBridge:
         file_name = name(scene) if callable(name) else f"{scene:02d}.mp4"
         return job / self._module("config").VEO_DIR / Path(str(file_name)).name
 
+    # ---- video (TF-00020) -------------------------------------------------
+    def video(self, params: dict[str, Any]) -> dict[str, Any]:
+        """The Video stage: whether every clip is in, what is missing, and the built video.
+
+        ``stale`` is true when a clip or the narration changed after the video was built.
+        """
+        job = self._job(params)
+        self._recover_import(job)
+        self._recover_assembly(job)
+        stage = self._clips(job)
+        missing = [
+            {"index": c["index"], "label": c["label"]} for c in stage["cards"] if not c["clip"]
+        ]
+        video = job / "video.mp4"
+        built = video.is_file()
+        result: dict[str, Any] = {
+            "job": str(job),
+            "narrated": stage["ready"],
+            "ready": stage["ready"] and stage["total"] > 0 and not missing,
+            "missing": missing,
+            "video": str(video) if built else None,
+            "modified": round(video.stat().st_mtime, 3) if built else None,
+            "duration": 0.0,
+            "stale": False,
+            "thumbnails": sorted(str(p) for p in job.glob("thumbnail_*.png")) if built else [],
+            "upload_text": str(job / "youtube.txt") if (job / "youtube.txt").is_file() else None,
+        }
+        if built:
+            length = float(self._module("ffmpeg_utils").dur(video) or 0.0)
+            result["duration"] = round(length, 3) if math.isfinite(length) else 0.0
+            built_at = video.stat().st_mtime
+            inputs = [Path(c["clip"]) for c in stage["cards"] if c["clip"]]
+            inputs.append(job / "narration.wav")
+            result["stale"] = any(p.is_file() and p.stat().st_mtime > built_at + 1 for p in inputs)
+        return result
+
+    def _recover_assembly(self, job: Path) -> None:
+        """Undo a build that was killed (Cancel, or the app quit): its half-written
+        ``video.mp4`` goes, and the video built before it comes back."""
+        marker = job / ASSEMBLY_MARKER
+        if not marker.exists():
+            return
+        (job / "video.mp4").unlink(missing_ok=True)
+        previous = job / PREVIOUS_VIDEO
+        if previous.is_file():
+            os.replace(previous, job / "video.mp4")
+        if marker.is_dir() and not marker.is_symlink():
+            shutil.rmtree(marker, ignore_errors=True)
+        else:
+            marker.unlink(missing_ok=True)
+
+    def _progress(self, job: Path, stage: str, **extra: Any) -> None:
+        self.server.notify(
+            "progress", {"job": str(job), "stage": stage, "state": "started", **extra}
+        )
+
     def assemble(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Final video, thumbnails and upload text."""
+        """Build ``video.mp4``: fit every clip to its narration, join them, subtitles (Whisper),
+        mix narration and music, thumbnails and the upload text. Returns the Video stage.
+
+        Replays the legacy ``pipeline.assemble`` step by step (it opens a Finder window and
+        prints progress bars). Progress: ``fit`` per scene (``index``/``total``), ``join``,
+        ``subtitles``, ``mix``, ``thumbnails``, ``upload_text``. The video built before stays
+        until the new one is complete; a killed build is undone by the next call.
+        ``record_topic`` (default true) adds the topic to the pipeline's log of made videos.
+        """
         job = self._job(params)
         self._recover_import(job)  # never assemble a half-written clip of a killed import
-        result = self._run_stage(
-            job,
-            "assemble",
-            self._module("pipeline").assemble,
-            job,
-            allow_missing=bool(params.get("allow_missing")),
+        self._recover_assembly(job)
+        stage = self._clips(job)
+        if not stage["ready"]:
+            raise BridgeError("Make the narration first (Voice stage); the video is built on it.")
+        missing = [f"{c['index']} · {c['label']}" for c in stage["cards"] if not c["clip"]]
+        if missing:
+            raise BridgeError(
+                "Clips are missing for: " + ", ".join(missing) + ". Import them on the Clips stage."
+            )
+        data = self._scenario(job)
+        topic = data.get("topic") or data.get("title") or job.name
+        try:
+            durations = scene_durations(
+                json.loads((job / "timing.json").read_text(encoding="utf-8"))
+            )
+        except (OSError, ValueError, TypeError, OverflowError) as exc:
+            raise BridgeError(
+                "The narration files of this video cannot be read. Make the narration again."
+            ) from exc
+        pipeline, render, brief, ff = (
+            self._module(m) for m in ("pipeline", "render", "brief", "ffmpeg_utils")
         )
-        video = job / "video.mp4"
-        return {
-            "ok": bool(result) and video.is_file(),
-            "video": str(video),
-            "thumbnails": sorted(str(p) for p in job.glob("thumbnail_*.png")),
-            "upload_text": str(job / "youtube.txt"),
-        }
+        scenes = pipeline._full_scenes(data, topic)
+        if len(durations) != len(scenes):
+            raise BridgeError(
+                "The script changed after the narration was made. Make the narration again."
+            )
+
+        video, previous, marker = job / "video.mp4", job / PREVIOUS_VIDEO, job / ASSEMBLY_MARKER
+        marker.write_text(json.dumps({"started": time.time()}), encoding="utf-8")
+        if video.is_file():
+            os.replace(video, previous)
+        current = "fit"
+        try:
+            veo = job / self._module("config").VEO_DIR
+            (job / "scenes").mkdir(exist_ok=True)
+            parts = []
+            for i, (scene, length) in enumerate(zip(scenes, durations, strict=True), 1):
+                self._progress(job, "fit", index=i, total=len(scenes))
+                scene = _as_dict(scene)
+                out = job / "scenes" / brief.clip_name(i)
+                render.fit_clip(
+                    veo / brief.clip_name(i),
+                    length,
+                    out,
+                    start=scene.get("clip_start") or 0.0,
+                    speed=scene.get("clip_speed") or 1.0,
+                )
+                if i == len(scenes):
+                    render.cta_banner(out)  # "LIKE & SUBSCRIBE" on the outro
+                parts.append(out)
+            current = "join"
+            self._progress(job, current)
+            (job / "concat_list.txt").write_text(
+                "".join(f"file 'scenes/{p.name}'\n" for p in parts), encoding="utf-8"
+            )
+            ff.ffmpeg(
+                [
+                    "-f",
+                    "concat",
+                    "-safe",
+                    "0",
+                    "-i",
+                    "concat_list.txt",
+                    "-c",
+                    "copy",
+                    "video_raw.mp4",
+                ],
+                cwd=job,
+            )
+            current = "subtitles"
+            self._progress(job, current)
+            self._module("subtitles").make_subs(job)
+            current = "mix"
+            self._progress(job, current)
+            self._module("mux").mux(job)
+            if not video.is_file():
+                raise RuntimeError("FFmpeg did not write video.mp4")
+            current = "thumbnails"
+            self._progress(job, current)
+            self._module("thumbnails").make_thumbnails(job, data, parts)
+            current = "upload_text"
+            self._progress(job, current)
+            self._module("youtube").write_youtube(job, data)
+        except (RuntimeError, OSError, ImportError, ValueError) as exc:
+            video.unlink(missing_ok=True)
+            if previous.is_file():
+                os.replace(previous, video)
+            marker.unlink(missing_ok=True)
+            raise BridgeError(
+                f"Building the video stopped at {ASSEMBLY_STEPS.get(current, current)}: "
+                f"{_last_line(exc)}"
+            ) from exc
+        previous.unlink(missing_ok=True)
+        marker.unlink(missing_ok=True)
+        if params.get("record_topic", True):
+            try:
+                self._module("topics").append_topic(topic, data.get("title"))
+            except Exception as exc:
+                print(f"warning: topic log not updated: {exc}", file=sys.stderr)
+        return self.video({"job": str(job)})

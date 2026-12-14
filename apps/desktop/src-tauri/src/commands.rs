@@ -259,6 +259,39 @@ pub async fn add_clip(
     .await
 }
 
+/// The Video stage (`shorts.video`): missing clips, and the built video if there is one (light).
+#[tauri::command]
+pub async fn video(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job: PathBuf,
+) -> Result<Value, String> {
+    call_worker(&app, &state, "shorts.video", json!({ "job": job })).await
+}
+
+/// Build `video.mp4` from the clips and the narration (`shorts.assemble`: fit, join, Whisper
+/// subtitles, mix, thumbnails, upload text; a few minutes). Holds the heavy-job permit;
+/// progress arrives as `worker-progress` events and `cancel_job` stops it with its FFmpeg.
+#[tauri::command]
+pub async fn assemble_job(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    lock: State<'_, HeavyJobLock>,
+    job: PathBuf,
+) -> Result<Value, String> {
+    let _permit = lock
+        .try_acquire(HeavyJobKind::MediaAssembly)
+        .ok_or_else(|| BUSY.to_owned())?;
+    state.worker.begin_long_job();
+    call_worker(
+        &app,
+        &state,
+        "shorts.assemble",
+        json!({ "job": job, "record_topic": true }),
+    )
+    .await
+}
+
 /// Fixed Gemini web app URL opened by the Clips stage ("Open Gemini").
 const GEMINI_URL: &str = "https://gemini.google.com/app";
 

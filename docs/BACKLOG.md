@@ -28,8 +28,8 @@ From TF-00018 on, "screen" means a card or stage panel of the studio (ADR-0008).
 |---|---|---|
 | TF-00011 | Voice stage — make the narration and brief from the app (`shorts.prepare`, replayed step by step so no Finder window opens; gates reported in plain words), progress by part and elapsed time, cancel (worker killed), timeline with scenes over the waveform, per-scene playback, stale warning when the script changed afterwards (`shorts.narration`). | Prepare runs from the app with visible progress and cancel (terminate worker); audio plays; released. |
 | TF-00018 | Clip cards — per-scene full Veo prompt with Copy, target length, filename, persistent "NEW Gemini chat per scene" hint, optional open-in-browser link (never automated). | All cards render from `veo_brief.json`; copy works in the app window; released. |
-| TF-00019 | Clip import — drag & drop onto scene cards (or Choose file), auto-split of merged Gemini videos with a frame per shot to pick from (`shorts.clip_segments` / `shorts.add_clip`); warns when a clip is shorter than its narration. | Clips import without a terminal; missing scenes highlighted; in review (TF-00019). |
-| TF-00020 | Assemble & preview — progress per stage, built-in player (`shorts.assemble`); result appears in the library. | Final `video.mp4` plays in the app; released. |
+| TF-00019 | Clip import — drag & drop onto scene cards (or Choose file), auto-split of merged Gemini videos with a frame per shot to pick from (`shorts.clip_segments` / `shorts.add_clip`); warns when a clip is shorter than its narration. | Clips import without a terminal; missing scenes highlighted; released (TF-00019 + fixes TF-00036/37). |
+| TF-00020 | Build & preview — Video stage: build `video.mp4` in the worker step by step (fit per scene, join, Whisper subtitles, mix, thumbnails, upload text) with real progress, Cancel that keeps the previous video, built-in player and thumbnails; the library opens finished jobs here. | Final `video.mp4` plays in the app; in review (TF-00020). |
 | TF-00021 | Upload text — title, description, hashtags, both thumbnails, copy buttons, mark as published (topic log). | Upload text copyable; published flag written; released. |
 | TF-00022 | Local model route in the conversation: OpenAI-compatible localhost provider (Ollama / LM Studio), auto-detected, with tool calling against the Takeforge MCP tools. | A scenario can be written by a local model from the chat and saved through the same validation; released. |
 | TF-00023 | M1 acceptance: produce one real Short end to end inside the app by conversation (user makes the clips in Gemini); record findings. | A Short exists that was made without a terminal; issues filed for anything that blocked. |
@@ -70,6 +70,17 @@ cast answer).
 - Issue #48 (a file FFmpeg refuses cost the scene its clip) — fixed in TF-00034: non-videos are
   refused before anything moves; if FFmpeg still fails, the half-written clip is removed and the
   previous clip moved back from `old_clips/`.
+
+### Notes from the TF-00037 tester (62–66)
+62. A hand-made folder named `.importing.json` makes imports fail with the "cannot write" remedy,
+    which points the wrong way. Accepted (only by hand).
+63. The "finished before Cancel" notice skips the short-clip warning. Accepted.
+64. The after-Cancel re-check compares with the card loaded before the import; a clip changed
+    outside the app meanwhile could read as "finished". Accepted.
+65. The note-57 fallback ignores an `old_clips` entry overwritten within the same second (legacy
+    naming). Accepted.
+66. Damaged-journal and kill-between-unlinks cases are verified by the tester, not by unit tests.
+    Accepted (covered by `test_a_damaged_journal_never_blocks_the_stage` for the journal part).
 
 ### Notes from the TF-00036 tester (56–61)
 56. ~~A folder named `.importing.json` blocked the stage~~ — ignored (TF-00037).

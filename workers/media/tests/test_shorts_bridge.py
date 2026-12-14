@@ -266,6 +266,40 @@ FAKE_LEGACY = {
         "    out.write_text(json.dumps({'from': src.name, 'segment': segment or shots}))\n"
         "    return out\n"
     ),
+    # Assembly steps: each writes its file; FAIL_AT names one to fail like FFmpeg does.
+    "render.py": (
+        "import os\n"
+        "def fit_clip(src, dur_s, out, start=0.0, speed=1.0):\n"
+        "    if os.environ.get('FAIL_AT') == 'fit':\n"
+        "        raise RuntimeError('FFmpeg error:\\nInvalid data found when processing input')\n"
+        "    out.write_text(f'{src.name}:{dur_s}')\n"
+        "def cta_banner(clip):\n"
+        "    clip.write_text(clip.read_text() + '+cta')\n"
+    ),
+    "subtitles.py": (
+        "import os\n"
+        "def make_subs(job):\n"
+        "    if os.environ.get('FAIL_AT') == 'subtitles':\n"
+        "        raise ImportError('No module named mlx_whisper', name='mlx_whisper')\n"
+        "    (job / 'subtitles.ass').write_text('ass')\n"
+    ),
+    "mux.py": (
+        "import os\n"
+        "def mux(job):\n"
+        "    (job / 'video.mp4').write_text('half')\n"
+        "    if os.environ.get('FAIL_AT') == 'mix':\n"
+        "        raise RuntimeError('FFmpeg error:\\nConversion failed!')\n"
+        "    (job / 'video.mp4').write_text('final video')\n"
+    ),
+    "thumbnails.py": (
+        "def make_thumbnails(job, data, scene_clips):\n"
+        "    (job / 'thumbnail_1.png').write_text('png')\n"
+    ),
+    "youtube.py": (
+        "def write_youtube(job, data):\n"
+        "    (job / 'youtube.txt').write_text('TITLE:\\n' + data.get('title', ''))\n"
+    ),
+    "topics.py": ("LOGGED = []\ndef append_topic(topic, title=None):\n    LOGGED.append(topic)\n"),
     # Fake media: a "video" is a JSON file with its length and hard cuts.
     "ffmpeg_utils.py": (
         "import json\n"
@@ -277,7 +311,8 @@ FAKE_LEGACY = {
         "def scene_cuts(p):\n"
         "    return json.loads(open(p).read()).get('cuts', [])\n"
         "def ffmpeg(args, cwd=None):\n"
-        "    open(args[-1], 'w').write('jpg')\n"
+        "    import os\n"
+        "    open(os.path.join(cwd or '.', args[-1]), 'w').write('media')\n"
     ),
     # Writes a real 16-bit WAV (one tone burst per scene, 0.5 s each) like Kokoro would.
     "tts.py": (
@@ -1241,20 +1276,116 @@ def test_a_missing_safety_copy_takes_the_moved_clip_back(prepared):
     assert (job / "veo_clips" / "03.mp4").read_text() == before
 
 
-def test_assemble_first_undoes_a_killed_import(prepared, monkeypatch):
+def test_assemble_first_undoes_a_killed_import(all_clips):
     """Tester note 59: never assemble a half-written clip."""
-    bridge, job, downloads = prepared
-    bridge.add_clip({"job": str(job), "src": str(_video(downloads, "a.mp4", 5.0)), "scene": 3})
+    bridge, job, _ = all_clips
     before = (job / "veo_clips" / "03.mp4").read_text()
     _killed_import(job, 3, finished=False)
-    seen = {}
+    bridge.assemble({"job": str(job), "record_topic": False})
+    assert (job / "veo_clips" / "03.mp4").read_text() == before
+    assert not (job / ".importing.json").exists()
+
+
+@pytest.fixture
+def all_clips(prepared):
+    bridge, job, downloads = prepared
+    for scene in range(1, 5):
+        src = _video(downloads, f"s{scene}.mp4", 5.0)
+        bridge.add_clip({"job": str(job), "src": str(src), "scene": scene})
+    return bridge, job, downloads
+
+
+def test_video_stage_lists_missing_clips(prepared):
+    bridge, job, downloads = prepared
+    bridge.add_clip({"job": str(job), "src": str(_video(downloads, "a.mp4", 5.0)), "scene": 1})
+    stage = bridge.video({"job": str(job)})
+    assert stage["narrated"] and not stage["ready"] and stage["video"] is None
+    assert [m["index"] for m in stage["missing"]] == [2, 3, 4]
+    with pytest.raises(BridgeError, match=r"Clips are missing for: 2 · Step 1, 3 · Step 2, 4"):
+        bridge.assemble({"job": str(job), "record_topic": False})
+
+
+def test_assemble_builds_the_video_and_reports_each_step(all_clips, monkeypatch):
+    bridge, job, _ = all_clips
+    steps = []
     monkeypatch.setattr(
-        bridge._module("pipeline"),
-        "assemble",
-        lambda j, allow_missing=False: seen.setdefault(
-            "clip", (j / "veo_clips" / "03.mp4").read_text()
-        ),
-        raising=False,
+        bridge.server, "notify", lambda method, p: steps.append((p["stage"], p.get("index")))
     )
+    stage = bridge.assemble({"job": str(job), "record_topic": False})
+    assert (job / "video.mp4").read_text() == "final video"
+    assert stage["ready"] and stage["video"] == str(job / "video.mp4") and not stage["stale"]
+    assert stage["thumbnails"] and stage["upload_text"]
+    assert (job / "scenes" / "04.mp4").read_text().endswith("+cta"), "the outro gets the banner"
+    assert [s for s in steps if s[0] == "fit"] == [("fit", 1), ("fit", 2), ("fit", 3), ("fit", 4)]
+    assert [s[0] for s in steps if s[0] != "fit"] == [
+        "join",
+        "subtitles",
+        "mix",
+        "thumbnails",
+        "upload_text",
+    ]
+    assert not (job / ".assembling.json").exists() and not (job / ".video-previous.mp4").exists()
+    assert bridge._module("topics").LOGGED == []
+
+
+def test_assemble_records_the_topic_by_default(all_clips):
+    bridge, job, _ = all_clips
     bridge.assemble({"job": str(job)})
-    assert seen["clip"] == before
+    assert bridge._module("topics").LOGGED[-1] == "How to poach an egg"
+
+
+@pytest.mark.parametrize(
+    ("step", "message"),
+    [
+        ("fit", "stopped at fitting the clips: Invalid data found"),
+        ("subtitles", "stopped at making the subtitles: a part of the video engine is missing"),
+        ("mix", "stopped at mixing the sound: Conversion failed!"),
+    ],
+)
+def test_a_failed_build_keeps_the_previous_video(all_clips, monkeypatch, step, message):
+    bridge, job, _ = all_clips
+    bridge.assemble({"job": str(job), "record_topic": False})
+    monkeypatch.setenv("FAIL_AT", step)
+    with pytest.raises(BridgeError, match=message):
+        bridge.assemble({"job": str(job), "record_topic": False})
+    assert (job / "video.mp4").read_text() == "final video"
+    assert not (job / ".assembling.json").exists() and not (job / ".video-previous.mp4").exists()
+
+
+def test_a_failed_first_build_leaves_no_video(all_clips, monkeypatch):
+    bridge, job, _ = all_clips
+    monkeypatch.setenv("FAIL_AT", "mix")
+    with pytest.raises(BridgeError):
+        bridge.assemble({"job": str(job), "record_topic": False})
+    assert not (job / "video.mp4").exists()
+
+
+def test_a_killed_build_is_undone_by_the_next_call(all_clips):
+    """Cancel kills the worker mid-build: the half-written video must never count as done."""
+    bridge, job, _ = all_clips
+    bridge.assemble({"job": str(job), "record_topic": False})
+    import os as _os
+
+    _os.replace(job / "video.mp4", job / ".video-previous.mp4")
+    (job / ".assembling.json").write_text("{}")
+    (job / "video.mp4").write_text("half")
+    stage = bridge.video({"job": str(job)})
+    assert (job / "video.mp4").read_text() == "final video" and stage["video"]
+    assert not (job / ".assembling.json").exists()
+
+
+def test_video_is_stale_after_a_clip_changes(all_clips):
+    bridge, job, _ = all_clips
+    bridge.assemble({"job": str(job), "record_topic": False})
+    import os as _os
+
+    old = (job / "video.mp4").stat().st_mtime - 10
+    _os.utime(job / "video.mp4", (old, old))
+    assert bridge.video({"job": str(job)})["stale"] is True
+
+
+def test_assemble_refuses_when_the_script_changed(all_clips):
+    bridge, job, _ = all_clips
+    (job / "timing.json").write_text(json.dumps({"scene_durations": [1.0, 1.0]}))
+    with pytest.raises(BridgeError, match="Make the narration again"):
+        bridge.assemble({"job": str(job), "record_topic": False})
