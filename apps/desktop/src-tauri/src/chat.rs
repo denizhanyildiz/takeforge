@@ -1,4 +1,4 @@
-//! The conversation with the user's own `claude` / `codex` (TF-00015, ADR-0008 route 4).
+//! The conversation with the user's own `claude`, `codex` or `agy` (ADR-0008 route 4).
 //!
 //! Purpose: find, sign in to and run the CLI, one process per turn, and keep the conversations.
 //! Ownership: the CLI keeps its own sign-in and session files; Takeforge keeps only the
@@ -124,9 +124,9 @@ pub struct ToolStatus {
 /// One entry of the model picker.
 #[derive(Serialize)]
 pub struct ModelChoice {
-    value: &'static str,
-    label: &'static str,
-    note: &'static str,
+    value: String,
+    label: String,
+    note: String,
 }
 
 /// Managed state. Holds no process: each turn starts its own.
@@ -222,8 +222,8 @@ fn prompt_for(conversation: &Conversation, tool: CliTool, instructions: &str) ->
     let seen = session.map_or(0, |s| s.seen.min(earlier.len()));
     let text = conversation.messages.last().map_or("", |m| m.text.as_str());
     let mut prompt = String::new();
-    // Codex has no flag for instructions: they open its session.
-    if tool == CliTool::Codex && session.is_none() {
+    // Without a flag for instructions, they open the tool's session.
+    if tool.instructions_in_prompt() && session.is_none() {
         prompt.push_str(instructions);
         prompt.push_str("\n\n");
     }
@@ -380,7 +380,7 @@ async fn run_turn(
     let input = async {
         if let Some(mut stdin) = stdin {
             // A tool that already gave up closes the pipe; its output says why.
-            let _ = stdin.write_all(prompt.as_bytes()).await;
+            let _ = stdin.write_all(tool.stdin(prompt).as_bytes()).await;
             let _ = stdin.shutdown().await;
         }
     };
@@ -401,6 +401,12 @@ async fn run_turn(
                         let piece = format!("{gap}{text}");
                         turn.text.push_str(&piece);
                         on_text(&piece);
+                    }
+                    CliEvent::Final(text) => {
+                        if turn.text.is_empty() {
+                            turn.text.push_str(&text);
+                            on_text(&text);
+                        }
                     }
                     CliEvent::Done(error) => {
                         done = true;
@@ -486,16 +492,43 @@ pub async fn chat_tools(chat: State<'_, ChatState>) -> Result<Vec<ToolStatus>, S
             }
             None => SignIn::Unknown,
         };
+        // The account's own model list, where the tool gives one.
+        let mut listed = Vec::new();
+        if let (Some(program), Some(args), SignIn::SignedIn) =
+            (&program, tool.models_args(), sign_in)
+        {
+            let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+            let never = Notify::new();
+            if let Ok(Some((true, out, _))) = run_to_end(
+                command(program, &args, &cwd),
+                &never,
+                Duration::from_secs(15),
+            )
+            .await
+            {
+                listed = CliTool::parse_models(&out);
+            }
+        }
+        let models = tool
+            .models()
+            .iter()
+            .map(|&(value, label, note)| ModelChoice {
+                value: value.into(),
+                label: label.into(),
+                note: note.into(),
+            })
+            .chain(listed.into_iter().map(|(value, label)| ModelChoice {
+                value,
+                label,
+                note: String::new(),
+            }))
+            .collect();
         tools.push(ToolStatus {
             id: tool,
             installed: program.is_some(),
             sign_in,
             can_install: tool.installer(cfg!(windows)).is_some(),
-            models: tool
-                .models()
-                .iter()
-                .map(|&(value, label, note)| ModelChoice { value, label, note })
-                .collect(),
+            models,
         });
     }
     Ok(tools)

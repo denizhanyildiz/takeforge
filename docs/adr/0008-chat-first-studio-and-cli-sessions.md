@@ -73,6 +73,14 @@ UI work follows a written design system (tokens, components, motion) and is prod
 a dedicated UI-designer agent defined in the repository. Every new screen is prototyped and approved
 by the user before it is coded.
 
+### Amendment 2026-12-14 (TF-00042): Gemini through the Antigravity CLI
+The user asked for Gemini in the conversation. Google's Antigravity terms (§6) and FAQ, read on
+this date, permit running the **unmodified** `agy` in headless mode and behind a third-party UI;
+they forbid using its sign-in inside other software, modifying the runtime, using it as a raw
+model proxy, and sharing entitlements. Route 4 therefore also covers `agy`, under the same
+guardrails, with every acting tool denied by session settings. The Gemini CLI stays excluded.
+Google may use interactions to improve its products unless the user turns that off.
+
 ## Consequences
 - Matches the user's vision: conversation-driven, subscription-backed, local-only possible.
 - MCP moves from M4 to the front (Takeforge as an MCP **server** for the agent first; hosting

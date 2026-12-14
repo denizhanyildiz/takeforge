@@ -1,5 +1,5 @@
-//! The personal CLI route (ADR-0008 route 4): how the user's own, unmodified `claude` / `codex`
-//! is started and how its JSON output is read.
+//! The personal CLI route (ADR-0008 route 4): how the user's own, unmodified `claude`, `codex` or
+//! `agy` (Antigravity, for Gemini) is started and how its JSON output is read.
 //!
 //! Purpose: the pure half of the route (arguments, event parsing, environment rules); the desktop
 //! shell owns the child processes. Invariants: nothing here opens a CLI's files or keychain
@@ -17,6 +17,8 @@ pub enum CliTool {
     Claude,
     /// OpenAI Codex.
     Codex,
+    /// Google's Antigravity CLI (Gemini).
+    Antigravity,
 }
 
 /// Whether a tool says it is signed in. Its output is never kept or shown.
@@ -40,19 +42,22 @@ pub enum CliEvent {
     Delta(String),
     /// A whole message of the answer (tools that do not stream pieces).
     Message(String),
+    /// The whole answer repeated at the end; used only if no pieces arrived.
+    Final(String),
     /// The turn ended, with the tool's error message if it failed.
     Done(Option<String>),
 }
 
 impl CliTool {
     /// All tools, in the order the UI lists them.
-    pub const ALL: [CliTool; 2] = [CliTool::Claude, CliTool::Codex];
+    pub const ALL: [CliTool; 3] = [CliTool::Claude, CliTool::Codex, CliTool::Antigravity];
 
     /// Name of the executable.
     pub fn program(self) -> &'static str {
         match self {
             CliTool::Claude => "claude",
             CliTool::Codex => "codex",
+            CliTool::Antigravity => "agy",
         }
     }
 
@@ -65,6 +70,45 @@ impl CliTool {
                 ("haiku", "Haiku", "Fastest"),
             ],
             CliTool::Codex => &[("", "Codex default", "The model set in Codex")],
+            // Antigravity's own list depends on the account: see `parse_models`.
+            CliTool::Antigravity => &[("", "Gemini default", "The model set in Antigravity")],
+        }
+    }
+
+    /// Arguments that list the account's models, for tools that offer a list.
+    pub fn models_args(self) -> Option<&'static [&'static str]> {
+        (self == CliTool::Antigravity).then_some(&["models"])
+    }
+
+    /// Read that list: `id<TAB>name` per line; anything else is ignored.
+    pub fn parse_models(stdout: &str) -> Vec<(String, String)> {
+        stdout
+            .lines()
+            .filter_map(|line| line.split_once('\t'))
+            .map(|(id, name)| (id.trim().to_string(), name.trim().to_string()))
+            .filter(|(id, name)| is_model_id(id) && !name.is_empty())
+            .collect()
+    }
+
+    /// Whether `model` may be passed to the tool.
+    fn accepts_model(self, model: &str) -> bool {
+        self.models().iter().any(|(value, ..)| *value == model)
+            || (self == CliTool::Antigravity && is_model_id(model))
+    }
+
+    /// Whether the instructions are sent at the start of a session (no flag takes them).
+    pub fn instructions_in_prompt(self) -> bool {
+        self != CliTool::Claude
+    }
+
+    /// What goes to standard input for `prompt`.
+    pub fn stdin(self, prompt: &str) -> String {
+        match self {
+            CliTool::Antigravity => format!(
+                "{}\n",
+                serde_json::json!({ "event": "user", "message": { "content": prompt } })
+            ),
+            _ => prompt.to_string(),
         }
     }
 
@@ -76,7 +120,7 @@ impl CliTool {
         session: Option<&str>,
         instructions: &str,
     ) -> Result<Vec<String>, &'static str> {
-        if !self.models().iter().any(|(value, ..)| *value == model) {
+        if !self.accepts_model(model) {
             return Err("unknown model");
         }
         if session.is_some_and(|s| !is_session_id(s)) {
@@ -122,6 +166,25 @@ impl CliTool {
                 args.push("-".into());
                 args
             }
+            CliTool::Antigravity => {
+                let mut args = text(&[
+                    "--input-format",
+                    "stream-json",
+                    "--output-format",
+                    "stream-json",
+                    "--sandbox",
+                    "--disable-slash-commands",
+                    "--settings",
+                    AGY_DENY,
+                ]);
+                if !model.is_empty() {
+                    args.extend(text(&["--model", model]));
+                }
+                if let Some(id) = session {
+                    args.extend(text(&["--conversation", id]));
+                }
+                args
+            }
         })
     }
 
@@ -134,6 +197,7 @@ impl CliTool {
         match self {
             CliTool::Claude => claude_event(kind, &v),
             CliTool::Codex => codex_event(kind, &v),
+            CliTool::Antigravity => agy_event(&v),
         }
     }
 
@@ -142,6 +206,7 @@ impl CliTool {
         match self {
             CliTool::Claude => &["auth", "status", "--json"],
             CliTool::Codex => &["login", "status"],
+            CliTool::Antigravity => &["login", "--status"],
         }
     }
 
@@ -156,6 +221,9 @@ impl CliTool {
                 Some(false) => SignIn::SignedOut,
                 _ => SignIn::Unknown,
             },
+            // Only the exit code is read: the output names the account.
+            CliTool::Antigravity if success => SignIn::SignedIn,
+            CliTool::Antigravity => SignIn::SignedOut,
             CliTool::Codex => {
                 let mut lines = stdout.lines().chain(stderr.lines()).map(str::trim);
                 if lines
@@ -176,7 +244,7 @@ impl CliTool {
     pub fn login_args(self) -> &'static [&'static str] {
         match self {
             CliTool::Claude => &["auth", "login"],
-            CliTool::Codex => &["login"],
+            CliTool::Codex | CliTool::Antigravity => &["login"],
         }
     }
 
@@ -199,6 +267,17 @@ impl CliTool {
                 "set -o pipefail; curl -fsSL https://chatgpt.com/codex/install.sh | sh",
             )),
             (CliTool::Codex, true) => None,
+            (CliTool::Antigravity, false) => Some(shell(
+                "set -o pipefail; curl -fsSL https://antigravity.google/cli/install.sh | bash",
+            )),
+            (CliTool::Antigravity, true) => Some((
+                "powershell",
+                vec![
+                    "-NoProfile",
+                    "-Command",
+                    "irm https://antigravity.google/cli/install.ps1 | iex",
+                ],
+            )),
         }
     }
 }
@@ -256,6 +335,54 @@ fn codex_event(kind: &str, v: &Value) -> Vec<CliEvent> {
     }
 }
 
+/// Session settings for Antigravity: every acting tool is denied (deny wins over the user's
+/// own allow rules), so in this version the model only talks.
+const AGY_DENY: &str = r#"{"permissions":{"deny":["command(*)","write_file(*)","read_file(*)","read_url(*)","mcp(*)"]}}"#;
+
+fn agy_event(v: &Value) -> Vec<CliEvent> {
+    match v["event"].as_str().unwrap_or_default() {
+        "init" => v["conversation_id"]
+            .as_str()
+            .map(|id| CliEvent::Session(id.into()))
+            .into_iter()
+            .collect(),
+        "step_update" if v["step_update"]["step_type"] == "agent_response" => v["step_update"]
+            ["text_delta"]
+            .as_str()
+            .map(|t| CliEvent::Delta(t.into()))
+            .into_iter()
+            .collect(),
+        "result" => {
+            let result = &v["result"];
+            let error = (result["status"] != "SUCCESS").then(|| {
+                result["error"]
+                    .as_str()
+                    .filter(|e| !e.is_empty())
+                    .unwrap_or("the request failed")
+                    .to_string()
+            });
+            // The whole answer, in case no pieces came before it.
+            result["response"]
+                .as_str()
+                .filter(|r| !r.is_empty())
+                .map(|r| CliEvent::Final(r.into()))
+                .into_iter()
+                .chain([CliEvent::Done(error)])
+                .collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn is_model_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 128
+        && !id.starts_with('-')
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_'))
+}
+
 /// Session ids are passed back as arguments: letters, digits and dashes only, never a flag.
 pub fn is_session_id(id: &str) -> bool {
     !id.is_empty()
@@ -272,9 +399,17 @@ pub fn is_scrubbed_env(name: &str) -> bool {
     if name == "CLAUDE_CONFIG_DIR" || name == "CODEX_HOME" {
         return false;
     }
-    ["ANTHROPIC_", "CLAUDE", "OPENAI_", "CODEX_"]
-        .iter()
-        .any(|p| name.starts_with(p))
+    [
+        "ANTHROPIC_",
+        "CLAUDE",
+        "OPENAI_",
+        "CODEX_",
+        "GEMINI_",
+        "GOOGLE_",
+        "AGY_",
+    ]
+    .iter()
+    .any(|p| name.starts_with(p))
 }
 
 #[cfg(test)]
@@ -379,6 +514,56 @@ mod tests {
     }
 
     #[test]
+    fn antigravity_runs_with_every_acting_tool_denied() {
+        let t = CliTool::Antigravity;
+        let args = t
+            .turn_args("gemini-4-hydrogen-high", Some("133f-1594"), "")
+            .expect("args");
+        let settings = args
+            .iter()
+            .position(|a| a == "--settings")
+            .expect("settings");
+        let rules: Value = serde_json::from_str(&args[settings + 1]).expect("json");
+        for tool in ["command", "write_file", "read_file", "read_url", "mcp"] {
+            let rule = format!("{tool}(*)");
+            assert!(rules["permissions"]["deny"]
+                .as_array()
+                .is_some_and(|d| d.iter().any(|r| r == &rule)));
+        }
+        assert!(!args.iter().any(|a| a.contains("dangerously")));
+        assert!(t.turn_args("--prompt", None, "").is_err());
+        assert_eq!(
+            t.stdin("a \"b\"\nc"),
+            "{\"event\":\"user\",\"message\":{\"content\":\"a \\\"b\\\"\\nc\"}}\n"
+        );
+    }
+
+    #[test]
+    fn antigravity_stream_and_models_are_read() {
+        let t = CliTool::Antigravity;
+        assert_eq!(
+            t.parse_line(r#"{"event":"init","conversation_id":"c-1","init":{}}"#),
+            [CliEvent::Session("c-1".into())]
+        );
+        assert_eq!(
+            t.parse_line(
+                r#"{"event":"step_update","step_update":{"step_type":"agent_response","text_delta":"hi"}}"#
+            ),
+            [CliEvent::Delta("hi".into())]
+        );
+        assert_eq!(
+            t.parse_line(
+                r#"{"event":"result","result":{"status":"ERROR","response":"","error":"quota"}}"#
+            ),
+            [CliEvent::Done(Some("quota".into()))]
+        );
+        assert_eq!(
+            CliTool::parse_models("Fetching available models...\ngemini-x\tGemini X\n"),
+            [("gemini-x".to_string(), "Gemini X".to_string())]
+        );
+    }
+
+    #[test]
     fn token_variables_are_never_passed_on() {
         for name in [
             "ANTHROPIC_API_KEY",
@@ -387,6 +572,8 @@ mod tests {
             "CLAUDECODE",
             "OPENAI_API_KEY",
             "CODEX_API_KEY",
+            "GEMINI_API_KEY",
+            "GOOGLE_APPLICATION_CREDENTIALS",
         ] {
             assert!(is_scrubbed_env(name), "{name}");
         }
