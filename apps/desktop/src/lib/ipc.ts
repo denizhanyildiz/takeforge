@@ -319,6 +319,27 @@ export const openGemini = () => invoke<void>("open_gemini");
 
 export type CliTool = "claude" | "codex" | "antigravity";
 
+/** A tool's request to change something, waiting for the user (`chat-permission`). */
+export interface Permission {
+  id: string;
+  request: number;
+  title: string;
+  lines: string[];
+  /** Asked again next time (the cast). */
+  everyTime: boolean;
+}
+
+/** The conversation's tool changed something in the app (`agent-changed`). */
+export interface AgentChange {
+  id: string;
+  /** Job folder, when a video was created. */
+  created: string | null;
+  topic: string | null;
+}
+
+export const chatPermission = (id: string, request: number, allow: boolean) =>
+  invoke<void>("chat_permission", { id, request, allow });
+
 export interface ToolStatus {
   id: CliTool;
   installed: boolean;
@@ -334,6 +355,8 @@ export interface ChatMessage {
   model: string;
   error: string | null;
   stopped: boolean;
+  /** What the answer did in the app. */
+  actions?: string[];
 }
 
 export interface Conversation {

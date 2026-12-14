@@ -1,0 +1,614 @@
+//! The Takeforge MCP server: the app's steps as tools for the model in the conversation
+//! (TF-00016).
+//!
+//! Purpose: speak MCP to the CLI over a loopback socket for the length of one turn, ask the user
+//! before anything changes, and run each tool through the same command the screens use.
+//! Ownership: permissions granted last as long as the app runs, per conversation. Invariants:
+//! every call gets a decision before it runs; approving a cast is asked every time; a tool only
+//! reaches videos inside the pipeline's `output/`; the listener is closed with the turn.
+
+use std::collections::{HashMap, HashSet};
+use std::future::Future;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+
+use serde_json::{json, Map, Value};
+use takeforge_mcp_host::{Decision, PermissionPolicy};
+use tauri::{AppHandle, Emitter, Manager};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::TcpListener;
+use tokio::sync::oneshot;
+
+use crate::{commands, jobs, AppState};
+
+const SERVER: &str = "takeforge";
+/// The longest tool result sent back to the model, in characters.
+const RESULT_LIMIT: usize = 20_000;
+
+/// Added to the conversation's instructions when the tool can use these tools.
+pub const INSTRUCTIONS: &str = "You can work in the app with the takeforge tools: they list and \
+create videos, save scenarios, run the checks, approve the cast, record narration, import clips \
+and build the video. Use them when the user asks for something to be done; the app asks the user \
+for permission itself, so do not ask again in text. Never invent the user's choices for the cast: \
+propose looks and call approve_cast, which shows them to the user. If a tool is refused, say so \
+and do not retry it. Before writing a scenario, read writing_rules for that video.";
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// Changes nothing: runs without asking.
+    Read,
+    /// Asked once; the answer covers the tool for the rest of the conversation.
+    Write,
+    /// Asked every time.
+    Gate,
+}
+
+struct Tool {
+    name: &'static str,
+    kind: Kind,
+    /// Heading of the permission card.
+    title: &'static str,
+    description: &'static str,
+    /// Argument name, JSON type, required.
+    args: &'static [(&'static str, &'static str, bool)],
+}
+
+const VIDEO: (&str, &str, bool) = ("video", "string", true);
+
+#[rustfmt::skip]
+const TOOLS: &[Tool] = &[
+    Tool { name: "list_videos", kind: Kind::Read, title: "List videos", args: &[],
+        description: "Every video with its folder id, title and current step." },
+    Tool { name: "check_topic", kind: Kind::Read, title: "Check a topic", args: &[("topic", "string", true)],
+        description: "Whether a topic was already made or is too close to one that was." },
+    Tool { name: "writing_rules", kind: Kind::Read, title: "Read the writing rules", args: &[VIDEO],
+        description: "The rules and the JSON shape a scenario for this video must follow." },
+    Tool { name: "check_video", kind: Kind::Read, title: "Check a video", args: &[VIDEO],
+        description: "Quality report: cast status, weak wording and realism risks." },
+    Tool { name: "cast_list", kind: Kind::Read, title: "Read the cast", args: &[VIDEO],
+        description: "Everything visible that the user must approve a look for." },
+    Tool { name: "narration_status", kind: Kind::Read, title: "Read the narration", args: &[VIDEO],
+        description: "Scenes and lengths of the recorded narration, if any." },
+    Tool { name: "clip_status", kind: Kind::Read, title: "Read the clips", args: &[VIDEO],
+        description: "Which clips are imported and which are missing." },
+    Tool { name: "video_status", kind: Kind::Read, title: "Read the video", args: &[VIDEO],
+        description: "Whether the video is built, and what is still missing." },
+    Tool { name: "create_video", kind: Kind::Write, title: "Create a new video", args: &[("topic", "string", true)],
+        description: "Create the folder of a new how-to video. Returns its id." },
+    Tool { name: "save_scenario", kind: Kind::Write, title: "Save the scenario",
+        args: &[VIDEO, ("scenario", "object", true)],
+        description: "Validate and save the scenario (the JSON object described by writing_rules). Resets cast approval." },
+    Tool { name: "make_narration", kind: Kind::Write, title: "Record the narration", args: &[VIDEO],
+        description: "Record the narration and write the clip brief. Takes minutes." },
+    Tool { name: "add_clip", kind: Kind::Write, title: "Import a clip",
+        args: &[VIDEO, ("file", "string", true), ("scene", "integer", true), ("shot", "integer", false)],
+        description: "Import a video file the user named as the clip of a scene." },
+    Tool { name: "build_video", kind: Kind::Write, title: "Build the video", args: &[VIDEO],
+        description: "Assemble the final video. Takes minutes." },
+    Tool { name: "approve_cast", kind: Kind::Gate, title: "Approve the cast",
+        args: &[VIDEO, ("answers", "object", true)],
+        description: "Show the user the proposed look of every entry of cast_list (entity name to description) and approve the cast if they agree." },
+];
+
+fn catalog() -> Value {
+    let tools: Vec<Value> = TOOLS
+        .iter()
+        .map(|tool| {
+            let properties: Map<String, Value> = tool
+                .args
+                .iter()
+                .map(|(name, kind, _)| ((*name).to_string(), json!({ "type": kind })))
+                .collect();
+            let required: Vec<&str> = tool
+                .args
+                .iter()
+                .filter(|(_, _, required)| *required)
+                .map(|(name, ..)| *name)
+                .collect();
+            json!({
+                "name": tool.name,
+                "description": tool.description,
+                "inputSchema": { "type": "object", "properties": properties, "required": required },
+                "annotations": { "readOnlyHint": tool.kind == Kind::Read },
+            })
+        })
+        .collect();
+    json!({ "tools": tools })
+}
+
+/// What the user has allowed, per conversation, and the questions waiting for an answer.
+#[derive(Default)]
+pub struct Permissions {
+    allowed: Mutex<HashMap<String, HashSet<&'static str>>>,
+    waiting: Mutex<HashMap<(String, u64), oneshot::Sender<bool>>>,
+    next: AtomicU64,
+    /// Conversations whose tool is recording or building right now.
+    long: Mutex<HashSet<String>>,
+}
+
+impl Permissions {
+    fn decide(&self, conversation: &str, tool: &Tool) -> Decision {
+        let mut policy = PermissionPolicy::default();
+        for t in TOOLS.iter().filter(|t| t.kind == Kind::Read) {
+            policy
+                .tools
+                .insert(format!("{SERVER}__{}", t.name), Decision::Allow);
+        }
+        if tool.kind == Kind::Write
+            && self.allowed.lock().is_ok_and(|a| {
+                a.get(conversation)
+                    .is_some_and(|names| names.contains(tool.name))
+            })
+        {
+            return Decision::Allow;
+        }
+        policy.decide(SERVER, tool.name)
+    }
+
+    fn wait(&self, conversation: &str) -> (u64, oneshot::Receiver<bool>) {
+        let request = self.next.fetch_add(1, Ordering::Relaxed);
+        let (send, receive) = oneshot::channel();
+        if let Ok(mut waiting) = self.waiting.lock() {
+            waiting.insert((conversation.to_string(), request), send);
+        }
+        (request, receive)
+    }
+
+    /// The user's answer to question `request`; unknown or old questions are ignored.
+    pub fn answer(&self, conversation: &str, request: u64, allow: bool) {
+        let sender = self
+            .waiting
+            .lock()
+            .ok()
+            .and_then(|mut w| w.remove(&(conversation.to_string(), request)));
+        if let Some(sender) = sender {
+            let _ = sender.send(allow);
+        }
+    }
+
+    /// Whether a step that Stop should cancel is running for this conversation.
+    pub fn long_step(&self, conversation: &str) -> bool {
+        self.long.lock().is_ok_and(|l| l.contains(conversation))
+    }
+
+    fn set_long(&self, conversation: &str, running: bool) {
+        if let Ok(mut long) = self.long.lock() {
+            if running {
+                long.insert(conversation.to_string());
+            } else {
+                long.remove(conversation);
+            }
+        }
+    }
+
+    /// Drop the questions of a turn that ended.
+    pub fn end_turn(&self, conversation: &str) {
+        if let Ok(mut waiting) = self.waiting.lock() {
+            waiting.retain(|(id, _), _| id != conversation);
+        }
+    }
+}
+
+/// What a turn did, kept with the answer.
+#[derive(Default)]
+pub struct Log {
+    pub actions: Vec<String>,
+    /// Job folder of a video the turn created.
+    pub created: Option<String>,
+}
+
+/// Runs the calls of one protocol session.
+pub trait Host: Sync {
+    fn call(&self, name: &str, args: &Value)
+        -> impl Future<Output = Result<String, String>> + Send;
+}
+
+/// The answer to one JSON-RPC message; `None` for notifications.
+async fn respond(host: &impl Host, message: &Value) -> Option<Value> {
+    let id = message.get("id")?.clone();
+    let params = &message["params"];
+    let result = match message["method"].as_str().unwrap_or_default() {
+        "initialize" => json!({
+            "protocolVersion": params["protocolVersion"].as_str().unwrap_or("2025-06-18"),
+            "capabilities": { "tools": {} },
+            "serverInfo": { "name": SERVER, "version": env!("CARGO_PKG_VERSION") },
+        }),
+        "ping" => json!({}),
+        "tools/list" => catalog(),
+        "tools/call" => {
+            let name = params["name"].as_str().unwrap_or_default();
+            let (text, failed) = match host.call(name, &params["arguments"]).await {
+                Ok(text) => (text, false),
+                Err(text) => (text, true),
+            };
+            json!({ "content": [{ "type": "text", "text": text }], "isError": failed })
+        }
+        method => {
+            return Some(json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "error": { "code": -32601, "message": format!("unknown method {method}") },
+            }))
+        }
+    };
+    Some(json!({ "jsonrpc": "2.0", "id": id, "result": result }))
+}
+
+/// Serve every connection that knows `token`, one at a time, until this future is dropped.
+pub async fn serve(listener: TcpListener, token: &str, host: &impl Host) {
+    while let Ok((socket, _)) = listener.accept().await {
+        let (read, mut write) = socket.into_split();
+        let mut lines = BufReader::new(read).lines();
+        if !matches!(lines.next_line().await, Ok(Some(line)) if line == token) {
+            continue;
+        }
+        while let Ok(Some(line)) = lines.next_line().await {
+            let Ok(message) = serde_json::from_str::<Value>(&line) else {
+                continue;
+            };
+            if let Some(reply) = respond(host, &message).await {
+                if write
+                    .write_all(format!("{reply}\n").as_bytes())
+                    .await
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        }
+    }
+}
+
+fn text<'a>(args: &'a Value, name: &str) -> Result<&'a str, String> {
+    args[name]
+        .as_str()
+        .filter(|v| !v.trim().is_empty())
+        .ok_or_else(|| format!("`{name}` is missing."))
+}
+
+fn number(args: &Value, name: &str) -> Option<u32> {
+    args[name].as_u64().and_then(|n| u32::try_from(n).ok())
+}
+
+/// The job folder of a video id, only if it is a folder of `<root>/output`.
+fn job_of(root: &Path, id: &str) -> Result<PathBuf, String> {
+    let job = root.join("output").join(id);
+    let plain = !id.contains(['/', '\\']) && id != "." && id != "..";
+    if plain && jobs::reveal_target(root, &job).is_some() && job.join("scenario.json").is_file() {
+        Ok(job)
+    } else {
+        Err(format!(
+            "There is no video `{id}`. Use list_videos for the ids."
+        ))
+    }
+}
+
+/// The lines of the permission card.
+fn details(name: &str, args: &Value) -> Vec<String> {
+    let mut lines = Vec::new();
+    if let Some(video) = args["video"].as_str() {
+        lines.push(format!("Video: {video}"));
+    }
+    match name {
+        "create_video" => lines.extend(args["topic"].as_str().map(str::to_string)),
+        "save_scenario" => {
+            let scenario = &args["scenario"];
+            lines.extend(scenario["title"].as_str().map(str::to_string));
+            for (i, scene) in scenario["scenes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .enumerate()
+            {
+                let said = scene["narration"].as_str().unwrap_or("(no narration)");
+                lines.push(format!("{}. {said}", i + 1));
+            }
+        }
+        "approve_cast" => {
+            for (entity, look) in args["answers"].as_object().into_iter().flatten() {
+                let look = look.as_str().filter(|l| !l.is_empty());
+                lines.push(format!("{entity}: {}", look.unwrap_or("(keep as written)")));
+            }
+        }
+        "add_clip" => {
+            lines.extend(args["file"].as_str().map(str::to_string));
+            if let Some(scene) = number(args, "scene") {
+                lines.push(format!("Scene {scene}"));
+            }
+        }
+        _ => {}
+    }
+    lines
+}
+
+/// A command result as text for the model, without the bulky drawing data.
+fn result_text(mut value: Value) -> String {
+    if let Some(object) = value.as_object_mut() {
+        object.remove("waveform");
+    }
+    let text = value.to_string();
+    match text.char_indices().nth(RESULT_LIMIT) {
+        Some((cut, _)) => format!("{}… (cut)", &text[..cut]),
+        None => text,
+    }
+}
+
+/// The app behind one turn of one conversation.
+pub struct AppHost<'a> {
+    pub app: AppHandle,
+    pub permissions: &'a Permissions,
+    pub conversation: String,
+    pub log: Mutex<Log>,
+}
+
+impl Host for AppHost<'_> {
+    async fn call(&self, name: &str, args: &Value) -> Result<String, String> {
+        let tool = TOOLS
+            .iter()
+            .find(|t| t.name == name)
+            .ok_or_else(|| format!("There is no tool `{name}`."))?;
+        let root = self
+            .app
+            .state::<AppState>()
+            .settings
+            .lock()
+            .await
+            .shorts_root
+            .clone();
+        let root = root.ok_or("No pipeline folder is set. Choose it in Settings → Pipeline.")?;
+        // Refuse a wrong video before asking the user about it.
+        let job = match tool.args.contains(&VIDEO) {
+            true => Some(job_of(&root, text(args, "video")?)?),
+            false => None,
+        };
+        match self.permissions.decide(&self.conversation, tool) {
+            Decision::Allow => {}
+            Decision::Deny => return Err("This tool is not allowed.".into()),
+            Decision::Ask => {
+                let (request, answer) = self.permissions.wait(&self.conversation);
+                let _ = self.app.emit(
+                    "chat-permission",
+                    json!({
+                        "id": self.conversation,
+                        "request": request,
+                        "title": tool.title,
+                        "lines": details(name, args),
+                        "everyTime": tool.kind == Kind::Gate,
+                    }),
+                );
+                if !answer.await.unwrap_or(false) {
+                    self.record(format!("Not allowed: {}", tool.title));
+                    return Err("The user did not allow this.".into());
+                }
+                if tool.kind == Kind::Write {
+                    if let Ok(mut allowed) = self.permissions.allowed.lock() {
+                        allowed
+                            .entry(self.conversation.clone())
+                            .or_default()
+                            .insert(tool.name);
+                    }
+                }
+            }
+        }
+        // Its own task: a command finishes even if the turn is stopped while it runs, so the
+        // worker's replies are never left unread.
+        let app = self.app.clone();
+        let (name_owned, args_owned) = (name.to_string(), args.clone());
+        let long = matches!(name, "make_narration" | "add_clip" | "build_video");
+        if long {
+            self.permissions.set_long(&self.conversation, true);
+        }
+        let ran =
+            tauri::async_runtime::spawn(
+                async move { run(app, &name_owned, &args_owned, job).await },
+            )
+            .await;
+        self.permissions.set_long(&self.conversation, false);
+        let ran = ran.map_err(|e| e.to_string())?;
+        if tool.kind != Kind::Read {
+            let outcome = if ran.is_ok() { "" } else { " (failed)" };
+            self.record(format!("{}{outcome}", tool.title));
+            let created = ran
+                .as_ref()
+                .ok()
+                .filter(|_| name == "create_video")
+                .and_then(|v| v["job"].as_str().map(str::to_string));
+            if let (Some(path), Ok(mut log)) = (&created, self.log.lock()) {
+                log.created = Some(path.clone());
+            }
+            let _ = self.app.emit(
+                "agent-changed",
+                json!({ "id": self.conversation, "created": created, "topic": args["topic"] }),
+            );
+        }
+        ran.map(result_text)
+    }
+}
+
+impl AppHost<'_> {
+    fn record(&self, action: String) {
+        let _ = self.app.emit(
+            "chat-action",
+            json!({ "id": self.conversation, "text": action }),
+        );
+        if let Ok(mut log) = self.log.lock() {
+            log.actions.push(action);
+        }
+    }
+}
+
+/// Run one allowed tool through the command the screens use.
+async fn run(
+    app: AppHandle,
+    name: &str,
+    args: &Value,
+    job: Option<PathBuf>,
+) -> Result<Value, String> {
+    let state = app.state::<AppState>();
+    let lock = app.state();
+    let handle = app.clone();
+    let job = || job.clone().ok_or_else(|| "`video` is missing.".to_string());
+    match name {
+        "list_videos" => {
+            let list = commands::list_jobs(state).await?;
+            serde_json::to_value(list).map_err(|e| e.to_string())
+        }
+        "check_topic" => commands::check_topic(handle, state, text(args, "topic")?.into()).await,
+        "create_video" => commands::create_job(handle, state, text(args, "topic")?.into()).await,
+        "writing_rules" => commands::scenario_prompt(handle, state, job()?).await,
+        "save_scenario" => {
+            let scenario = match &args["scenario"] {
+                Value::String(s) => s.clone(),
+                other => other.to_string(),
+            };
+            commands::save_scenario(handle, state, job()?, scenario).await
+        }
+        "check_video" => commands::check_job(handle, state, job()?).await,
+        "cast_list" => commands::cast_entities(handle, state, job()?).await,
+        "approve_cast" => {
+            let answers = serde_json::from_value(args["answers"].clone())
+                .map_err(|_| "`answers` must map each entity name to a description.".to_string())?;
+            commands::save_cast(handle, state, job()?, answers).await
+        }
+        "narration_status" => commands::narration(handle, state, job()?).await,
+        "make_narration" => commands::prepare_job(handle, state, lock, job()?).await,
+        "clip_status" => commands::clips(handle, state, job()?).await,
+        "add_clip" => {
+            let file = PathBuf::from(text(args, "file")?);
+            let scene = number(args, "scene").ok_or("`scene` is missing.")?;
+            commands::add_clip(
+                handle,
+                state,
+                lock,
+                job()?,
+                file,
+                scene,
+                number(args, "shot"),
+            )
+            .await
+        }
+        "video_status" => commands::video(handle, state, job()?).await,
+        "build_video" => commands::assemble_job(handle, state, lock, job()?).await,
+        _ => Err(format!("There is no tool `{name}`.")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Echo;
+
+    impl Host for Echo {
+        async fn call(&self, name: &str, args: &Value) -> Result<String, String> {
+            if name == "fail" {
+                return Err("no".into());
+            }
+            Ok(format!("{name} {args}"))
+        }
+    }
+
+    fn tool(name: &str) -> &'static Tool {
+        TOOLS.iter().find(|t| t.name == name).expect("tool")
+    }
+
+    #[tokio::test]
+    async fn the_server_lists_and_calls_tools_for_the_right_token_only() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.expect("bind");
+        let port = listener.local_addr().expect("address").port();
+        let client = async {
+            // A stranger is dropped without an answer.
+            let mut stranger = tokio::net::TcpStream::connect(("127.0.0.1", port))
+                .await
+                .expect("connect");
+            stranger.write_all(b"guess\n").await.expect("write");
+            let mut lines = BufReader::new(stranger).lines();
+            assert!(!matches!(lines.next_line().await, Ok(Some(_))));
+
+            let socket = tokio::net::TcpStream::connect(("127.0.0.1", port))
+                .await
+                .expect("connect");
+            let (read, mut write) = socket.into_split();
+            let mut lines = BufReader::new(read).lines();
+            let requests = concat!(
+                "secret\n",
+                r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"x"}}"#,
+                "\n",
+                r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+                "\n",
+                r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+                "\n",
+                r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"fail"}}"#,
+                "\n",
+            );
+            write.write_all(requests.as_bytes()).await.expect("write");
+            let mut replies = Vec::new();
+            for _ in 0..3 {
+                let line = lines.next_line().await.expect("read").expect("line");
+                replies.push(serde_json::from_str::<Value>(&line).expect("json"));
+            }
+            replies
+        };
+        let replies = tokio::select! {
+            replies = client => replies,
+            () = serve(listener, "secret", &Echo) => panic!("the server ended"),
+        };
+        assert_eq!(replies[0]["result"]["protocolVersion"], "x");
+        assert_eq!(
+            replies[1]["result"]["tools"].as_array().map(Vec::len),
+            Some(TOOLS.len())
+        );
+        assert_eq!(replies[2]["result"]["isError"], true);
+    }
+
+    #[test]
+    fn reading_is_free_writing_asks_once_and_the_cast_asks_every_time() {
+        let permissions = Permissions::default();
+        assert_eq!(
+            permissions.decide("c", tool("list_videos")),
+            Decision::Allow
+        );
+        assert_eq!(permissions.decide("c", tool("create_video")), Decision::Ask);
+        for name in ["create_video", "approve_cast"] {
+            permissions
+                .allowed
+                .lock()
+                .expect("lock")
+                .entry("c".into())
+                .or_default()
+                .insert(name);
+        }
+        assert_eq!(
+            permissions.decide("c", tool("create_video")),
+            Decision::Allow
+        );
+        assert_eq!(permissions.decide("d", tool("create_video")), Decision::Ask);
+        assert_eq!(permissions.decide("c", tool("approve_cast")), Decision::Ask);
+    }
+
+    #[test]
+    fn a_question_is_answered_once_and_dropped_with_its_turn() {
+        let permissions = Permissions::default();
+        let (request, mut answer) = permissions.wait("c");
+        permissions.answer("other", request, true);
+        assert!(answer.try_recv().is_err());
+        permissions.answer("c", request, true);
+        assert_eq!(answer.try_recv(), Ok(true));
+        let (_, mut left) = permissions.wait("c");
+        permissions.end_turn("c");
+        assert_eq!(left.try_recv(), Err(oneshot::error::TryRecvError::Closed));
+    }
+
+    #[test]
+    fn only_videos_of_the_pipeline_can_be_named() {
+        let root = std::env::temp_dir().join(format!("takeforge-tools-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("output/one")).expect("dir");
+        std::fs::write(root.join("output/one/scenario.json"), "{}").expect("write");
+        assert!(job_of(&root, "one").is_ok());
+        for id in ["..", "one/../one", "/etc", "missing"] {
+            assert!(job_of(&root, id).is_err(), "{id}");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

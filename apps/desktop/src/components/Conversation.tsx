@@ -14,7 +14,7 @@ import { Message } from "@/components/panelui/message";
 import { Prompt } from "@/components/panelui/prompt";
 import { Spinner } from "@/components/panelui/spinner";
 import { Switch } from "@/components/panelui/switch";
-import { open as openConversation, send, startNew, stop, unqueue, useChat, type Choice } from "@/lib/chat";
+import { open as openConversation, decide, send, startNew, stop, unqueue, useChat, type Choice } from "@/lib/chat";
 import {
   appInfo,
   chatCancelSetup,
@@ -27,6 +27,7 @@ import {
   type ChatMessage,
   type CliTool,
   type ConversationSummary,
+  type Permission,
   type ToolStatus,
 } from "@/lib/ipc";
 
@@ -115,7 +116,7 @@ function Column({ job, title, badge }: Props) {
   const messages = chat.conversation?.messages ?? [];
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
-  }, [messages.length, chat.pending, chat.partial, chat.queue.length]);
+  }, [messages.length, chat.pending, chat.partial, chat.queue.length, chat.asking.length, chat.actions.length]);
 
   const usable = tools?.filter(ready) ?? [];
   // The remembered tool may be gone or signed out: fall back to one that works.
@@ -219,8 +220,9 @@ function Column({ job, title, badge }: Props) {
           <>
             {enabled && usable.length > 0 && messages.length === 0 && chat.pending === null && (
               <p className="mt-auto text-muted-foreground">
-                Ask about this video: a scenario to paste into the Scenario step, title ideas, a safety note. It
-                can only talk for now; the steps on the right do the work.
+                {current?.tool === "claude"
+                  ? "Ask for what you want done: create a video, write and save its scenario, check it, approve the cast, record, import clips, build. It asks you before it changes anything."
+                  : "Ask about this video: a scenario to paste into the Scenario step, title ideas, a safety note. It can only talk for now; the steps on the right do the work."}
               </p>
             )}
             {messages.map((m, i) => (
@@ -229,7 +231,13 @@ function Column({ job, title, badge }: Props) {
             {chat.pending !== null && (
               <>
                 <Turn message={{ role: "user", text: chat.pending }} />
-                {chat.partial ? (
+                <Actions list={chat.actions} />
+                {chat.asking[0] ? (
+                  <>
+                    {chat.partial && <Turn message={{ role: "assistant", text: chat.partial }} />}
+                    <Question permission={chat.asking[0]} />
+                  </>
+                ) : chat.partial ? (
                   <Turn message={{ role: "assistant", text: chat.partial }} />
                 ) : (
                   <p className="flex items-center gap-2 text-muted-foreground">
@@ -357,9 +365,57 @@ function Turn({ message }: { message: Pick<ChatMessage, "role" | "text"> & Parti
             )}
           </Message.BubbleContent>
         </Message.Bubble>
+        {message.actions && <Actions list={message.actions} />}
         {message.stopped && <Badge variant="secondary">Stopped</Badge>}
       </Message.Content>
     </Message>
+  );
+}
+
+/** What an answer did in the app. */
+function Actions({ list }: { list: string[] }) {
+  return list.map((action, i) => (
+    <p key={i} className="flex items-center gap-2 text-xs text-muted-foreground">
+      {action.startsWith("Not allowed") || action.endsWith("(failed)") ? (
+        <XIcon className="size-3.5 text-warning" />
+      ) : (
+        <CheckIcon className="size-3.5 text-success" />
+      )}
+      {action}
+    </p>
+  ));
+}
+
+/** A tool waiting to change something. */
+function Question({ permission }: { permission: Permission }) {
+  return (
+    <Card>
+      <Card.Header>
+        <Card.Title>{permission.title}?</Card.Title>
+        <Card.Description>
+          {permission.everyTime
+            ? "Check every look: this approval is yours, and it is asked every time."
+            : "Allowing covers this action for the rest of the conversation."}
+        </Card.Description>
+      </Card.Header>
+      <Card.Content className="flex flex-col gap-3">
+        <ul className="max-h-64 overflow-y-auto text-xs select-text">
+          {permission.lines.map((line, i) => (
+            <li key={i} className="py-0.5 break-words">
+              {line}
+            </li>
+          ))}
+        </ul>
+        <div className="flex gap-2">
+          <Button size="sm" onClick={() => decide(permission, true)}>
+            Allow
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => decide(permission, false)}>
+            Don't allow
+          </Button>
+        </div>
+      </Card.Content>
+    </Card>
   );
 }
 

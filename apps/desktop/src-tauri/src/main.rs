@@ -7,10 +7,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(feature = "personal-cli")]
+mod bridge;
+#[cfg(feature = "personal-cli")]
 mod chat;
 mod commands;
 mod jobs;
 mod settings;
+#[cfg(feature = "personal-cli")]
+mod tools;
 mod worker;
 
 use std::path::PathBuf;
@@ -41,6 +45,11 @@ fn worker_package_dir() -> PathBuf {
 }
 
 fn main() {
+    // Started by a CLI as its MCP server: carry bytes, open no window.
+    #[cfg(feature = "personal-cli")]
+    if std::env::args().any(|a| a == "--mcp-bridge") {
+        std::process::exit(i32::from(bridge::run().is_err()));
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         // One process-wide heavy-job lock shared by every command (PERFORMANCE.md rule 2).
@@ -107,6 +116,8 @@ fn main() {
             chat::chat_send,
             #[cfg(feature = "personal-cli")]
             chat::chat_stop,
+            #[cfg(feature = "personal-cli")]
+            chat::chat_permission,
             #[cfg(feature = "personal-cli")]
             chat::chat_list,
             #[cfg(feature = "personal-cli")]

@@ -13,17 +13,24 @@ tauri-build = { version = "2", features = [] }
 [features]
 # Personal builds only (ADR-0008): build for other people with `--no-default-features`.
 default = ["personal-cli"]
-personal-cli = ["dep:takeforge-providers", "takeforge-providers/personal-cli"]
+personal-cli = [
+  "dep:getrandom",
+  "dep:takeforge-mcp-host",
+  "dep:takeforge-providers",
+  "takeforge-providers/personal-cli",
+]
 
 [dependencies]
+getrandom = { version = "0.3", optional = true }
 serde.workspace = true
 serde_json.workspace = true
 takeforge-core.workspace = true
+takeforge-mcp-host = { workspace = true, optional = true }
 takeforge-providers = { workspace = true, optional = true }
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 thiserror.workspace = true
-tokio = { workspace = true, features = ["process", "io-util", "sync", "rt", "macros", "time"] }
+tokio = { workspace = true, features = ["process", "io-util", "sync", "rt", "macros", "net", "time"] }
 
 [lints]
 workspace = true

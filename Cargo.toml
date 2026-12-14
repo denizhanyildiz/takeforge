@@ -12,6 +12,7 @@ publish = false
 [workspace.dependencies]
 # Internal crates (add an entry when a second crate starts depending on it)
 takeforge-core = { path = "crates/core" }
+takeforge-mcp-host = { path = "crates/mcp-host" }
 takeforge-providers = { path = "crates/providers" }
 # External (keep features minimal: every feature costs binary size and compile time)
 async-trait = "0.1"
