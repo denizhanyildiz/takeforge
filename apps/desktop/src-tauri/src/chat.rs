@@ -948,6 +948,103 @@ async fn turn(
     Ok(conversation)
 }
 
+/// The longest selection sent to the small model, in characters.
+const POLISH_LIMIT: usize = 4000;
+
+/// What the small model is told for each kind of fix.
+fn polish_instructions(mode: &str) -> Result<&'static str, ChatError> {
+    match mode {
+        "spelling" => Ok(
+            "Fix the spelling, punctuation and obvious typos of the text the user \
+gives you. Change nothing else: keep every word that is correct, the language, the tone and the \
+line breaks.",
+        ),
+        "clearer" => Ok(
+            "Rewrite the text the user gives you so it is clearer and more direct. \
+Keep the meaning, the language, and every name, number and instruction; add nothing.",
+        ),
+        _ => Err(ChatError::Refused("Unknown fix.")),
+    }
+}
+
+/// The model's reply without a wrapping code fence or quotes it may add around the text.
+fn polished(reply: &str) -> String {
+    let text = reply.trim();
+    let text = text
+        .strip_prefix("```")
+        .and_then(|t| t.rsplit_once("```").map(|(body, _)| body))
+        .map(|body| body.split_once('\n').map_or(body, |(_, rest)| rest))
+        .unwrap_or(text);
+    text.trim().to_string()
+}
+
+/// Fix a piece of the message box with a small model: Claude Haiku through the user's Claude Code,
+/// or a model on this computer. Nothing is saved; the screen shows the change and the user
+/// accepts or drops it.
+#[tauri::command]
+pub async fn chat_polish(
+    chat: State<'_, ChatState>,
+    text: String,
+    mode: String,
+    tool: CliTool,
+    model: String,
+) -> Result<String, String> {
+    if !chat.enabled() {
+        return Err(ChatError::Off.into());
+    }
+    if text.trim().is_empty() || text.chars().count() > POLISH_LIMIT {
+        return Err(
+            ChatError::Refused("Select a shorter piece of text (up to 4000 characters).").into(),
+        );
+    }
+    let task = polish_instructions(&mode)?;
+    let system = format!("{task} Reply with the resulting text only: no comment, no quotes.");
+    let reply = if tool == CliTool::Local {
+        let servers = local::detect().await;
+        let server = servers
+            .iter()
+            .find(|s| s.models.contains(&model))
+            .or(servers.first())
+            .ok_or(ChatError::Refused("No local model server answers."))?;
+        let history = [
+            json!({ "role": "system", "content": system }),
+            json!({ "role": "user", "content": text }),
+        ];
+        local::round(server.port, &model, &history, &[])
+            .await
+            .map_err(|e| e.to_string())?
+            .text
+    } else {
+        let program = find_program(tool).ok_or(ChatError::NotInstalled(tool.program()))?;
+        let args = tool
+            .turn_args(&model, None, &system, None)
+            .map_err(ChatError::Refused)?;
+        let prompt = if tool.instructions_in_prompt() {
+            format!("{system}\n\n{text}")
+        } else {
+            text
+        };
+        let cmd = command(&program, &args, &chat.workspace()?);
+        let never = Notify::new();
+        let run = tokio::time::timeout(
+            Duration::from_secs(90),
+            run_turn(tool, cmd, &prompt, &never, |_| {}),
+        )
+        .await
+        .map_err(|_| "The small model took too long. Try again.".to_string())?
+        .map_err(|e| ChatError::Start(tool.program(), e))?;
+        match run.error {
+            Some(error) if run.text.is_empty() => return Err(error),
+            _ => run.text,
+        }
+    };
+    let fixed = polished(&reply);
+    if fixed.is_empty() {
+        return Err("The model gave no text. Try again.".into());
+    }
+    Ok(fixed)
+}
+
 /// The user's answer to a tool's permission question.
 #[tauri::command]
 pub fn chat_permission(chat: State<'_, ChatState>, id: String, request: u64, allow: bool) {
@@ -1017,6 +1114,14 @@ mod tests {
             .collect();
         assert_eq!(roles, ["system", "user", "user"]);
         assert_eq!(history[0]["content"], "rules");
+    }
+
+    #[test]
+    fn a_fix_comes_back_without_fence_or_blank_edges() {
+        assert_eq!(polished("  Hello there.\n"), "Hello there.");
+        assert_eq!(polished("```text\nHello there.\n```"), "Hello there.");
+        assert!(polish_instructions("spelling").is_ok());
+        assert!(polish_instructions("shout").is_err());
     }
 
     #[test]

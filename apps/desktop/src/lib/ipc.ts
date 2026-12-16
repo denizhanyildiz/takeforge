@@ -402,3 +402,7 @@ export const chatSend = (message: {
 export const chatStop = (id: string) => invoke<void>("chat_stop", { id });
 export const chatList = (job: string | null) => invoke<ConversationSummary[]>("chat_list", { job });
 export const chatLoad = (id: string) => invoke<Conversation | null>("chat_load", { id });
+
+/** Fix a piece of the message box with a small model; the text comes back for the user to accept. */
+export const chatPolish = (args: { text: string; mode: "spelling" | "clearer"; tool: CliTool; model: string }) =>
+  invoke<string>("chat_polish", args);
