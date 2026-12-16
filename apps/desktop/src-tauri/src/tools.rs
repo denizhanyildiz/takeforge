@@ -128,6 +128,24 @@ fn catalog() -> Value {
     json!({ "tools": tools })
 }
 
+/// The same tools in the OpenAI function shape, for a model the app talks to directly.
+pub fn functions() -> Vec<Value> {
+    catalog()["tools"]
+        .as_array()
+        .map(|list| {
+            list.iter()
+                .map(|t| {
+                    json!({ "type": "function", "function": {
+                        "name": t["name"],
+                        "description": t["description"],
+                        "parameters": t["inputSchema"],
+                    } })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// What the user has allowed, per conversation, and the questions waiting for an answer.
 #[derive(Default)]
 pub struct Permissions {

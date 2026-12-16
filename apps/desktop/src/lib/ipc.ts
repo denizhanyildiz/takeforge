@@ -317,7 +317,7 @@ export const openGemini = () => invoke<void>("open_gemini");
 
 // ---- conversation with the user's own CLI (TF-00015), mirrors `src-tauri/src/chat.rs` ----
 
-export type CliTool = "claude" | "codex" | "antigravity";
+export type CliTool = "claude" | "codex" | "antigravity" | "local";
 
 /** A tool's request to change something, waiting for the user (`chat-permission`). */
 export interface Permission {

@@ -19,6 +19,8 @@ pub enum CliTool {
     Codex,
     /// Google's Antigravity CLI (Gemini).
     Antigravity,
+    /// A model server on this computer (Ollama, LM Studio): no program, see `local`.
+    Local,
 }
 
 /// Whether a tool says it is signed in. Its output is never kept or shown.
@@ -50,7 +52,12 @@ pub enum CliEvent {
 
 impl CliTool {
     /// All tools, in the order the UI lists them.
-    pub const ALL: [CliTool; 3] = [CliTool::Claude, CliTool::Codex, CliTool::Antigravity];
+    pub const ALL: [CliTool; 4] = [
+        CliTool::Claude,
+        CliTool::Codex,
+        CliTool::Antigravity,
+        CliTool::Local,
+    ];
 
     /// Name of the executable.
     pub fn program(self) -> &'static str {
@@ -58,6 +65,7 @@ impl CliTool {
             CliTool::Claude => "claude",
             CliTool::Codex => "codex",
             CliTool::Antigravity => "agy",
+            CliTool::Local => "local",
         }
     }
 
@@ -72,6 +80,8 @@ impl CliTool {
             CliTool::Codex => &[("", "Codex default", "The model set in Codex")],
             // Antigravity's own list depends on the account: see `parse_models`.
             CliTool::Antigravity => &[("", "Gemini default", "The model set in Antigravity")],
+            // The server's own list: see `local::models`.
+            CliTool::Local => &[],
         }
     }
 
@@ -104,7 +114,7 @@ impl CliTool {
     /// Whether this tool can be given the app's tools (TF-00016). Codex and Antigravity only
     /// talk for now.
     pub fn takes_app_tools(self) -> bool {
-        self == CliTool::Claude
+        matches!(self, CliTool::Claude | CliTool::Local)
     }
 
     /// What goes to standard input for `prompt`.
@@ -135,6 +145,7 @@ impl CliTool {
         }
         let text = |parts: &[&str]| parts.iter().map(|p| p.to_string()).collect::<Vec<_>>();
         Ok(match self {
+            CliTool::Local => return Err("the local model is not a program"),
             CliTool::Claude => {
                 let mut args = text(&[
                     "-p",
@@ -226,6 +237,7 @@ impl CliTool {
             CliTool::Claude => claude_event(kind, &v),
             CliTool::Codex => codex_event(kind, &v),
             CliTool::Antigravity => agy_event(&v),
+            CliTool::Local => Vec::new(),
         }
     }
 
@@ -235,6 +247,7 @@ impl CliTool {
             CliTool::Claude => &["auth", "status", "--json"],
             CliTool::Codex => &["login", "status"],
             CliTool::Antigravity => &["login", "--status"],
+            CliTool::Local => &[],
         }
     }
 
@@ -249,6 +262,7 @@ impl CliTool {
                 Some(false) => SignIn::SignedOut,
                 _ => SignIn::Unknown,
             },
+            CliTool::Local => SignIn::Unknown,
             // Only the exit code is read: the output names the account.
             CliTool::Antigravity if success => SignIn::SignedIn,
             CliTool::Antigravity => SignIn::SignedOut,
@@ -273,6 +287,7 @@ impl CliTool {
         match self {
             CliTool::Claude => &["auth", "login"],
             CliTool::Codex | CliTool::Antigravity => &["login"],
+            CliTool::Local => &[],
         }
     }
 
@@ -306,6 +321,7 @@ impl CliTool {
                     "irm https://antigravity.google/cli/install.ps1 | iex",
                 ],
             )),
+            (CliTool::Local, _) => None,
         }
     }
 }
