@@ -444,7 +444,9 @@ impl Host for AppHost<'_> {
             .await;
         self.permissions.set_long(&self.conversation, false);
         let ran = ran.map_err(|e| e.to_string())?;
-        if tool.kind != Kind::Read {
+        // Reads leave no trace, except the two that have a card to open (quality report, cast).
+        let shown = matches!(name, "check_video" | "cast_list");
+        if tool.kind != Kind::Read || shown {
             let outcome = if ran.is_ok() { "" } else { " (failed)" };
             self.record(format!("{}{outcome}", tool.title));
             let created = ran
@@ -455,10 +457,12 @@ impl Host for AppHost<'_> {
             if let (Some(path), Ok(mut log)) = (&created, self.log.lock()) {
                 log.created = Some(path.clone());
             }
-            let _ = self.app.emit(
-                "agent-changed",
-                json!({ "id": self.conversation, "created": created, "topic": args["topic"] }),
-            );
+            if tool.kind != Kind::Read {
+                let _ = self.app.emit(
+                    "agent-changed",
+                    json!({ "id": self.conversation, "created": created, "topic": args["topic"] }),
+                );
+            }
         }
         ran.map(result_text)
     }
