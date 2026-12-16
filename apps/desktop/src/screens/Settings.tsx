@@ -11,7 +11,11 @@ import { Button } from "@/components/panelui/button";
 import { Frame } from "@/components/panelui/frame";
 import { Spinner } from "@/components/panelui/spinner";
 import { ErrorText } from "@/components/ScreenHeader";
+import { savedHelper, saveHelper, type Helper } from "@/lib/polish";
 import {
+  appInfo,
+  chatEnabled,
+  chatTools,
   getPipelineSettings,
   pipelineHealth,
   savePipelineSettings,
@@ -23,6 +27,81 @@ import {
 interface Props {
   /** Called after the paths change, so the shell can reload the library. */
   onPathsChanged: () => void;
+}
+
+/** Which small model fixes text in the message box: Haiku through Claude Code, or a local model. */
+function WritingHelper() {
+  const [options, setOptions] = useState<(Helper & { label: string })[] | null>(null);
+  const [chosen, setChosen] = useState(savedHelper);
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const info = await appInfo();
+      if (!info.personalCli || !(await chatEnabled())) return;
+      const tools = await chatTools();
+      const list: (Helper & { label: string })[] = [];
+      if (tools.some((t) => t.id === "claude" && t.installed && t.signIn !== "signedOut")) {
+        list.push({ tool: "claude", model: "haiku", label: "Claude Haiku (your Claude Code)" });
+      }
+      for (const m of tools.find((t) => t.id === "local")?.models ?? []) {
+        list.push({ tool: "local", model: m.value, label: `${m.label} (${m.note || "this computer"})` });
+      }
+      if (live) setOptions(list);
+    })().catch(() => live && setOptions(null));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  if (!options) return null;
+  return (
+    <Frame>
+      <Frame.Header>
+        <Frame.Title>Writing helper</Frame.Title>
+      </Frame.Header>
+      <Frame.Panel>
+        <Frame.Row>
+          <Frame.Content className="whitespace-normal">
+            <Frame.Description>
+              Select text in the message box and right-click to fix its spelling or make it clearer. This small
+              model does it; you see the change before it is applied.
+            </Frame.Description>
+          </Frame.Content>
+        </Frame.Row>
+        {options.length === 0 && (
+          <Frame.Row>
+            <Frame.Content className="whitespace-normal">
+              <Frame.Description>Connect Claude Code or start a local model server first.</Frame.Description>
+            </Frame.Content>
+          </Frame.Row>
+        )}
+        {options.map((o) => {
+          const on = o.tool === chosen.tool && o.model === chosen.model;
+          return (
+            <Frame.Row key={`${o.tool}:${o.model}`}>
+              <Frame.Content>
+                <Frame.Title as="p">{o.label}</Frame.Title>
+              </Frame.Content>
+              <Frame.Actions>
+                <Button
+                  size="sm"
+                  variant={on ? "default" : "outline"}
+                  onClick={() => {
+                    const next = { tool: o.tool, model: o.model };
+                    saveHelper(next);
+                    setChosen(next);
+                  }}
+                >
+                  {on ? "Chosen" : "Choose"}
+                </Button>
+              </Frame.Actions>
+            </Frame.Row>
+          );
+        })}
+      </Frame.Panel>
+    </Frame>
+  );
 }
 
 export function Settings({ onPathsChanged }: Props) {
@@ -194,6 +273,7 @@ export function Settings({ onPathsChanged }: Props) {
             )}
           </Frame.Panel>
         </Frame>
+        <WritingHelper />
       </section>
     </div>
   );

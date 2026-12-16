@@ -14,6 +14,8 @@ import { Message } from "@/components/panelui/message";
 import { Prompt } from "@/components/panelui/prompt";
 import { Spinner } from "@/components/panelui/spinner";
 import { Switch } from "@/components/panelui/switch";
+import { chatPolish } from "@/lib/ipc";
+import { diff, savedHelper, type Piece } from "@/lib/polish";
 import { cardFor, type StepScreen } from "@/lib/steps";
 import { open as openConversation, decide, reply, send, startNew, stop, unqueue, useChat, type Choice } from "@/lib/chat";
 import {
@@ -90,6 +92,28 @@ function Column({ job, title, badge, onOpenStep }: Props) {
   const [history, setHistory] = useState<ConversationSummary[]>([]);
   const [modelOpen, setModelOpen] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState("");
+  const [menu, setMenu] = useState<{ x: number; y: number; start: number; end: number } | null>(null);
+  const [fix, setFix] = useState<{ start: number; end: number; before: string; after: string | null; error?: string } | null>(null);
+
+  /** Ask the small model to fix the selected text; the result waits for the user's accept. */
+  const polish = (mode: "spelling" | "clearer") => {
+    if (!menu) return;
+    const { start, end } = menu;
+    const before = draft.slice(start, end);
+    setMenu(null);
+    setFix({ start, end, before, after: null });
+    const helper = savedHelper();
+    chatPolish({ text: before, mode, ...helper }).then(
+      (after) => setFix((f) => (f && f.before === before ? { ...f, after } : f)),
+      (e) => setFix((f) => (f && f.before === before ? { ...f, error: String(e) } : f)),
+    );
+  };
+  const accept = () => {
+    if (!fix || fix.after === null || draft.slice(fix.start, fix.end) !== fix.before) return setFix(null);
+    setDraft(draft.slice(0, fix.start) + fix.after + draft.slice(fix.end));
+    setFix(null);
+  };
 
   const probe = useCallback(() => {
     setError(null);
@@ -295,11 +319,65 @@ function Column({ job, title, badge, onOpenStep }: Props) {
         <div ref={bottom} />
       </div>
 
+      {menu && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} onContextMenu={(e) => (e.preventDefault(), setMenu(null))} />
+          <div
+            role="menu"
+            className="fixed z-50 flex flex-col rounded-xl border bg-popover p-1 shadow-md"
+            style={{ left: Math.min(menu.x, window.innerWidth - 180), top: Math.max(8, menu.y - 84) }}
+          >
+            <Button role="menuitem" variant="ghost" size="sm" className="justify-start" onClick={() => polish("spelling")}>
+              Fix spelling
+            </Button>
+            <Button role="menuitem" variant="ghost" size="sm" className="justify-start" onClick={() => polish("clearer")}>
+              Make clearer
+            </Button>
+          </div>
+        </>
+      )}
+      {fix && (
+        <div className="mx-3 mb-2 flex shrink-0 flex-col gap-2 rounded-xl border p-3">
+          {fix.error ? (
+            <p className="text-destructive">{fix.error}</p>
+          ) : fix.after === null ? (
+            <p className="flex items-center gap-2 text-muted-foreground">
+              <Spinner size="sm" /> Fixing…
+            </p>
+          ) : (
+            <p className="max-h-40 overflow-y-auto whitespace-pre-wrap select-text">
+              {diff(fix.before, fix.after).map((piece, i) => (
+                <Change key={i} piece={piece} />
+              ))}
+            </p>
+          )}
+          <div className="flex gap-2">
+            {fix.after !== null && !fix.error && (
+              <Button size="sm" onClick={accept}>
+                Accept
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={() => setFix(null)}>
+              {fix.after === null && !fix.error ? "Cancel" : "Drop"}
+            </Button>
+          </div>
+        </div>
+      )}
       <div className="shrink-0 px-3 pb-3">
         {current && !setupNeeded ? (
-          <Prompt onSubmit={({ text }) => (chat.question ? reply(chat.question, text) : send(job, text, current))}>
+          <Prompt
+            value={draft}
+            onValueChange={setDraft}
+            onSubmit={({ text }) => (chat.question ? reply(chat.question, text) : send(job, text, current))}
+          >
             <Prompt.Field>
               <Prompt.Textarea
+                onContextMenu={(e) => {
+                  const { selectionStart: start, selectionEnd: end } = e.currentTarget;
+                  if (end - start < 2 || !e.currentTarget.value.slice(start, end).trim()) return;
+                  e.preventDefault();
+                  setMenu({ x: e.clientX, y: e.clientY, start, end });
+                }}
                 placeholder={chat.question ? "Or type your own answer…" : `Write to ${NAMES[current.tool]}…`}
               />
               <Prompt.Footer>
@@ -393,6 +471,16 @@ function Turn({
         {message.stopped && <Badge variant="secondary">Stopped</Badge>}
       </Message.Content>
     </Message>
+  );
+}
+
+/** One piece of a fix: removed words struck through, added words highlighted. */
+function Change({ piece }: { piece: Piece }) {
+  if (piece.kind === "same") return <>{piece.text}</>;
+  return piece.kind === "removed" ? (
+    <del className="text-destructive">{piece.text}</del>
+  ) : (
+    <ins className="rounded bg-success/15 text-success no-underline">{piece.text}</ins>
   );
 }
 
