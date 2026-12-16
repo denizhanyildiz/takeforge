@@ -146,6 +146,31 @@ pub fn functions() -> Vec<Value> {
         .unwrap_or_default()
 }
 
+/// The tools written out, for a model that may not read its CLI's own tool descriptions.
+pub fn outline() -> String {
+    let mut text = String::from(
+        "The takeforge tools are on the MCP server `takeforge_takeforge`. Call them directly; do \
+         not try to read files about them (reading files is blocked). Arguments (`?` = optional):",
+    );
+    for tool in TOOLS {
+        let args: Vec<String> = tool
+            .args
+            .iter()
+            .map(|(name, kind, required)| {
+                let optional = if *required { "" } else { "?" };
+                format!("{name}{optional}: {kind}")
+            })
+            .collect();
+        text.push_str(&format!(
+            "\n- {}({}): {}",
+            tool.name,
+            args.join(", "),
+            tool.description
+        ));
+    }
+    text
+}
+
 /// What the user has allowed, per conversation, and the questions waiting for an answer.
 #[derive(Default)]
 pub struct Permissions {

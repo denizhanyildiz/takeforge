@@ -1,7 +1,6 @@
 /**
  * The conversation column of the studio (TF-00015): talking to the user's own Claude Code or
- * Codex. In this version the model only talks; the stage's screens do the work (TF-00016 gives it
- * tools). The route is off until switched on, sign-in is the tool's own, and the column says in
+ * Codex. The model works in the app through Takeforge's tools (TF-00016, TF-00043). The route is off until switched on, sign-in is the tool's own, and the column says in
  * plain words what is missing instead of offering a dead input.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -260,9 +259,8 @@ function Column({ job, title, badge, onOpenStep }: Props) {
           <>
             {enabled && usable.length > 0 && messages.length === 0 && chat.pending === null && (
               <p className="mt-auto text-muted-foreground">
-                {current?.tool === "claude"
-                  ? "Ask for what you want done: create a video, write and save its scenario, check it, approve the cast, record, import clips, build. It asks you before it changes anything."
-                  : "Ask about this video: a scenario to paste into the Scenario step, title ideas, a safety note. It can only talk for now; the steps on the right do the work."}
+                Ask for what you want done: create a video, write and save its scenario, check it, approve the cast,
+                record, import clips, build. It asks you before it changes anything.
               </p>
             )}
             {messages.map((m, i) => (

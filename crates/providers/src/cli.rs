@@ -111,12 +111,6 @@ impl CliTool {
         self != CliTool::Claude
     }
 
-    /// Whether this tool can be given the app's tools (TF-00016). Codex and Antigravity only
-    /// talk for now.
-    pub fn takes_app_tools(self) -> bool {
-        matches!(self, CliTool::Claude | CliTool::Local)
-    }
-
     /// What goes to standard input for `prompt`.
     pub fn stdin(self, prompt: &str) -> String {
         match self {
@@ -128,8 +122,10 @@ impl CliTool {
         }
     }
 
-    /// Arguments of one non-interactive turn. The prompt goes to standard input. No tools, MCP
-    /// servers or user customisations are switched on: in this version the model only talks.
+    /// Arguments of one non-interactive turn. The prompt goes to standard input. With
+    /// `app_tools` (the app's own executable) the Takeforge MCP server is the one thing the tool
+    /// may act through; without it the model only talks. Antigravity takes the server from
+    /// files in its working folder instead: see [`agy_plugin`].
     pub fn turn_args(
         self,
         model: &str,
@@ -196,6 +192,21 @@ impl CliTool {
                     "read-only",
                     "--skip-git-repo-check",
                 ]);
+                if let Some(server) = app_tools {
+                    // For this turn only; the user's own Codex settings are not written.
+                    // `approve`: the app asks the user itself, and nothing could answer Codex.
+                    let quoted = Value::from(server).to_string();
+                    for setting in [
+                        format!("command={quoted}"),
+                        r#"args=["--mcp-bridge"]"#.to_string(),
+                        r#"env_vars=["TAKEFORGE_BRIDGE"]"#.to_string(),
+                        "tool_timeout_sec=3600".to_string(),
+                        r#"default_tools_approval_mode="approve""#.to_string(),
+                    ] {
+                        args.push("-c".into());
+                        args.push(format!("mcp_servers.takeforge.{setting}"));
+                    }
+                }
                 if !model.is_empty() {
                     args.extend(text(&["--model", model]));
                 }
@@ -214,7 +225,10 @@ impl CliTool {
                     "--sandbox",
                     "--disable-slash-commands",
                     "--settings",
-                    AGY_DENY,
+                    match app_tools {
+                        Some(_) => AGY_APP_TOOLS,
+                        None => AGY_DENY,
+                    },
                 ]);
                 if !model.is_empty() {
                     args.extend(text(&["--model", model]));
@@ -380,8 +394,33 @@ fn codex_event(kind: &str, v: &Value) -> Vec<CliEvent> {
 }
 
 /// Session settings for Antigravity: every acting tool is denied (deny wins over the user's
-/// own allow rules), so in this version the model only talks.
+/// own allow rules). Used when the model is only to talk (the writing helper).
 const AGY_DENY: &str = r#"{"permissions":{"deny":["command(*)","write_file(*)","read_file(*)","read_url(*)","mcp(*)"]}}"#;
+
+/// With the app's tools: only they are allowed; everything else stays denied. A headless run
+/// cannot ask, so whatever is not allowed here is refused.
+const AGY_APP_TOOLS: &str = r#"{"permissions":{"allow":["mcp(takeforge_takeforge/*)"],"deny":["command(*)","write_file(*)","read_file(*)","read_url(*)"]}}"#;
+
+/// The files that give Antigravity the app's tools, as `(path in its working folder, content)`.
+/// The working folder is Takeforge's own, so no setting of the user's is touched.
+pub fn agy_plugin(server: &str) -> [(&'static str, String); 2] {
+    let config = serde_json::json!({ "mcpServers": { "takeforge": {
+        "command": server,
+        "args": ["--mcp-bridge"],
+        // Its default is 3 minutes; a tool waits for the user's permission and long builds.
+        "timeoutSeconds": 3600,
+    }}});
+    [
+        (
+            ".agents/plugins/takeforge/plugin.json",
+            r#"{"name":"takeforge"}"#.to_string(),
+        ),
+        (
+            ".agents/plugins/takeforge/mcp_config.json",
+            config.to_string(),
+        ),
+    ]
+}
 
 fn agy_event(v: &Value) -> Vec<CliEvent> {
     match v["event"].as_str().unwrap_or_default() {
@@ -647,5 +686,45 @@ mod tests {
         for name in ["PATH", "HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME"] {
             assert!(!is_scrubbed_env(name), "{name}");
         }
+    }
+
+    #[test]
+    fn codex_is_given_the_app_tools_for_the_turn_only() {
+        let args = CliTool::Codex
+            .turn_args("", Some("abc-1"), "", Some("/Applications/Take forge"))
+            .expect("args");
+        assert!(
+            args.contains(&r#"mcp_servers.takeforge.command="/Applications/Take forge""#.into())
+        );
+        assert!(args.contains(&"mcp_servers.takeforge.tool_timeout_sec=3600".into()));
+        assert!(args.windows(2).any(|w| w == ["--sandbox", "read-only"]));
+        assert!(args.ends_with(&["resume".into(), "abc-1".into(), "-".into()]));
+    }
+
+    #[test]
+    fn antigravity_may_use_the_app_tools_and_nothing_else() {
+        let args = CliTool::Antigravity
+            .turn_args("", None, "", Some("/app"))
+            .expect("args");
+        let settings = args
+            .iter()
+            .position(|a| a == "--settings")
+            .and_then(|i| args.get(i + 1))
+            .expect("settings");
+        let settings: Value = serde_json::from_str(settings).expect("json");
+        assert_eq!(
+            settings["permissions"]["allow"],
+            serde_json::json!(["mcp(takeforge_takeforge/*)"])
+        );
+        for denied in ["command(*)", "write_file(*)", "read_file(*)", "read_url(*)"] {
+            assert!(settings["permissions"]["deny"]
+                .as_array()
+                .is_some_and(|d| d.iter().any(|v| v == denied)));
+        }
+        let [_, (path, config)] = agy_plugin("/app");
+        assert!(path.ends_with("takeforge/mcp_config.json"));
+        let config: Value = serde_json::from_str(&config).expect("json");
+        assert_eq!(config["mcpServers"]["takeforge"]["command"], "/app");
+        assert_eq!(config["mcpServers"]["takeforge"]["timeoutSeconds"], 3600);
     }
 }

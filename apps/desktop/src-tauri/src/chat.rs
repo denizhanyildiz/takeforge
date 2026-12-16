@@ -14,7 +14,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use takeforge_providers::cli::{is_scrubbed_env, is_session_id, CliEvent, CliTool, SignIn};
+use takeforge_providers::cli::{
+    agy_plugin, is_scrubbed_env, is_session_id, CliEvent, CliTool, SignIn,
+};
 use takeforge_providers::local;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
@@ -27,11 +29,6 @@ use crate::{bridge, commands};
 const INSTRUCTIONS: &str = "You are the assistant inside Takeforge, a desktop app that makes \
 short how-to videos. You cannot read files or open links yourself. Answer in the language the user \
 writes in.";
-
-/// For a tool that has not been given the app's tools.
-const TALK_ONLY: &str = "You can only talk: you cannot change anything in the app, so never claim \
-you did. When the user wants a text to paste into the app (such as a scenario), give it alone in \
-one fenced code block.";
 
 /// Why a chat command failed, in words for the screen.
 #[derive(Debug, thiserror::Error)]
@@ -810,15 +807,11 @@ async fn turn(
     chat.save(&conversation)?;
 
     // The app's tools, where the CLI can take them.
-    let app = app.filter(|_| send.tool.takes_app_tools());
-    let mut instructions = format!(
-        "{INSTRUCTIONS}\n\n{}",
-        if app.is_some() {
-            tools::INSTRUCTIONS
-        } else {
-            TALK_ONLY
-        }
-    );
+    let mut instructions = format!("{INSTRUCTIONS}\n\n{}", tools::INSTRUCTIONS);
+    if send.tool == CliTool::Antigravity {
+        instructions.push_str("\n\n");
+        instructions.push_str(&tools::outline());
+    }
     if let Some(video) = conversation
         .job
         .as_deref()
@@ -882,7 +875,17 @@ async fn turn(
         )
         .map_err(ChatError::Refused)?;
     let prompt = prompt_for(&conversation, send.tool, &instructions);
-    let mut cmd = command(program, &args, &chat.workspace()?);
+    let workspace = chat.workspace()?;
+    if let (CliTool::Antigravity, Some(server)) = (send.tool, &exe) {
+        for (path, content) in agy_plugin(server) {
+            let path = workspace.join(path);
+            if let Some(folder) = path.parent() {
+                std::fs::create_dir_all(folder).map_err(ChatError::Save)?;
+            }
+            std::fs::write(path, content).map_err(ChatError::Save)?;
+        }
+    }
+    let mut cmd = command(program, &args, &workspace);
     let mut log = tools::Log::default();
     let turn = match app {
         None => run_turn(send.tool, cmd, &prompt, stop, on_text).await,
