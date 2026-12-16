@@ -88,6 +88,15 @@ Claude Code turns get the Takeforge MCP server and nothing else (`--tools ""`,
 rules and skills stay out. The CLI's own permission prompt is bypassed for these tools only
 (`--allowedTools mcp__takeforge`); Takeforge asks the user itself, inside the app.
 
+### Amendment 2026-12-16 (TF-00043): the app's tools for Codex and Gemini
+Antigravity reads the Takeforge MCP server from a plugin folder written into Takeforge's own
+working folder (no file of the user's is changed). Session settings allow that server's tools only;
+commands, file reads and writes and web reads stay denied, so the tool arguments are written into
+the instructions. Codex gets the server through per-turn `-c` overrides, with its own approval set
+to `approve` for this server because a headless run cannot answer it; Takeforge asks the user
+itself. Unlike Claude Code, neither CLI is told to ignore the user's own settings, so servers or
+allow rules the user set up there still apply.
+
 ## Consequences
 - Matches the user's vision: conversation-driven, subscription-backed, local-only possible.
 - MCP moves from M4 to the front (Takeforge as an MCP **server** for the agent first; hosting
