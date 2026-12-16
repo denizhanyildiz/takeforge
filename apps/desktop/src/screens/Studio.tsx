@@ -8,6 +8,7 @@ import { Conversation } from "@/components/Conversation";
 import { Spinner } from "@/components/panelui/spinner";
 import { Steps } from "@/components/panelui/steps";
 import { STAGE_STEPS } from "@/lib/jobs";
+import type { StepScreen } from "@/lib/steps";
 
 interface Props {
   /** Job folder of the video, once it exists. */
@@ -18,17 +19,20 @@ interface Props {
   badge?: { label: string; variant: "secondary" | "warning" | "info" | "success" };
   /** Active stop in `STAGE_STEPS`; `STAGE_STEPS.length` marks every stop done. */
   stage: number;
+  /** Opens a step's screen on the stage (from a card in the conversation). */
+  onOpenStep?: (screen: StepScreen) => void;
   /** The step's screen. */
   children: ReactNode;
 }
 
-export function Studio({ job, title, badge, stage, children }: Props) {
+export function Studio({ job, title, badge, stage, onOpenStep, children }: Props) {
   return (
     <div className="flex min-h-0 flex-1">
       <Conversation
         key={job ?? ""}
         job={job}
         title={title}
+        onOpenStep={onOpenStep}
         badge={
           badge && (
             <Badge variant={badge.variant} dot={badge.variant !== "success"} className="shrink-0">

@@ -14,6 +14,7 @@ import { Message } from "@/components/panelui/message";
 import { Prompt } from "@/components/panelui/prompt";
 import { Spinner } from "@/components/panelui/spinner";
 import { Switch } from "@/components/panelui/switch";
+import { cardFor, type StepScreen } from "@/lib/steps";
 import { open as openConversation, decide, reply, send, startNew, stop, unqueue, useChat, type Choice } from "@/lib/chat";
 import {
   appInfo,
@@ -54,6 +55,8 @@ interface Props {
   job: string | null;
   title: string;
   badge?: ReactNode;
+  /** Shows a step on the stage; absent while no video exists. */
+  onOpenStep?: (screen: StepScreen) => void;
 }
 
 /** Builds without the own-plan route (ADR-0008) have no conversation column at all. */
@@ -72,7 +75,7 @@ export function Conversation(props: Props) {
   return built ? <Column {...props} /> : null;
 }
 
-function Column({ job, title, badge }: Props) {
+function Column({ job, title, badge, onOpenStep }: Props) {
   const chat = useChat(job);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [tools, setTools] = useState(knownTools);
@@ -227,12 +230,12 @@ function Column({ job, title, badge }: Props) {
               </p>
             )}
             {messages.map((m, i) => (
-              <Turn key={i} message={m} />
+              <Turn key={i} message={m} onOpen={onOpenStep} />
             ))}
             {chat.pending !== null && (
               <>
                 <Turn message={{ role: "user", text: chat.pending }} />
-                <Actions list={chat.actions} />
+                <Actions list={chat.actions} onOpen={onOpenStep} />
                 {chat.asking[0] ? (
                   <>
                     {chat.partial && <Turn message={{ role: "assistant", text: chat.partial }} />}
@@ -349,7 +352,13 @@ function Column({ job, title, badge }: Props) {
 }
 
 /** One turn; fenced blocks become cards that can be copied into a step. */
-function Turn({ message }: { message: Pick<ChatMessage, "role" | "text"> & Partial<ChatMessage> }) {
+function Turn({
+  message,
+  onOpen,
+}: {
+  message: Pick<ChatMessage, "role" | "text"> & Partial<ChatMessage>;
+  onOpen?: (screen: StepScreen) => void;
+}) {
   const parts = message.text.split(/```[^\n]*\n?/);
   return (
     <Message from={message.role}>
@@ -375,25 +384,34 @@ function Turn({ message }: { message: Pick<ChatMessage, "role" | "text"> & Parti
             )}
           </Message.BubbleContent>
         </Message.Bubble>
-        {message.actions && <Actions list={message.actions} />}
+        {message.actions && <Actions list={message.actions} onOpen={onOpen} />}
         {message.stopped && <Badge variant="secondary">Stopped</Badge>}
       </Message.Content>
     </Message>
   );
 }
 
-/** What an answer did in the app. */
-function Actions({ list }: { list: string[] }) {
-  return list.map((action, i) => (
-    <p key={i} className="flex items-center gap-2 text-xs text-muted-foreground">
-      {action.startsWith("Not allowed") || action.endsWith("(failed)") ? (
-        <XIcon className="size-3.5 text-warning" />
-      ) : (
-        <CheckIcon className="size-3.5 text-success" />
-      )}
-      {action}
-    </p>
-  ));
+/** What an answer did in the app; a step's action is a card that opens that step on the stage. */
+function Actions({ list, onOpen }: { list: string[]; onOpen?: (screen: StepScreen) => void }) {
+  return list.map((action, i) => {
+    const failed = action.startsWith("Not allowed") || action.endsWith("(failed)");
+    const card = failed ? undefined : cardFor(action);
+    return (
+      <div key={i} className={card ? "flex items-center gap-2 rounded-xl border p-2.5" : "flex items-center gap-2"}>
+        {failed ? (
+          <XIcon className="size-3.5 shrink-0 text-warning" />
+        ) : (
+          <CheckIcon className="size-3.5 shrink-0 text-success" />
+        )}
+        <span className={card ? "min-w-0 flex-1 text-sm" : "text-xs text-muted-foreground"}>{action}</span>
+        {card && onOpen && (
+          <Button size="sm" variant="outline" onClick={() => onOpen(card)}>
+            Open
+          </Button>
+        )}
+      </div>
+    );
+  });
 }
 
 /** The model's question: one button per choice; the message box takes any other answer. */
