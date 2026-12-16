@@ -15,12 +15,13 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use takeforge_providers::cli::{is_scrubbed_env, is_session_id, CliEvent, CliTool, SignIn};
+use takeforge_providers::local;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::{Mutex, Notify};
 
-use crate::tools::{self, AppHost, Permissions, Reply};
+use crate::tools::{self, AppHost, Host, Permissions, Reply};
 use crate::{bridge, commands};
 
 const INSTRUCTIONS: &str = "You are the assistant inside Takeforge, a desktop app that makes \
@@ -374,6 +375,114 @@ struct Turn {
     stopped: bool,
 }
 
+/// How many times the model may call tools in one answer before it must reply.
+const LOCAL_ROUNDS: usize = 12;
+
+/// The local route as the picker sees it: the servers found on this computer and their models.
+async fn local_status() -> ToolStatus {
+    let servers = local::detect().await;
+    let models = servers
+        .iter()
+        .flat_map(|server| {
+            server.models.iter().map(|id| ModelChoice {
+                value: id.clone(),
+                label: id.clone(),
+                note: server.name.to_string(),
+            })
+        })
+        .collect();
+    ToolStatus {
+        id: CliTool::Local,
+        installed: !servers.is_empty(),
+        sign_in: if servers.is_empty() {
+            SignIn::Unknown
+        } else {
+            SignIn::SignedIn
+        },
+        can_install: false,
+        models,
+    }
+}
+
+/// The conversation as OpenAI-shaped messages: the instructions, then every turn's text.
+fn local_history(instructions: &str, messages: &[Message]) -> Vec<serde_json::Value> {
+    std::iter::once(json!({ "role": "system", "content": instructions }))
+        .chain(messages.iter().filter(|m| !m.text.is_empty()).map(|m| {
+            let role = match m.role {
+                Role::User => "user",
+                Role::Assistant => "assistant",
+            };
+            json!({ "role": role, "content": m.text })
+        }))
+        .collect()
+}
+
+/// One answer from a model server on this computer, running the app's tools it asks for.
+/// Every tool goes through the same permission decisions as with Claude Code.
+async fn run_local(
+    model: &str,
+    instructions: &str,
+    messages: &[Message],
+    host: &AppHost<'_>,
+    stop: &Notify,
+    mut on_text: impl FnMut(&str),
+) -> Turn {
+    let mut turn = Turn::default();
+    let fail = |mut turn: Turn, why: String| {
+        turn.error = Some(why);
+        turn
+    };
+    let servers = local::detect().await;
+    let Some(server) = servers
+        .iter()
+        .find(|s| s.models.iter().any(|m| m == model))
+        .or(servers.first())
+    else {
+        return fail(
+            turn,
+            "No local model server answers. Start Ollama or LM Studio and try again.".into(),
+        );
+    };
+    let functions = tools::functions();
+    let mut history = local_history(instructions, messages);
+    for _ in 0..LOCAL_ROUNDS {
+        let round = tokio::select! {
+            () = stop.notified() => {
+                turn.stopped = true;
+                return turn;
+            }
+            round = local::round(server.port, model, &history, &functions) => round,
+        };
+        let round = match round {
+            Ok(round) => round,
+            Err(e) => return fail(turn, e.to_string()),
+        };
+        if !round.text.trim().is_empty() {
+            let piece = if turn.text.is_empty() {
+                round.text.clone()
+            } else {
+                format!("\n\n{}", round.text)
+            };
+            on_text(&piece);
+            turn.text.push_str(&piece);
+        }
+        if round.calls.is_empty() {
+            return turn;
+        }
+        history.push(round.message);
+        for (id, name, args) in round.calls {
+            let content = match host.call(&name, &args).await {
+                Ok(text) | Err(text) => text,
+            };
+            history.push(json!({ "role": "tool", "tool_call_id": id, "content": content }));
+        }
+    }
+    fail(
+        turn,
+        "The model kept calling tools without answering; try again or pick a larger model.".into(),
+    )
+}
+
 /// Send `prompt` and read the answer, calling `on_text` for each new piece.
 async fn run_turn(
     tool: CliTool,
@@ -492,6 +601,10 @@ pub async fn chat_tools(chat: State<'_, ChatState>) -> Result<Vec<ToolStatus>, S
     let cwd = chat.workspace()?;
     let mut tools = Vec::new();
     for tool in CliTool::ALL {
+        if tool == CliTool::Local {
+            tools.push(local_status().await);
+            continue;
+        }
         let program = find_program(tool);
         let sign_in = match &program {
             Some(program) => {
@@ -642,8 +755,11 @@ pub async fn chat_send(
     if text.is_empty() {
         return Err(ChatError::Refused("Write a message first.").into());
     }
-    let program =
-        find_program(message.tool).ok_or(ChatError::NotInstalled(message.tool.program()))?;
+    // The local route has no program: a model server on this computer answers.
+    let program = match message.tool {
+        CliTool::Local => PathBuf::new(),
+        tool => find_program(tool).ok_or(ChatError::NotInstalled(tool.program()))?,
+    };
     let stop = Arc::new(Notify::new());
     {
         let mut running = chat.running.lock().await;
@@ -718,6 +834,38 @@ async fn turn(
         instructions.push_str(&conversation.context);
     }
     let name = send.tool.program();
+    if send.tool == CliTool::Local {
+        let Some(app) = app else {
+            return Err(ChatError::Refused("The local model needs the app window."));
+        };
+        let host = AppHost {
+            app: app.clone(),
+            permissions: &chat.permissions,
+            conversation: send.id.clone(),
+            log: Default::default(),
+        };
+        let turn = run_local(
+            &send.model,
+            &instructions,
+            &conversation.messages,
+            &host,
+            stop,
+            on_text,
+        )
+        .await;
+        let mut log = host.log.into_inner().unwrap_or_default();
+        if conversation.job.is_none() {
+            conversation.job = log.created.take();
+        }
+        let mut answer = message(Role::Assistant, turn.text);
+        answer.error = turn.error;
+        answer.stopped = turn.stopped;
+        answer.actions = log.actions;
+        conversation.messages.push(answer);
+        conversation.updated = now();
+        chat.save(&conversation)?;
+        return Ok(conversation);
+    }
     let session = conversation.sessions.get(name).map(|s| s.id.clone());
     let exe = match app {
         Some(_) => Some(std::env::current_exe().map_err(|e| ChatError::Start(name, e))?),
@@ -843,6 +991,44 @@ pub fn chat_load(chat: State<'_, ChatState>, id: String) -> Result<Option<Conver
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_local_history_is_the_instructions_then_every_turn_with_text() {
+        let turn = |role, text: &str| Message {
+            role,
+            text: text.into(),
+            tool: CliTool::Local,
+            model: "m".into(),
+            error: None,
+            stopped: false,
+            actions: Vec::new(),
+        };
+        let history = local_history(
+            "rules",
+            &[
+                turn(Role::User, "hi"),
+                turn(Role::Assistant, ""),
+                turn(Role::User, "again"),
+            ],
+        );
+        let roles: Vec<_> = history
+            .iter()
+            .map(|m| m["role"].as_str().unwrap_or(""))
+            .collect();
+        assert_eq!(roles, ["system", "user", "user"]);
+        assert_eq!(history[0]["content"], "rules");
+    }
+
+    #[test]
+    fn the_app_tools_are_offered_in_the_function_shape() {
+        let functions = tools::functions();
+        let save = functions
+            .iter()
+            .find(|f| f["function"]["name"] == "save_scenario")
+            .expect("save_scenario");
+        assert_eq!(save["type"], "function");
+        assert_eq!(save["function"]["parameters"]["required"][0], "video");
+    }
 
     fn dir(name: &str) -> PathBuf {
         let path =

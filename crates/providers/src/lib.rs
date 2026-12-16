@@ -14,6 +14,7 @@
 #[cfg(feature = "personal-cli")]
 pub mod cli;
 mod error;
+pub mod local;
 mod types;
 
 pub use error::ProviderError;

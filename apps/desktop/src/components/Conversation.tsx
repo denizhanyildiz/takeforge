@@ -33,7 +33,12 @@ import {
   type ToolStatus,
 } from "@/lib/ipc";
 
-const NAMES: Record<CliTool, string> = { claude: "Claude Code", codex: "Codex", antigravity: "Gemini (Antigravity)" };
+const NAMES: Record<CliTool, string> = {
+  claude: "Claude Code",
+  codex: "Codex",
+  antigravity: "Gemini (Antigravity)",
+  local: "Local model",
+};
 const CHOICE_KEY = "takeforge.chat.choice";
 
 /** Asking the tools whether they are signed in starts processes: ask once, then on demand. */
@@ -538,6 +543,10 @@ function Setup({
                 ? running.what === "install"
                   ? `Installing… ${seconds} s`
                   : `Finish signing in on the page that opened in your browser. Waiting… ${seconds} s`
+                : t.id === "local"
+                  ? t.installed
+                    ? "Running on this computer. Nothing you write leaves it."
+                    : "No model server found. Start Ollama or LM Studio with a model loaded, then check again."
                 : !t.installed
                   ? t.canInstall
                     ? "Not installed. Takeforge runs the provider's official installer."
