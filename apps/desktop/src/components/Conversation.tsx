@@ -16,6 +16,7 @@ import { Spinner } from "@/components/panelui/spinner";
 import { Switch } from "@/components/panelui/switch";
 import { chatPolish } from "@/lib/ipc";
 import { diff, savedHelper, type Piece } from "@/lib/polish";
+import { saveTemplate, slashMatches, type Slash } from "@/lib/slash";
 import { cardFor, type StepScreen } from "@/lib/steps";
 import { open as openConversation, decide, reply, send, startNew, stop, unqueue, useChat, type Choice } from "@/lib/chat";
 import {
@@ -94,6 +95,12 @@ function Column({ job, title, badge, onOpenStep }: Props) {
   const bottom = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState("");
   const [menu, setMenu] = useState<{ x: number; y: number; start: number; end: number } | null>(null);
+  const [slashAt, setSlashAt] = useState(0);
+  const slash = slashMatches(draft);
+  const pick = (item: Slash) => {
+    setDraft(item.text);
+    setSlashAt(0);
+  };
   const [fix, setFix] = useState<{ start: number; end: number; before: string; after: string | null; error?: string } | null>(null);
 
   /** Ask the small model to fix the selected text; the result waits for the user's accept. */
@@ -333,8 +340,40 @@ function Column({ job, title, badge, onOpenStep }: Props) {
             <Button role="menuitem" variant="ghost" size="sm" className="justify-start" onClick={() => polish("clearer")}>
               Make clearer
             </Button>
+            <Button
+              role="menuitem"
+              variant="ghost"
+              size="sm"
+              className="justify-start"
+              onClick={() => {
+                const text = draft.slice(menu.start, menu.end);
+                // Named after its first words; Settings lists templates for renaming or deleting.
+                saveTemplate(text.split(/\s+/).slice(0, 3).join(" "), text);
+                setMenu(null);
+              }}
+            >
+              Save as template
+            </Button>
           </div>
         </>
+      )}
+      {slash.length > 0 && (
+        <div role="listbox" aria-label="Commands" className="mx-3 mb-2 flex shrink-0 flex-col rounded-xl border p-1">
+          {slash.map((item, i) => (
+            <button
+              key={item.name}
+              type="button"
+              role="option"
+              aria-selected={i === Math.min(slashAt, slash.length - 1)}
+              className="flex items-baseline gap-2 rounded-lg px-2 py-1.5 text-left text-sm aria-selected:bg-accent"
+              onMouseEnter={() => setSlashAt(i)}
+              onClick={() => pick(item)}
+            >
+              <span className="font-medium">/{item.name}</span>
+              <span className="min-w-0 truncate text-xs text-muted-foreground">{item.note}</span>
+            </button>
+          ))}
+        </div>
       )}
       {fix && (
         <div className="mx-3 mb-2 flex shrink-0 flex-col gap-2 rounded-xl border p-3">
@@ -372,6 +411,20 @@ function Column({ job, title, badge, onOpenStep }: Props) {
           >
             <Prompt.Field>
               <Prompt.Textarea
+                onKeyDown={(e) => {
+                  const item = slash[Math.min(slashAt, slash.length - 1)];
+                  if (!item) return;
+                  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    const step = e.key === "ArrowDown" ? 1 : slash.length - 1;
+                    setSlashAt((slashAt + step) % slash.length);
+                  } else if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
+                    e.preventDefault();
+                    pick(item);
+                  } else if (e.key === "Escape") {
+                    setDraft("");
+                  }
+                }}
                 onContextMenu={(e) => {
                   const { selectionStart: start, selectionEnd: end } = e.currentTarget;
                   if (end - start < 2 || !e.currentTarget.value.slice(start, end).trim()) return;

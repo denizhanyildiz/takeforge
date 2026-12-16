@@ -11,6 +11,9 @@ import { Button } from "@/components/panelui/button";
 import { Frame } from "@/components/panelui/frame";
 import { Spinner } from "@/components/panelui/spinner";
 import { ErrorText } from "@/components/ScreenHeader";
+import { Input } from "@/components/panelui/input";
+import { Textarea } from "@/components/panelui/textarea";
+import { deleteTemplate, saveTemplate, savedTemplates } from "@/lib/slash";
 import { savedHelper, saveHelper, type Helper } from "@/lib/polish";
 import {
   appInfo,
@@ -27,6 +30,59 @@ import {
 interface Props {
   /** Called after the paths change, so the shell can reload the library. */
   onPathsChanged: () => void;
+}
+
+/** Saved prompt templates: typed as `/name` in the message box. */
+function Templates() {
+  const [list, setList] = useState(savedTemplates);
+  const [name, setName] = useState("");
+  const [text, setText] = useState("");
+  const add = () => {
+    setList(saveTemplate(name, text));
+    setName("");
+    setText("");
+  };
+  return (
+    <Frame>
+      <Frame.Header>
+        <Frame.Title>Prompt templates</Frame.Title>
+      </Frame.Header>
+      <Frame.Panel>
+        <Frame.Row>
+          <Frame.Content className="whitespace-normal">
+            <Frame.Description>
+              Type / in the message box to pick one. You can also select text there, right-click and choose Save as
+              template.
+            </Frame.Description>
+          </Frame.Content>
+        </Frame.Row>
+        {list.map((t) => (
+          <Frame.Row key={t.name}>
+            <Frame.Content className="whitespace-normal">
+              <Frame.Title as="p">/{t.name}</Frame.Title>
+              <Frame.Description className="line-clamp-2">{t.text}</Frame.Description>
+            </Frame.Content>
+            <Frame.Actions>
+              <Button size="sm" variant="outline" onClick={() => setList(deleteTemplate(t.name))}>
+                Delete
+              </Button>
+            </Frame.Actions>
+          </Frame.Row>
+        ))}
+        <Frame.Row>
+          <Frame.Content className="flex flex-col gap-2 whitespace-normal">
+            <Input aria-label="Template name" placeholder="Name, e.g. title-ideas" value={name} onChange={(e) => setName(e.target.value)} />
+            <Textarea aria-label="Template text" placeholder="What it puts in the message box" value={text} onChange={(e) => setText(e.target.value)} />
+          </Frame.Content>
+          <Frame.Actions>
+            <Button size="sm" disabled={!name.trim() || !text.trim()} onClick={add}>
+              Add
+            </Button>
+          </Frame.Actions>
+        </Frame.Row>
+      </Frame.Panel>
+    </Frame>
+  );
 }
 
 /** Which small model fixes text in the message box: Haiku through Claude Code, or a local model. */
@@ -274,6 +330,7 @@ export function Settings({ onPathsChanged }: Props) {
           </Frame.Panel>
         </Frame>
         <WritingHelper />
+        <Templates />
       </section>
     </div>
   );
