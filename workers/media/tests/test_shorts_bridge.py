@@ -902,6 +902,20 @@ def test_single_shot_clip_is_imported_and_counted(prepared):
     assert not (job / ".import").exists(), "previews are removed after the import"
 
 
+def test_a_one_frame_sliver_is_flagged_and_a_failed_import_says_why(prepared):
+    bridge, job, downloads = prepared
+    # A false cut leaves a 0.1 s sliver between two real shots.
+    src = downloads / "sliver.mp4"
+    src.write_text(json.dumps({"duration": 6.0, "cuts": [3.0, 3.1], "ffmpeg_fails": True}))
+    seg = bridge.clip_segments({"job": str(job), "src": str(src)})
+    assert [s["usable"] for s in seg["segments"]] == [True, False, True]
+    with pytest.raises(BridgeError, match=r"Shot 2 lasts only 0\.10 s"):
+        bridge.add_clip({"job": str(job), "src": str(src), "scene": 2, "segment": 2})
+    # A real shot that fails for another reason keeps the general message.
+    with pytest.raises(BridgeError, match="could not be used for scene 2"):
+        bridge.add_clip({"job": str(job), "src": str(src), "scene": 2, "segment": 1})
+
+
 def test_merged_gemini_video_is_split_and_the_chosen_shot_kept(prepared):
     bridge, job, downloads = prepared
     src = _video(downloads, "merged.mp4", 18.0, cuts=[0.2, 6.0, 12.0, 17.8])

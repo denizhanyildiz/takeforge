@@ -220,7 +220,8 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
             label: `${card.index} · ${card.label}`,
             replaces: card.clip !== null,
             found,
-            chosen: found.segments.length,
+            // The last shot is the new scene, unless it is a sliver too short to cut.
+            chosen: [...found.segments].reverse().find((shot) => shot.usable)?.n ?? found.segments.length,
           };
           if (open.current) setPick(next);
           else leftPicks.set(job, next);
@@ -435,10 +436,11 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
                       type="button"
                       role="radio"
                       aria-checked={chosen}
+                      disabled={!shot.usable}
                       onClick={() => setPick({ ...pick, chosen: shot.n })}
                       className={`flex flex-col items-center gap-1.5 rounded-lg border-2 p-1.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
                         chosen ? "border-primary bg-primary/10" : "border-transparent hover:bg-muted"
-                      }`}
+                      } ${shot.usable ? "" : "cursor-not-allowed opacity-40"}`}
                     >
                       {shot.preview ? (
                         <img
@@ -452,7 +454,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
                         </span>
                       )}
                       <span className="tabular-nums">
-                        Shot {shot.n} · {shot.seconds.toFixed(1)} s
+                        Shot {shot.n} · {shot.seconds.toFixed(1)} s{shot.usable ? "" : " · too short"}
                       </span>
                     </button>
                   );

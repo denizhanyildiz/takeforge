@@ -62,6 +62,9 @@ NARRATION_LINES = "narration_lines.json"
 
 #: Preview frames of a dropped clip's shots live here until the clip is imported.
 IMPORT_DIR = ".import"
+# A shot shorter than this is a detection sliver (a single frame after a false cut): FFmpeg
+# cannot cut it, and it is not a scene.
+MIN_SHOT_SECONDS = 0.25
 
 #: Written when the user marks the video published on YouTube (date, optional link).
 PUBLISHED_FILE = "published.json"
@@ -1075,6 +1078,7 @@ class ShortsBridge:
                     "start": round(start, 3),
                     "end": round(end, 3),
                     "seconds": round(end - start, 3),
+                    "usable": end - start >= MIN_SHOT_SECONDS,
                     "preview": str(frame) if frame and frame.is_file() else None,
                 }
             )
@@ -1136,6 +1140,7 @@ class ShortsBridge:
             f"{src.name} could not be used for scene {scene}. Choose the .mp4 Gemini "
             "downloaded and try again."
         )
+        too_short = self._short_shot(src, segment)
         try:
             out = self._run_stage(
                 job, "add_clip", self._module("pipeline").add_clip, job, src, scene, segment
@@ -1144,13 +1149,13 @@ class ShortsBridge:
         # existing name raises instead of replacing it).
         except (RuntimeError, OSError) as exc:
             undo()
-            raise failed from exc
+            raise (too_short or failed) from exc
         except BaseException:
             undo()
             raise
         if out is None:  # e.g. the file has no such shot
             undo()
-            raise failed
+            raise too_short or failed
         shutil.rmtree(job / IMPORT_DIR, ignore_errors=True)
         # The UI compares this with the narration: a truncated download imports as a short clip.
         length = float(self._module("ffmpeg_utils").dur(Path(out)) or 0.0)
@@ -1164,6 +1169,28 @@ class ShortsBridge:
             keep.unlink(missing_ok=True)
         (job / IMPORT_JOURNAL).unlink(missing_ok=True)
         return reply
+
+    def _short_shot(self, src: Path, segment: int | None) -> BridgeError | None:
+        """The error to give when the chosen shot is a sliver too short to cut, else ``None``.
+
+        Only asked after an import failed, so a good import never pays for the extra scan; any
+        trouble in here just means "no better explanation"."""
+        try:
+            ff = self._module("ffmpeg_utils")
+            total = float(ff.dur(src))
+            cuts = [c for c in ff.scene_cuts(src) if 0.5 < c < total - 0.5]
+            bounds = [0.0, *cuts, total]
+            shots = list(itertools.pairwise(bounds))
+            number = segment or len(shots)
+            start, end = shots[number - 1]
+        except Exception:  # a diagnosis must never hide the real failure
+            return None
+        if end - start >= MIN_SHOT_SECONDS:
+            return None
+        return BridgeError(
+            f"Shot {number} lasts only {end - start:.2f} s, too short to be a scene (the cut "
+            "detection found a single frame). Pick a longer shot."
+        )
 
     def _recover_import(self, job: Path) -> None:
         """Put a scene back as it was when its import was killed (Cancel, or the app quit).

@@ -246,6 +246,8 @@ export interface ClipSegment {
   start: number;
   end: number;
   seconds: number;
+  /** False for a sliver too short to cut (a single frame after a false cut). */
+  usable: boolean;
   /** A frame from its middle (in the job's `.import/` folder), if FFmpeg could make one. */
   preview: string | null;
 }

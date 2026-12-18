@@ -444,7 +444,9 @@ fn reveal(path: &Path) -> std::io::Result<()> {
 /// Let the webview load pictures and videos from the pipeline's `output/` folder.
 ///
 /// The asset protocol starts with an empty scope (tauri.conf.json); only this folder is added,
-/// read-only, when settings are loaded or saved.
+/// read-only, when settings are loaded or saved. Hidden folders inside it (the clip import's
+/// `.import/` previews) are included: on macOS and Linux the scope hides dot-folders unless
+/// `requireLiteralLeadingDot` is off in tauri.conf.json.
 pub fn allow_output(app: &AppHandle, settings: &PipelineSettings) {
     use tauri::Manager;
     if let Some(root) = &settings.shorts_root {
