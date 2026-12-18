@@ -194,6 +194,30 @@ impl ChatState {
         write().map_err(ChatError::Save)
     }
 
+    /// Delete the saved conversations of a video that no longer exists. `paths` are the spellings
+    /// the video may have been saved under (as given and resolved).
+    pub fn forget_job(&self, paths: &[&Path]) {
+        let Ok(entries) = std::fs::read_dir(self.dir.join("conversations")) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(bytes) = std::fs::read(&path) else {
+                continue;
+            };
+            let Ok(conversation) = serde_json::from_slice::<Conversation>(&bytes) else {
+                continue;
+            };
+            if conversation
+                .job
+                .as_deref()
+                .is_some_and(|j| paths.iter().any(|p| Path::new(j) == *p))
+            {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
+
     fn list(&self, job: Option<&str>) -> Vec<Summary> {
         let Ok(entries) = std::fs::read_dir(self.dir.join("conversations")) else {
             return Vec::new();

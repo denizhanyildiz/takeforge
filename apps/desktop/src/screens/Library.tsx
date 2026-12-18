@@ -4,8 +4,11 @@
  * left. The list comes from the shell (`App`), which loads it once and on Refresh — no polling
  * (PERFORMANCE.md rule 5). Covers load lazily and off-screen cards skip layout (rule 6).
  */
-import { useMemo, useState } from "react";
-import { FilmIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { FilmIcon, MoreVerticalIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from "lucide-react";
+import { AlertDialog } from "@/components/panelui/alert-dialog";
+import { Menu } from "@/components/panelui/menu";
+import { Switch } from "@/components/panelui/switch";
 import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
 import { Chip } from "@/components/panelui/chip";
@@ -13,7 +16,7 @@ import { Input } from "@/components/panelui/input";
 import { Spinner } from "@/components/panelui/spinner";
 import { ErrorText } from "@/components/ScreenHeader";
 import { Player } from "@/components/Player";
-import { fileUrl, type JobSummary } from "@/lib/ipc";
+import { deleteJob, fileUrl, jobDeleteInfo, type DeleteInfo, type JobSummary } from "@/lib/ipc";
 import { jobDate, STEP_BADGE } from "@/lib/jobs";
 
 interface Props {
@@ -31,6 +34,8 @@ export function Library({ jobs, hint, error, loading, onRefresh, onNewVideo, onO
   const [filter, setFilter] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [playing, setPlaying] = useState<JobSummary | null>(null);
+  const [deleting, setDeleting] = useState<JobSummary | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -66,6 +71,7 @@ export function Library({ jobs, hint, error, loading, onRefresh, onNewVideo, onO
           </div>
         </header>
 
+        {notice && <ErrorText>{notice}</ErrorText>}
         {error ? (
           <ErrorText>{error}</ErrorText>
         ) : loading && jobs.length === 0 ? (
@@ -108,7 +114,7 @@ export function Library({ jobs, hint, error, loading, onRefresh, onNewVideo, onO
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-4">
                 {shown.map((job) => (
                   <li key={job.id} className="[content-visibility:auto] [contain-intrinsic-size:auto_22rem]">
-                    <JobCard job={job} onOpen={() => open(job)} />
+                    <JobCard job={job} onOpen={() => open(job)} onDelete={() => setDeleting(job)} />
                   </li>
                 ))}
               </ul>
@@ -117,18 +123,129 @@ export function Library({ jobs, hint, error, loading, onRefresh, onNewVideo, onO
         )}
       </section>
       <Player job={playing} onClose={() => setPlaying(null)} />
+      <DeleteDialog
+        job={deleting}
+        onClose={() => setDeleting(null)}
+        onDeleted={(note) => {
+          setNotice(note);
+          onRefresh();
+        }}
+      />
     </div>
   );
 }
 
-function JobCard({ job, onOpen }: { job: JobSummary; onOpen: () => void }) {
+/** Confirm moving a video to the Trash; offers to free its topic for the duplicate check. */
+function DeleteDialog({
+  job,
+  onClose,
+  onDeleted,
+}: {
+  job: JobSummary | null;
+  onClose: () => void;
+  onDeleted: (note: string | null) => void;
+}) {
+  const [info, setInfo] = useState<DeleteInfo | null>(null);
+  const [forget, setForget] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setInfo(null);
+    setError(null);
+    setForget(true);
+    if (!job) return;
+    let current = true;
+    jobDeleteInfo(job.path).then(
+      (i) => current && setInfo(i),
+      (e) => current && setError(String(e)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [job]);
+
+  const title = job ? job.title || job.id : "";
+  return (
+    <AlertDialog open={job !== null} onOpenChange={(open) => !open && onClose()}>
+      <AlertDialog.Content tone="destructive">
+        <AlertDialog.Title>Delete this video?</AlertDialog.Title>
+        <AlertDialog.Description>
+          “{title}”{info ? ` (${formatSize(info.bytes)})` : ""} moves to the Trash, so you can still restore it
+          from there. Its saved conversations are removed.
+        </AlertDialog.Description>
+        {info?.topicLogged && (
+          <label className="flex items-center gap-3 text-sm">
+            <Switch checked={forget} onCheckedChange={setForget} label="Also remove its topic from the topic log" />
+            <span>Also remove its topic from the topic log, so the same topic can be made again.</span>
+          </label>
+        )}
+        {error && <ErrorText>{error}</ErrorText>}
+        <AlertDialog.Footer>
+          <AlertDialog.Cancel />
+          <AlertDialog.Action
+            disabled={!job || !info}
+            onClick={() =>
+              deleteJob(job?.path ?? "", Boolean(info?.topicLogged && forget)).then(
+                (note) => onDeleted(note),
+                (e) => {
+                  setError(String(e));
+                  throw e;
+                },
+              )
+            }
+          >
+            Delete video
+          </AlertDialog.Action>
+        </AlertDialog.Footer>
+      </AlertDialog.Content>
+    </AlertDialog>
+  );
+}
+
+function formatSize(bytes: number): string {
+  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
+  if (bytes >= 1e6) return `${Math.round(bytes / 1e6)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
+}
+
+/** A card: the open button plus a "…" menu laid over its corner (a button cannot hold a button). */
+function JobCard({ job, onOpen, onDelete }: { job: JobSummary; onOpen: () => void; onDelete: () => void }) {
+  const title = job.title || job.id;
+  return (
+    <div className="group relative">
+      <Menu>
+        <Menu.Trigger
+          render={
+            <Button
+              variant="secondary"
+              size="icon"
+              aria-label={`Options for ${title}`}
+              className="absolute right-2 top-2 z-10 size-8 opacity-0 transition focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100"
+            />
+          }
+        >
+          <MoreVerticalIcon />
+        </Menu.Trigger>
+        <Menu.Content>
+          <Menu.Item onClick={onDelete}>
+            <Trash2Icon />
+            Delete…
+          </Menu.Item>
+        </Menu.Content>
+      </Menu>
+      <JobButton job={job} onOpen={onOpen} />
+    </div>
+  );
+}
+
+function JobButton({ job, onOpen }: { job: JobSummary; onOpen: () => void }) {
   const badge = STEP_BADGE[job.step];
   const title = job.title || job.id;
   return (
     <button
       type="button"
       onClick={onOpen}
-      className="group flex w-full flex-col gap-2 rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex w-full flex-col gap-2 rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="relative aspect-[9/16] w-full overflow-hidden rounded-2xl border bg-muted">
         {job.thumbnail ? (
@@ -153,7 +270,7 @@ function JobCard({ job, onOpen }: { job: JobSummary; onOpen: () => void }) {
           {job.published ? "Published" : badge.label}
         </Badge>
         {job.video && (
-          <span className="absolute inset-0 flex items-center justify-center opacity-0 transition group-hover:bg-black/30 group-hover:opacity-100 group-focus-visible:opacity-100">
+          <span className="absolute inset-0 flex items-center justify-center opacity-0 transition group-hover:bg-black/30 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100">
             <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
               <PlayIcon className="size-5 fill-current" />
             </span>

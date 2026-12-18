@@ -75,6 +75,19 @@ export interface JobsList {
 export const listJobs = () => invoke<JobsList>("list_jobs");
 /** Show a job in Finder / Explorer, with its video selected when it has one. */
 export const revealJob = (job: string) => invoke<void>("reveal_job", { job });
+/** What the delete dialog shows: folder size and whether the video's topic is in the topic log. */
+export interface DeleteInfo {
+  bytes: number;
+  topic: string | null;
+  topicLogged: boolean;
+}
+export const jobDeleteInfo = (job: string) => invoke<DeleteInfo>("job_delete_info", { job });
+/**
+ * Move a video to the Trash (and, if asked, drop its topic from the topic log). Resolves with a
+ * note when the video is gone but part of the clean-up failed.
+ */
+export const deleteJob = (job: string, forgetTopic: boolean) =>
+  invoke<string | null>("delete_job", { job, forgetTopic });
 /** URL the webview can load for a file in the videos folder (Tauri asset protocol). */
 export const fileUrl = (path: string) => convertFileSrc(path);
 

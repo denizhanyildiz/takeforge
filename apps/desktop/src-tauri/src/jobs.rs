@@ -185,6 +185,85 @@ pub fn reveal_target(shorts_root: &Path, job: &Path) -> Option<PathBuf> {
     Some(if video.is_file() { video } else { job })
 }
 
+/// The folder a delete may remove: `job` must be a real folder (not a link) directly inside
+/// `<shorts_root>/output` that holds a `scenario.json`, after resolving `..`, so the UI can never
+/// make the app remove anything else. Returns the resolved path.
+pub fn delete_target(shorts_root: &Path, job: &Path) -> Option<PathBuf> {
+    let output = shorts_root.join("output").canonicalize().ok()?;
+    if std::fs::symlink_metadata(job)
+        .ok()?
+        .file_type()
+        .is_symlink()
+    {
+        return None;
+    }
+    let job = job.canonicalize().ok()?;
+    (job.is_dir() && job.parent() == Some(output.as_path()) && job.join("scenario.json").is_file())
+        .then_some(job)
+}
+
+/// Bytes in a folder, links not followed. Unreadable entries count as 0 (it is only shown).
+pub fn dir_size(dir: &Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    entries
+        .filter_map(Result::ok)
+        .map(|e| match e.file_type() {
+            Ok(t) if t.is_dir() => dir_size(&e.path()),
+            Ok(t) if t.is_file() => e.metadata().map_or(0, |m| m.len()),
+            _ => 0,
+        })
+        .sum()
+}
+
+/// The topic a job was made for (`scenario.json`), if it has one.
+pub fn topic_of(job: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(job.join("scenario.json")).ok()?;
+    let value: Value = serde_json::from_str(&text).ok()?;
+    let topic = value.get("topic")?.as_str()?.trim();
+    (!topic.is_empty()).then(|| topic.to_string())
+}
+
+const TOPIC_LOG: &str = "produced_topics.json";
+
+fn same_topic(entry: &Value, topic: &str) -> bool {
+    entry
+        .get("topic")
+        .and_then(Value::as_str)
+        .is_some_and(|t| t.trim().eq_ignore_ascii_case(topic.trim()))
+}
+
+/// Whether the pipeline's topic log (`produced_topics.json`) lists `topic`.
+pub fn topic_logged(shorts_root: &Path, topic: &str) -> bool {
+    std::fs::read_to_string(shorts_root.join(TOPIC_LOG))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Vec<Value>>(&text).ok())
+        .is_some_and(|log| log.iter().any(|e| same_topic(e, topic)))
+}
+
+/// Remove `topic` from the topic log, written as the legacy code writes it (pretty JSON, UTF-8),
+/// through a temporary file so a crash never leaves a half-written log. `false` when it was not
+/// listed or the log cannot be read (nothing is touched then).
+pub fn forget_topic(shorts_root: &Path, topic: &str) -> std::io::Result<bool> {
+    let path = shorts_root.join(TOPIC_LOG);
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return Ok(false);
+    };
+    let Ok(log) = serde_json::from_str::<Vec<Value>>(&text) else {
+        return Ok(false);
+    };
+    let kept: Vec<&Value> = log.iter().filter(|e| !same_topic(e, topic)).collect();
+    if kept.len() == log.len() {
+        return Ok(false);
+    }
+    let body = serde_json::to_string_pretty(&kept).map_err(std::io::Error::other)?;
+    let temp = path.with_extension("json.tmp");
+    std::fs::write(&temp, body)?;
+    std::fs::rename(&temp, &path)?;
+    Ok(true)
+}
+
 /// The clip folder name from the pipeline's `settings.json` (`veo_clip_dir`).
 ///
 /// Only a single plain folder name is accepted, so a hand-edited setting cannot point the scan
@@ -412,5 +491,65 @@ mod tests {
         assert_eq!(reveal_target(&root, &d.join("..").join("..")), None);
         assert_eq!(reveal_target(&root, &d.join("video.mp4")), None);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn only_a_plain_job_folder_inside_output_may_be_deleted() {
+        let root = temp("delete-target");
+        let job = job(&root, "20261218-2113_a", "{}");
+        assert_eq!(delete_target(&root, &job), job.canonicalize().ok());
+        // Outside output/, the output folder itself, `..` tricks and plain folders are refused.
+        assert_eq!(delete_target(&root, &root), None);
+        assert_eq!(delete_target(&root, &root.join("output")), None);
+        assert_eq!(delete_target(&root, &job.join("..").join("..")), None);
+        let plain = root.join("output").join("not-a-job");
+        std::fs::create_dir_all(&plain).expect("mkdir");
+        assert_eq!(delete_target(&root, &plain), None);
+        #[cfg(unix)]
+        {
+            let link = root.join("output").join("link");
+            std::os::unix::fs::symlink(&job, &link).expect("symlink");
+            assert_eq!(delete_target(&root, &link), None);
+        }
+    }
+
+    #[test]
+    fn a_folder_size_adds_up_nested_files() {
+        let root = temp("size");
+        let job = job(&root, "j", "{}");
+        std::fs::write(job.join("a.bin"), [0u8; 100]).expect("write");
+        std::fs::create_dir_all(job.join("sub")).expect("mkdir");
+        std::fs::write(job.join("sub").join("b.bin"), [0u8; 50]).expect("write");
+        assert_eq!(dir_size(&job), 2 + 100 + 50);
+    }
+
+    #[test]
+    fn a_topic_is_found_and_forgotten_without_touching_the_others() {
+        let root = temp("topics");
+        let job = job(
+            &root,
+            "j",
+            r#"{"topic": " How to pull a good espresso shot "}"#,
+        );
+        assert_eq!(
+            topic_of(&job).as_deref(),
+            Some("How to pull a good espresso shot")
+        );
+        std::fs::write(
+            root.join(TOPIC_LOG),
+            r#"[{"topic":"How to froth milk","title":"A"},{"topic":"how to pull a good espresso shot","title":"B"}]"#,
+        )
+        .expect("write");
+        assert!(topic_logged(&root, "How to pull a good espresso shot"));
+        assert!(forget_topic(&root, "How to pull a good espresso shot").expect("forget"));
+        let log: Vec<Value> =
+            serde_json::from_str(&std::fs::read_to_string(root.join(TOPIC_LOG)).expect("read"))
+                .expect("json");
+        assert_eq!(log.len(), 1);
+        assert_eq!(log[0]["topic"], "How to froth milk");
+        assert!(!topic_logged(&root, "How to pull a good espresso shot"));
+        // Forgetting a topic that is not listed leaves the file alone.
+        assert!(!forget_topic(&root, "Something else").expect("forget"));
+        assert!(!root.join("produced_topics.json.tmp").exists());
     }
 }
