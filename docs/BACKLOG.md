@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00051** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00070** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -220,8 +220,40 @@ Ideas from bycoda (MIT) deliberately **not** taken: a host process that keeps ru
 closes (PERFORMANCE.md: no idle processes), theme generator, Jira, SSH, social-media tools. Later,
 with M2: quota and context-fill indicator (PanelUI `usage`) and a usage budget.
 
-## M2 — native text pipeline
-Provider adapters (Anthropic, OpenAI, Gemini with user API keys), OS keychain, rules ported into `packs/`, Rust expanders, response cache, token ledger — replacing the bridge for scenario/brief/check. Split into TF items when M1 is released.
+## M2 — native text pipeline (split 2026-12-18, TF-00051)
+
+Goal ([ARCHITECTURE §10](ARCHITECTURE.md)): the text half of the flow (topic check, scenario, review, casting, clip briefs) runs in Rust over the provider adapters, with the rules in `packs/`, so a Short costs cents instead of a long chat, and the Python bridge keeps only the media steps (voice, clips, build) until M3. The CLI route and the Takeforge MCP tools stay and use the same native pipeline.
+
+Rules for every M2 item:
+- **Parity first.** A ported rule is tested against the legacy Python on the same fixtures (golden files made once from `~/Documents/shorts`); a difference is a bug on one side and is settled before the item is released.
+- **No second source of truth.** A rule moved into `packs/` or Rust is removed from the bridge's path in TF-00066, not before; until then the bridge stays as the fallback.
+- **Licensing and size.** Every new crate goes into `THIRD_PARTY.md` in the same PR; the installer budget (< 20 MB) is checked when the HTTP client lands (TF-00055).
+- Every UI item is prototyped and approved by the user first.
+
+| TF | Goal | Done when |
+|---|---|---|
+| TF-00052 | ADR-0011: M2 design — project / role / step data shapes, cache key, ledger tables, how parity fixtures are made, how the cut-over and rollback work. | ADR merged; released. |
+| TF-00053 | `store`: SQLite behind an async-safe wrapper (`spawn_blocking`), migrations, tables for cache, ledger and runs; size and age caps on the cache. | Open, write and migrate on a fresh and an old database; caps enforced; released. |
+| TF-00054 | `store`: OS keychain implementation of `SecretStore`; Settings → API keys (paste, test, remove; a key is never shown again, logged or written to a file). | A key survives a restart, is gone after Remove, and appears nowhere on disk; released. |
+| TF-00055 | `providers`: HTTP client (rustls, minimal features) and the OpenAI-compatible adapter behind `LlmProvider` — serves OpenAI with a key and the local servers (`local.rs` becomes this adapter); streaming, tools, JSON-schema output, typed errors. | A request to a local server and to OpenAI (key) returns text, tool calls and schema-valid JSON; binary size noted; released. |
+| TF-00056 | `providers`: Anthropic adapter (Messages API, `cache_control` on the static prefix, structured output, usage with cache reads). | Same contract tests as TF-00055 pass; cached input tokens are counted; released. |
+| TF-00057 | `providers`: Gemini adapter (`generateContent`, response schema, implicit caching; the free-tier data note shown where the key is set). | Same contract tests pass; released. |
+| TF-00058 | `providers`: manual hand-off adapter — `complete()` waits for the user's paste (the existing Copy / Paste flow, any step), validated against the step's schema. | A step runs through hand-off and rejects a reply that does not fit the schema; released. |
+| TF-00059 | `core`: cached, budgeted provider layer — response cache keyed by hash(model, pack version, inputs), ledger rows per call, per-step `max_tokens`, per-run budget that stops the run. | A repeated step costs 0 tokens; exceeding a budget stops with a plain message; released. |
+| TF-00060 | `packs`: rules, scenario schema and prompt builder ported (`prompts.py`, `models.py`) into `packs/youtube-short-howto` and the loader, with versioning that invalidates the cache. | The built prompt equals the legacy `scenario_prompt` on the golden fixtures; a pack change bumps the version; released. |
+| TF-00061 | `packs`: deterministic lint ported to Rust — AI-slop findings, hype sanitising, Veo realism and prompt lint (`slop.py`, `realism.py`, `script.lint_veo_prompt`). | Findings equal the legacy ones on the golden fixtures; released. |
+| TF-00062 | `packs`: casting ported — entities, cast list, status, questions (`casting.py`) and the channel's hands default. | Cast list and status equal the legacy ones; a person or animal is never decided silently (test); released. |
+| TF-00063 | `packs`: expanders — clip headers, hands, cast, setting, camera lines, full Veo prompt and the brief (`brief.py`), and the duplicate-topic check (`topics.py`). | Briefs equal the legacy ones byte for byte on the golden fixtures; released. |
+| TF-00064 | `core`: `project.toml` (the channel: language, voice, hands, set, review policy) and role routing (drafter, reviewer, verifier → provider and model); the step engine for the text steps topic → check → draft → verify → review → casting → brief. | A run of the text steps with a fake provider produces a valid scenario and brief; a failed step can be resumed; released. |
+| TF-00065 | `desktop`: Settings → Models — provider keys, the model for each role, review policy, "Test" per provider; channel settings. | Roles can be set, tested and changed without a restart; released. |
+| TF-00066 | `desktop`: cut-over — the text commands and the Takeforge MCP tools use the native pipeline; the worker keeps only media methods; legacy text methods are removed once the parity run is green. | The conversation, the stage and the tools all work on the native pipeline; the worker no longer imports the legacy text modules; released. |
+| TF-00067 | `desktop`: "Write the scenario" on the Scenario stage with the drafter role (streaming, reviewer patches shown as a diff, accept or drop); the paste flow stays as the hand-off route. | A scenario is drafted, linted, reviewed and saved from one button with a local or cloud model; released. |
+| TF-00068 | `desktop`: usage meter and budgets — tokens and cost per run and per provider from the ledger, budget settings, a run's history. | The meter matches the ledger; a budget set in the UI stops a run; released. |
+| TF-00069 | M2 acceptance: make one real Short whose scenario is drafted by a local model and reviewed by a cloud model; record tokens and cost against the target (cents per Short) and file findings. | A Short exists; the cost is measured and written down; issues filed for anything that blocked. |
+
+Order and dependencies: 52 → 53 → 54 (storage first); 55 → 56, 57, 58 (adapters share one contract suite); 59 needs 53 and 55; 60 → 61 → 62 → 63 (packs, each with its parity fixtures, can run next to the adapters); 64 needs 59 and 63; 65 needs 54 and 64; 66 needs 64 and the parity runs of 60–63; 67 needs 66; 68 needs 59; 69 last. Two items that can be skipped without blocking the rest if time is short: TF-00057 (Gemini) and TF-00068 (the usage UI beyond a simple meter).
+
+Open questions for the user are listed with the ADR (TF-00052): which cloud model is the default reviewer, and whether a monthly cap is wanted besides the per-run budget.
 
 ## M3 and later
 See [ARCHITECTURE.md §10](ARCHITECTURE.md): media port + first-run setup wizard (M3), MCP host for third-party servers (M4), Windows parity + signed installers (M5), extras (M6).
