@@ -426,6 +426,105 @@ pub async fn reveal_job(state: State<'_, AppState>, job: PathBuf) -> Result<(), 
     reveal(&target).map_err(|e| format!("Could not open the file manager: {e}"))
 }
 
+/// What the delete dialog shows about a video: its size, and whether its topic is in the pipeline's
+/// topic log (which blocks making the same topic again).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteInfo {
+    bytes: u64,
+    topic: Option<String>,
+    topic_logged: bool,
+}
+
+/// Size and topic-log status of a video, for the delete dialog.
+#[tauri::command]
+pub async fn job_delete_info(
+    state: State<'_, AppState>,
+    job: PathBuf,
+) -> Result<DeleteInfo, String> {
+    let root = state.settings.lock().await.shorts_root.clone();
+    let (root, target) = root
+        .and_then(|r| jobs::delete_target(&r, &job).map(|t| (r, t)))
+        .ok_or("That video is not in your videos folder.")?;
+    // Walking a folder is disk work: keep it off the async runtime (PERFORMANCE.md rule 1).
+    tokio::task::spawn_blocking(move || {
+        let topic = jobs::topic_of(&target);
+        DeleteInfo {
+            bytes: jobs::dir_size(&target),
+            topic_logged: topic
+                .as_deref()
+                .is_some_and(|t| jobs::topic_logged(&root, t)),
+            topic,
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Move a video's folder to the Trash (Recycle Bin on Windows), and, when asked, take its topic
+/// out of the topic log so the same topic can be made again. Its saved conversations go with it.
+/// `Ok(Some(note))` means the video is gone but some bookkeeping failed; the UI shows the note.
+///
+/// Refused while a long job runs (it may be writing in that folder) and for anything but a job
+/// folder inside the configured `output/` (`jobs::delete_target`).
+#[tauri::command]
+pub async fn delete_job(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    lock: State<'_, HeavyJobLock>,
+    job: PathBuf,
+    forget_topic: bool,
+) -> Result<Option<String>, String> {
+    use tauri::Manager;
+    if lock.is_busy() {
+        return Err("A long job is running. Wait for it to finish, then try again.".into());
+    }
+    let root = state.settings.lock().await.shorts_root.clone();
+    let (root, target) = root
+        .and_then(|r| jobs::delete_target(&r, &job).map(|t| (r, t)))
+        .ok_or("That video is not in your videos folder.")?;
+    let topic = jobs::topic_of(&target);
+    let folder = target.clone();
+    tokio::task::spawn_blocking(move || move_to_trash(&folder))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("Could not move the video to the Trash: {e}"))?;
+    // The folder is gone; what is left is bookkeeping, and a failure there must not hide that.
+    let mut notes = Vec::new();
+    if let (true, Some(topic)) = (forget_topic, topic) {
+        if let Err(e) = jobs::forget_topic(&root, &topic) {
+            notes.push(format!("its topic is still in the topic log ({e})"));
+        }
+    }
+    #[cfg(feature = "personal-cli")]
+    if let Some(chat) = app.try_state::<crate::chat::ChatState>() {
+        chat.forget_job(&[job.as_path(), target.as_path()]);
+    }
+    let _ = &app;
+    Ok((!notes.is_empty()).then(|| {
+        format!(
+            "The video was moved to the Trash, but {}.",
+            notes.join("; ")
+        )
+    }))
+}
+
+/// Put a folder in the OS Trash. On macOS the file manager call is used, which needs no
+/// permission prompt (the Finder route would ask to control Finder).
+fn move_to_trash(path: &Path) -> Result<(), trash::Error> {
+    #[cfg(target_os = "macos")]
+    {
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        let mut context = trash::TrashContext::default();
+        context.set_delete_method(DeleteMethod::NsFileManager);
+        context.delete(path)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        trash::delete(path)
+    }
+}
+
 /// Ask the OS file manager to show `path`. Spawns and does not wait (no process kept).
 fn reveal(path: &Path) -> std::io::Result<()> {
     use std::process::Command;
@@ -483,4 +582,20 @@ async fn call_worker(
         .call(method, params, &notify)
         .await
         .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Touches the real OS Trash, so it is run by hand (`cargo test -- --ignored`), not in CI.
+    #[test]
+    #[ignore = "puts a folder in the real Trash"]
+    fn a_folder_goes_to_the_trash() {
+        let dir = std::env::temp_dir().join(format!("takeforge-trash-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("sub")).expect("mkdir");
+        std::fs::write(dir.join("sub").join("a.txt"), "x").expect("write");
+        move_to_trash(&dir).expect("trash");
+        assert!(!dir.exists());
+    }
 }

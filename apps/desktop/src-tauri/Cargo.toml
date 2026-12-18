@@ -29,6 +29,7 @@ takeforge-mcp-host = { workspace = true, optional = true }
 takeforge-providers = { workspace = true, optional = true }
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
+trash = { version = "~5.2.3", default-features = false, features = ["coinit_apartmentthreaded"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["process", "io-util", "sync", "rt", "macros", "net", "time"] }
 
