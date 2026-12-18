@@ -13,4 +13,4 @@ pub mod secrets;
 pub use db::{
     CacheCaps, CacheEntry, LedgerRow, RunRecord, RunTotals, StepRecord, Store, StoreError,
 };
-pub use secrets::{MemorySecretStore, SecretError, SecretStore};
+pub use secrets::{KeychainSecretStore, MemorySecretStore, Secret, SecretError, SecretStore};
