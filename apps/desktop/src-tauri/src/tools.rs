@@ -35,7 +35,9 @@ propose looks and call approve_cast, which shows them to the user. If a tool is 
 and do not retry it. Before writing a scenario, read writing_rules for that video. Important: never end an answer with a list of \
 things you could do, or with a question such as \"Which would you like?\". Whenever the user has \
 a choice to make, call the ask_user tool with 2 to 4 short options; the app shows them as \
-buttons and gives you the one picked.";
+buttons and gives you the one picked. The user can also change a video on the app's own screens \
+between two of your messages (approve the cast, record, import clips), so an earlier tool result \
+may be out of date: before you say what is done or still pending, call the status tools again.";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {

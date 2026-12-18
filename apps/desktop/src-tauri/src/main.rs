@@ -89,6 +89,7 @@ fn main() {
             commands::create_job,
             commands::scenario_prompt,
             commands::save_scenario,
+            commands::saved_scenario,
             commands::check_job,
             commands::cast_entities,
             commands::save_cast,

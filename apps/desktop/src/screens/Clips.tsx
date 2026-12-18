@@ -364,15 +364,12 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
       </Alert>
 
       {notice && (
-        <Alert tone={notice.tone}>
+        <Alert tone={notice.tone} open onOpenChange={(open) => !open && setNotice(null)}>
           <Alert.Icon />
           <Alert.Title>{notice.title}</Alert.Title>
           <Alert.Description>{notice.text}</Alert.Description>
-          <Alert.Actions>
-            <Button size="sm" variant="ghost" onClick={() => setNotice(null)} aria-label="Dismiss">
-              <XIcon />
-            </Button>
-          </Alert.Actions>
+          {/* Not `Alert.Actions`: those sit in a strip under the card, which left it empty. */}
+          <Alert.Close />
         </Alert>
       )}
 
@@ -424,7 +421,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
           <Dialog.Content size="lg">
             <Dialog.Header
               title={`Which shot is scene ${pick.label}?`}
-              description={`${fileName(pick.found.src)} holds ${pick.found.segments.length} scenes (${pick.found.duration.toFixed(1)} s): Gemini added this one to an earlier video. The last shot is usually the new scene.${pick.replaces ? " The scene's current clip moves to old_clips." : ""}`}
+              description={`${fileName(pick.found.src)} holds ${pick.found.segments.length} scenes (${pick.found.duration.toFixed(1)} s): Gemini added this one to an earlier video. The last shot is usually the new scene.${pick.found.segments.some((shot) => shot.usable && shot.seconds < 1) ? " Shots under a second are often a camera move inside one shot." : ""}${pick.replaces ? " The scene's current clip moves to old_clips." : ""}`}
             />
             <Dialog.Body>
               <div role="radiogroup" aria-label="Shots" className="grid grid-cols-3 gap-3 sm:grid-cols-4">

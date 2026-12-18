@@ -312,7 +312,10 @@ function StudioView({ view, onScreen, onOpen, onBack, onChanged, revision }: Stu
   }
 
   return (
-    <Studio job={job?.path ?? null} title={title} badge={job ? STEP_BADGE[job.step] : undefined} stage={stage} onOpenStep={job ? onScreen : undefined}>
+    <Studio job={job?.path ?? null} title={title} badge={job ? STEP_BADGE[job.step] : undefined} stage={stage}
+      reached={job ? stageIndex(job.step) : 0}
+      onOpenStep={job ? onScreen : undefined}
+    >
       {content}
     </Studio>
   );

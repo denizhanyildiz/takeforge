@@ -130,6 +130,16 @@ pub async fn save_scenario(
     .await
 }
 
+/// The scenario already saved for a job (`scenario` is null while there is only the template).
+#[tauri::command]
+pub async fn saved_scenario(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job: PathBuf,
+) -> Result<Value, String> {
+    call_worker(&app, &state, "shorts.saved_scenario", json!({ "job": job })).await
+}
+
 /// Quality report for a job: cast status, AI-slop findings and Veo realism risks.
 #[tauri::command]
 pub async fn check_job(

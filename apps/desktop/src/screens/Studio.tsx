@@ -10,6 +10,9 @@ import { Steps } from "@/components/panelui/steps";
 import { STAGE_STEPS } from "@/lib/jobs";
 import type { StepScreen } from "@/lib/steps";
 
+/** The screen each stop of the progress bar shows. */
+const STAGE_SCREENS: (StepScreen | undefined)[] = ["topic", "scenario", "quality", "cast", "voice", "clips", "video"];
+
 interface Props {
   /** Job folder of the video, once it exists. */
   job: string | null;
@@ -19,13 +22,15 @@ interface Props {
   badge?: { label: string; variant: "secondary" | "warning" | "info" | "success" };
   /** Active stop in `STAGE_STEPS`; `STAGE_STEPS.length` marks every stop done. */
   stage: number;
+  /** How far the job has got (`stageIndex`): earlier stops show as done even when the stage went back. */
+  reached?: number;
   /** Opens a step's screen on the stage (from a card in the conversation). */
   onOpenStep?: (screen: StepScreen) => void;
   /** The step's screen. */
   children: ReactNode;
 }
 
-export function Studio({ job, title, badge, stage, onOpenStep, children }: Props) {
+export function Studio({ job, title, badge, stage, reached = 0, onOpenStep, children }: Props) {
   return (
     <div className="flex min-h-0 flex-1">
       <Conversation
@@ -33,6 +38,7 @@ export function Studio({ job, title, badge, stage, onOpenStep, children }: Props
         job={job}
         title={title}
         onOpenStep={onOpenStep}
+        currentStep={STAGE_SCREENS[stage]}
         badge={
           badge && (
             <Badge variant={badge.variant} dot={badge.variant !== "success"} className="shrink-0">
@@ -46,7 +52,7 @@ export function Studio({ job, title, badge, stage, onOpenStep, children }: Props
         <header className="flex h-20 shrink-0 items-center border-b px-6">
           <Steps value={stage} className="w-full max-w-2xl" aria-label="Progress">
             {STAGE_STEPS.map((name, i) => (
-              <Steps.Item key={name} step={i} completed={i < stage}>
+              <Steps.Item key={name} step={i} completed={i < Math.max(stage, reached)}>
                 <Steps.Trigger>
                   <Steps.Indicator />
                   <Steps.Title>{name}</Steps.Title>
