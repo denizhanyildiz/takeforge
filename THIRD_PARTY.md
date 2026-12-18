@@ -14,6 +14,7 @@ Every component must allow commercial use. Add a row in the same PR that introdu
 | lucide-react | icons | ISC | compiled in |
 | Geist (`@fontsource-variable/geist`) | UI font | OFL-1.1 | compiled in |
 | serde, tokio, thiserror, async-trait | Rust core | MIT / Apache-2.0 | compiled in |
+| keyring (+ security-framework on macOS, windows-sys on Windows) | API keys in the OS keychain | MIT OR Apache-2.0 | compiled in |
 | getrandom | token of the per-turn tool server | MIT OR Apache-2.0 | compiled in |
 | trash | move a deleted video to the OS Trash / Recycle Bin | MIT | compiled in |
 | Kokoro-82M (planned, M2) | TTS | Apache-2.0 | fetched on first use |

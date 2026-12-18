@@ -16,6 +16,7 @@ takeforge-mcp-host = { path = "crates/mcp-host" }
 takeforge-providers = { path = "crates/providers" }
 # External (keep features minimal: every feature costs binary size and compile time)
 async-trait = "0.1"
+keyring = { version = "3", default-features = false, features = ["apple-native", "windows-native"] }
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl", "unicode-case"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
