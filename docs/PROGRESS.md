@@ -87,3 +87,4 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-18 | TF-00051 | in review | (this PR) | M2 split into TF-00052–00069 in BACKLOG.md (storage, keychain, four provider adapters, cached/budgeted layer, packs and ports with parity fixtures, project and role routing, Settings → Models, cut-over, scenario drafting, usage UI, acceptance). Waits for the user's approval before merging.
 
 - 2026-12-18 | TF-00070 | in review | (this PR) | Library: delete a video (card menu, confirm dialog with size and a "remove its topic from the topic log" switch, folder to the Trash via `trash`, saved conversations removed, refused while a long job runs or outside `output/`).
+- 2026-12-18 | TF-00052 | in review | (this PR) | ADR-0011 written: M2 design (data shapes, cache key, ledger, parity fixtures, cut-over and rollback).
