@@ -7,6 +7,7 @@ import { useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
   chatAnswer,
+  chatList,
   chatLoad,
   chatPermission,
   chatSend,
@@ -174,7 +175,27 @@ export function reply(ask: Ask, text: string) {
   void chatAnswer(ask.id, ask.request, text);
 }
 
+/** Videos whose newest conversation was already looked for in this run. */
+const resumed = new Set<string>();
+
+/**
+ * Open a video's newest saved conversation, once per run, so a restart does not look like the
+ * talk was lost. Not when the user already started a new one or is mid-answer.
+ */
+export async function resumeLast(job: string) {
+  if (resumed.has(job)) return;
+  resumed.add(job);
+  const idle = () => {
+    const state = get(job);
+    return !state.conversation && state.pending === null;
+  };
+  if (!idle()) return;
+  const [latest] = await chatList(job);
+  if (latest && idle()) await open(job, latest.id);
+}
+
 export function startNew(job: string | null) {
+  if (job) resumed.add(job);
   states.set(job ?? "", fresh());
   listeners.forEach((l) => l());
 }

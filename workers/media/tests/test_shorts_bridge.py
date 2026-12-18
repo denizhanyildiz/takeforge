@@ -427,6 +427,16 @@ def test_save_scenario_writes_backup_keeps_topic_and_resets_cast(fake_bridge):
     assert not (job / "scenario.json.tmp").exists()
 
 
+def test_a_saved_scenario_can_be_read_back_without_a_paste(fake_bridge):
+    bridge, job = fake_bridge
+    (job / "scenario.json").write_text("{}")  # only a template so far
+    assert bridge.saved_scenario({"job": str(job)})["scenario"] is None
+    saved = bridge.save_scenario({"job": str(job), "scenario": json.dumps(GOOD_SCENARIO)})
+    again = bridge.saved_scenario({"job": str(job)})
+    assert again["scenario"] == saved["scenario"]
+    assert again["slop"] == saved["slop"] and again["realism"] == saved["realism"]
+
+
 def test_invalid_scenario_is_explained_and_nothing_is_written(fake_bridge):
     bridge, job = fake_bridge
     before = (job / "scenario.json").read_text()

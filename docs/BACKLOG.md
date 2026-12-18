@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00050** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00051** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -23,7 +23,9 @@ Every UI item: prototype approved by the user first, built from PanelUI web comp
 | TF-00044 | The model can ask a question with 2–4 choices shown as buttons in the conversation (`ask_user`); typing answers too. | Picking a button continues the answer; in review (TF-00044), Claude Code only. |
 | TF-00017 | Conversation cards: topic check, scenario, quality report and cast form re-built as cards in the conversation / stage panels (replacing the wizard screens). | A Short reaches *cast approved* purely through chat and cards; released. |
 
-## M1 — a full Short inside the app (bridge to the legacy pipeline)
+## M1 — a full Short inside the app (bridge to the legacy pipeline) — **complete 2026-12-18**
+
+All items below are developed and merged on `release`. What is left is the testing phase (independent tester agents, paused until now) and, when the user asks, a release to `main`.
 
 From TF-00018 on, "screen" means a card or stage panel of the studio (ADR-0008).
 

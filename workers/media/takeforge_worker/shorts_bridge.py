@@ -424,6 +424,7 @@ class ShortsBridge:
             "new_job",
             "scenario_prompt",
             "save_scenario",
+            "saved_scenario",
             "check",
             "cast",
             "save_cast",
@@ -666,6 +667,18 @@ class ShortsBridge:
             "realism": realism,
             "topic_warning": warning,
         }
+
+    def saved_scenario(self, params: dict[str, Any]) -> dict[str, Any]:
+        """The scenario already saved for the job, in the shape ``save_scenario`` answers with,
+        so the screen can show it without a paste. ``scenario`` is ``None`` while the job still
+        has only the template (or a file that is not valid yet)."""
+        job = self._job(params)
+        try:
+            scenario = self._scenario(job)
+        except BridgeError:
+            return {"job": str(job), "scenario": None, "slop": [], "realism": []}
+        findings, realism = self._findings(scenario)
+        return {"job": str(job), "scenario": scenario, "slop": findings, "realism": realism}
 
     def check(self, params: dict[str, Any]) -> dict[str, Any]:
         """Quality report: cast status, AI-slop findings and Veo realism risks."""

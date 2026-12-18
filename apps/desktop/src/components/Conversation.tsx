@@ -17,7 +17,7 @@ import { chatPolish } from "@/lib/ipc";
 import { diff, savedHelper, type Piece } from "@/lib/polish";
 import { saveTemplate, slashMatches, type Slash } from "@/lib/slash";
 import { cardFor, type StepScreen } from "@/lib/steps";
-import { open as openConversation, decide, reply, send, startNew, stop, unqueue, useChat, type Choice } from "@/lib/chat";
+import { open as openConversation, decide, resumeLast, reply, send, startNew, stop, unqueue, useChat, type Choice } from "@/lib/chat";
 import {
   appInfo,
   chatCancelSetup,
@@ -64,6 +64,8 @@ interface Props {
   badge?: ReactNode;
   /** Shows a step on the stage; absent while no video exists. */
   onOpenStep?: (screen: StepScreen) => void;
+  /** The step the stage shows now: its card needs no Open button. */
+  currentStep?: StepScreen;
 }
 
 /** Builds without the own-plan route (ADR-0008) have no conversation column at all. */
@@ -82,7 +84,7 @@ export function Conversation(props: Props) {
   return built ? <Column {...props} /> : null;
 }
 
-function Column({ job, title, badge, onOpenStep }: Props) {
+function Column({ job, title, badge, onOpenStep, currentStep }: Props) {
   const chat = useChat(job);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [tools, setTools] = useState(knownTools);
@@ -120,6 +122,11 @@ function Column({ job, title, badge, onOpenStep }: Props) {
     setDraft(draft.slice(0, fix.start) + fix.after + draft.slice(fix.end));
     setFix(null);
   };
+
+  // After a restart, show the video's last conversation instead of an empty column.
+  useEffect(() => {
+    if (enabled && job) void resumeLast(job).catch(() => undefined);
+  }, [enabled, job]);
 
   const probe = useCallback(() => {
     setError(null);
@@ -264,12 +271,12 @@ function Column({ job, title, badge, onOpenStep }: Props) {
               </p>
             )}
             {messages.map((m, i) => (
-              <Turn key={i} message={m} onOpen={onOpenStep} />
+              <Turn key={i} message={m} onOpen={onOpenStep} current={currentStep} />
             ))}
             {chat.pending !== null && (
               <>
                 <Turn message={{ role: "user", text: chat.pending }} />
-                <Actions list={chat.actions} onOpen={onOpenStep} />
+                <Actions list={chat.actions} onOpen={onOpenStep} current={currentStep} />
                 {chat.asking[0] ? (
                   <>
                     {chat.partial && <Turn message={{ role: "assistant", text: chat.partial }} />}
@@ -489,9 +496,11 @@ function Column({ job, title, badge, onOpenStep }: Props) {
 function Turn({
   message,
   onOpen,
+  current,
 }: {
   message: Pick<ChatMessage, "role" | "text"> & Partial<ChatMessage>;
   onOpen?: (screen: StepScreen) => void;
+  current?: StepScreen;
 }) {
   const parts = message.text.split(/```[^\n]*\n?/);
   return (
@@ -518,7 +527,7 @@ function Turn({
             )}
           </Message.BubbleContent>
         </Message.Bubble>
-        {message.actions && <Actions list={message.actions} onOpen={onOpen} />}
+        {message.actions && <Actions list={message.actions} onOpen={onOpen} current={current} />}
         {message.stopped && <Badge variant="secondary">Stopped</Badge>}
       </Message.Content>
     </Message>
@@ -535,9 +544,26 @@ function Change({ piece }: { piece: Piece }) {
   );
 }
 
-/** What an answer did in the app; a step's action is a card that opens that step on the stage. */
-function Actions({ list, onOpen }: { list: string[]; onOpen?: (screen: StepScreen) => void }) {
-  return list.map((action, i) => {
+/**
+ * What an answer did in the app. A step's action is a card that opens that step on the stage
+ * (unless the stage already shows it); the same action repeated in a row is one line with a count.
+ */
+function Actions({
+  list,
+  onOpen,
+  current,
+}: {
+  list: string[];
+  onOpen?: (screen: StepScreen) => void;
+  current?: StepScreen;
+}) {
+  const grouped: { action: string; times: number }[] = [];
+  for (const action of list) {
+    const last = grouped[grouped.length - 1];
+    if (last?.action === action) last.times++;
+    else grouped.push({ action, times: 1 });
+  }
+  return grouped.map(({ action, times }, i) => {
     const failed = action.startsWith("Not allowed") || action.endsWith("(failed)");
     const card = failed ? undefined : cardFor(action);
     return (
@@ -547,8 +573,11 @@ function Actions({ list, onOpen }: { list: string[]; onOpen?: (screen: StepScree
         ) : (
           <CheckIcon className="size-3.5 shrink-0 text-success" />
         )}
-        <span className={card ? "min-w-0 flex-1 text-sm" : "text-xs text-muted-foreground"}>{action}</span>
-        {card && onOpen && (
+        <span className={card ? "min-w-0 flex-1 text-sm" : "text-xs text-muted-foreground"}>
+          {action}
+          {times > 1 && ` ×${times}`}
+        </span>
+        {card && onOpen && card !== current && (
           <Button size="sm" variant="outline" onClick={() => onOpen(card)}>
             Open
           </Button>
