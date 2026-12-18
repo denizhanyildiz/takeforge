@@ -1,0 +1,177 @@
+//! Open/migrate, cache caps, ledger totals and run resume against real SQLite files.
+
+use takeforge_store::{CacheCaps, CacheEntry, LedgerRow, RunRecord, StepRecord, Store, StoreError};
+
+fn entry(text: &str) -> CacheEntry {
+    CacheEntry {
+        step_id: "draft".into(),
+        model: "m".into(),
+        response: text.into(),
+        tokens_in: 10,
+        tokens_out: 5,
+    }
+}
+
+fn row(run: &str, input: u32, hit: bool) -> LedgerRow {
+    LedgerRow {
+        run_id: run.into(),
+        step_id: "draft".into(),
+        provider: "local:ollama".into(),
+        model: "m".into(),
+        input_tokens: input,
+        cached_input_tokens: 0,
+        output_tokens: 3,
+        cost_micro_usd: Some(100),
+        cache_hit: hit,
+    }
+}
+
+#[tokio::test]
+async fn fresh_database_opens_and_data_survives_reopen() {
+    let dir = tempdir("fresh");
+    let path = dir.join("nested/takeforge.db");
+    let caps = CacheCaps::default();
+    {
+        let s = Store::open(&path, caps).await.expect("open");
+        s.cache_put("k", entry("hello"), caps).await.expect("put");
+    }
+    let s = Store::open(&path, caps).await.expect("reopen");
+    let hit = s.cache_get("k").await.expect("get").expect("hit");
+    assert_eq!(hit.response, "hello");
+    assert!(s.cache_get("missing").await.expect("get").is_none());
+}
+
+#[tokio::test]
+async fn old_database_is_migrated_and_newer_one_is_refused_untouched() {
+    let dir = tempdir("versions");
+    let caps = CacheCaps::default();
+
+    // A database at version 0 (no tables) is migrated.
+    let old = dir.join("old.db");
+    rusqlite::Connection::open(&old).expect("create");
+    Store::open(&old, caps).await.expect("migrate old");
+
+    // A database from the future is refused and its version stays.
+    let newer = dir.join("newer.db");
+    {
+        let c = rusqlite::Connection::open(&newer).expect("create");
+        c.pragma_update(None, "user_version", 99)
+            .expect("set version");
+    }
+    let err = Store::open(&newer, caps).await.err().expect("refused");
+    assert!(
+        matches!(err, StoreError::NewerDatabase { found: 99, .. }),
+        "{err}"
+    );
+    let c = rusqlite::Connection::open(&newer).expect("reopen");
+    let v: u32 = c
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .expect("version");
+    assert_eq!(v, 99);
+    let tables: u32 = c
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table'",
+            [],
+            |r| r.get(0),
+        )
+        .expect("count");
+    assert_eq!(tables, 0, "a newer database must not be altered");
+}
+
+#[tokio::test]
+async fn size_cap_evicts_least_recently_used() {
+    let s = Store::open_in_memory().await.expect("open");
+    let caps = CacheCaps {
+        max_bytes: 10,
+        max_age_secs: 1_000_000,
+    };
+    s.cache_put("a", entry("12345"), caps).await.expect("a");
+    s.cache_put("b", entry("12345"), caps).await.expect("b");
+    s.cache_put("c", entry("12345"), caps).await.expect("c");
+    assert!(s.cache_bytes().await.expect("bytes") <= 10);
+    assert!(s.cache_get("c").await.expect("c").is_some(), "newest stays");
+    assert!(s.cache_get("a").await.expect("a").is_none(), "oldest goes");
+}
+
+#[tokio::test]
+async fn age_cap_drops_unused_entries() {
+    let s = Store::open_in_memory().await.expect("open");
+    let keep = CacheCaps::default();
+    s.cache_put("a", entry("x"), keep).await.expect("put");
+    // A negative max age makes everything "too old".
+    s.maintain(CacheCaps {
+        max_bytes: u64::MAX,
+        max_age_secs: -10,
+    })
+    .await
+    .expect("maintain");
+    assert!(s.cache_get("a").await.expect("get").is_none());
+}
+
+#[tokio::test]
+async fn ledger_sums_per_run() {
+    let s = Store::open_in_memory().await.expect("open");
+    s.ledger_record(row("r1", 100, false)).await.expect("1");
+    s.ledger_record(row("r1", 0, true)).await.expect("2");
+    s.ledger_record(row("r2", 7, false)).await.expect("3");
+    let t = s.ledger_totals("r1").await.expect("totals");
+    assert_eq!((t.input_tokens, t.output_tokens), (100, 6));
+    assert_eq!((t.cost_micro_usd, t.cache_hits), (200, 1));
+    assert_eq!(
+        s.ledger_totals("none").await.expect("empty").input_tokens,
+        0
+    );
+}
+
+#[tokio::test]
+async fn failed_run_keeps_finished_steps_for_resume() {
+    let s = Store::open_in_memory().await.expect("open");
+    s.run_start(RunRecord {
+        run_id: "r".into(),
+        project: "p".into(),
+        topic: "t".into(),
+        status: "running".into(),
+    })
+    .await
+    .expect("start");
+    s.step_save(
+        "r",
+        StepRecord {
+            step_id: "draft".into(),
+            input_hash: "h1".into(),
+            output: Some("{}".into()),
+            status: "done".into(),
+            error: None,
+        },
+    )
+    .await
+    .expect("draft");
+    s.step_save(
+        "r",
+        StepRecord {
+            step_id: "verify".into(),
+            input_hash: "h2".into(),
+            output: None,
+            status: "failed".into(),
+            error: Some("budget".into()),
+        },
+    )
+    .await
+    .expect("verify");
+    s.run_finish("r", "failed").await.expect("finish");
+
+    let steps = s.steps("r").await.expect("steps");
+    let resume_at = steps.iter().find(|st| st.output.is_none()).expect("gap");
+    assert_eq!(resume_at.step_id, "verify");
+    assert_eq!(
+        s.run_get("r").await.expect("run").expect("some").status,
+        "failed"
+    );
+}
+
+fn tempdir(name: &str) -> std::path::PathBuf {
+    let p = std::env::temp_dir().join(format!("tf-store-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&p);
+    std::fs::create_dir_all(&p).expect("mkdir");
+    p
+}
