@@ -188,6 +188,8 @@ function Listen({ data, src }: { data: Narration; src: string }) {
   const [playing, setPlaying] = useState(false);
   const [playError, setPlayError] = useState<string | null>(null);
   const [box, zoom, setZoom] = useFitZoom(data.duration);
+  /** Whether playback was started, known at once (the state above lags a render behind). */
+  const running = useRef(false);
 
   const lengths = data.scenes.map((s) => s.seconds ?? 0);
   const starts = lengths.map((_, i) => lengths.slice(0, i).reduce((a, b) => a + b, 0));
@@ -196,15 +198,25 @@ function Listen({ data, src }: { data: Narration; src: string }) {
   const play = (on: boolean) => {
     const el = audio.current;
     if (!el) return;
+    running.current = on;
     if (on) {
       el.currentTime = time >= data.duration - 0.05 ? 0 : time;
-      el.play().catch(() => setPlaying(false));
+      el.play().catch(() => {
+        running.current = false;
+        setPlaying(false);
+      });
     } else el.pause();
     setPlaying(on);
   };
   const seek = (t: number) => {
-    setTime(t);
     const el = audio.current;
+    // While playing, the sound is the clock: the timeline's own clock may run ahead while the
+    // audio starts or buffers, and re-syncing the sound to it would make it jump back and forth.
+    if (el && running.current && !el.paused) {
+      setTime(Math.min(el.currentTime, data.duration));
+      return;
+    }
+    setTime(t);
     if (el && Math.abs(el.currentTime - t) > 0.3) el.currentTime = t;
   };
   const playScene = (i: number) => {
@@ -213,7 +225,11 @@ function Listen({ data, src }: { data: Narration; src: string }) {
     const el = audio.current;
     if (!el) return;
     el.currentTime = start;
-    el.play().catch(() => setPlaying(false));
+    running.current = true;
+    el.play().catch(() => {
+        running.current = false;
+        setPlaying(false);
+      });
     setPlaying(true);
   };
 
@@ -223,7 +239,10 @@ function Listen({ data, src }: { data: Narration; src: string }) {
         ref={audio}
         src={src}
         preload="auto"
-        onEnded={() => setPlaying(false)}
+        onEnded={() => {
+          running.current = false;
+          setPlaying(false);
+        }}
         onError={() => setPlayError("The narration could not be played. Make it again.")}
       />
       {playError && <ErrorText>{playError}</ErrorText>}
