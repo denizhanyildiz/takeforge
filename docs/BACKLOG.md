@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00070** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00071** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -220,7 +220,7 @@ Ideas from bycoda (MIT) deliberately **not** taken: a host process that keeps ru
 closes (PERFORMANCE.md: no idle processes), theme generator, Jira, SSH, social-media tools. Later,
 with M2: quota and context-fill indicator (PanelUI `usage`) and a usage budget.
 
-## M2 — native text pipeline (split 2026-12-18, TF-00051)
+## M2 — native text pipeline (split 2026-12-18, TF-00051; TF-00070 added first at the user's request)
 
 Goal ([ARCHITECTURE §10](ARCHITECTURE.md)): the text half of the flow (topic check, scenario, review, casting, clip briefs) runs in Rust over the provider adapters, with the rules in `packs/`, so a Short costs cents instead of a long chat, and the Python bridge keeps only the media steps (voice, clips, build) until M3. The CLI route and the Takeforge MCP tools stay and use the same native pipeline.
 
@@ -232,6 +232,7 @@ Rules for every M2 item:
 
 | TF | Goal | Done when |
 |---|---|---|
+| TF-00070 | Library: delete a video — card menu with Delete, a confirm dialog (name, size, "Also remove its topic from the topic log" switch, on by default), the folder goes to the Trash / Recycle Bin, the video's saved conversations go with it; refused while a long job runs or outside the videos folder. Asked for by the user 2026-12-18, so it comes first. | A video can be deleted from the Library and restored from the Trash; the topic can be made again when the switch was on; released. |
 | TF-00052 | ADR-0011: M2 design — project / role / step data shapes, cache key, ledger tables, how parity fixtures are made, how the cut-over and rollback work. | ADR merged; released. |
 | TF-00053 | `store`: SQLite behind an async-safe wrapper (`spawn_blocking`), migrations, tables for cache, ledger and runs; size and age caps on the cache. | Open, write and migrate on a fresh and an old database; caps enforced; released. |
 | TF-00054 | `store`: OS keychain implementation of `SecretStore`; Settings → API keys (paste, test, remove; a key is never shown again, logged or written to a file). | A key survives a restart, is gone after Remove, and appears nowhere on disk; released. |
@@ -251,7 +252,7 @@ Rules for every M2 item:
 | TF-00068 | `desktop`: usage meter and budgets — tokens and cost per run and per provider from the ledger, budget settings, a run's history. | The meter matches the ledger; a budget set in the UI stops a run; released. |
 | TF-00069 | M2 acceptance: make one real Short whose scenario is drafted by a local model and reviewed by a cloud model; record tokens and cost against the target (cents per Short) and file findings. | A Short exists; the cost is measured and written down; issues filed for anything that blocked. |
 
-Order and dependencies: 52 → 53 → 54 (storage first); 55 → 56, 57, 58 (adapters share one contract suite); 59 needs 53 and 55; 60 → 61 → 62 → 63 (packs, each with its parity fixtures, can run next to the adapters); 64 needs 59 and 63; 65 needs 54 and 64; 66 needs 64 and the parity runs of 60–63; 67 needs 66; 68 needs 59; 69 last. Two items that can be skipped without blocking the rest if time is short: TF-00057 (Gemini) and TF-00068 (the usage UI beyond a simple meter).
+Order and dependencies: 70 first (independent of the rest); then 52 → 53 → 54 (storage first); 55 → 56, 57, 58 (adapters share one contract suite); 59 needs 53 and 55; 60 → 61 → 62 → 63 (packs, each with its parity fixtures, can run next to the adapters); 64 needs 59 and 63; 65 needs 54 and 64; 66 needs 64 and the parity runs of 60–63; 67 needs 66; 68 needs 59; 69 last. Two items that can be skipped without blocking the rest if time is short: TF-00057 (Gemini) and TF-00068 (the usage UI beyond a simple meter).
 
 Open questions for the user are listed with the ADR (TF-00052): which cloud model is the default reviewer, and whether a monthly cap is wanted besides the per-run budget.
 
