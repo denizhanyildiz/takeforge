@@ -19,6 +19,9 @@ pub enum ProviderError {
         /// Suggested wait in seconds.
         retry_after_secs: Option<u64>,
     },
+    /// The request does not fit the model's context window. Not retryable as is.
+    #[error("the request is too long for the model's context window")]
+    ContextTooLong,
     /// The model replied, but not in the requested JSON schema.
     #[error("response did not match the requested schema: {0}")]
     Schema(String),
