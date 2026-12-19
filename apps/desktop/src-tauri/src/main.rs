@@ -12,6 +12,7 @@ mod bridge;
 mod chat;
 mod commands;
 mod jobs;
+mod keys;
 mod settings;
 #[cfg(feature = "personal-cli")]
 mod tools;
@@ -80,6 +81,9 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+            keys::key_status,
+            keys::key_set,
+            keys::key_remove,
             commands::get_pipeline_settings,
             commands::save_pipeline_settings,
             commands::suggest_python,
