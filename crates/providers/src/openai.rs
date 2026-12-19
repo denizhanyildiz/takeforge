@@ -155,11 +155,9 @@ impl OpenAiCompat {
                     let retry_after = retry_after(resp.headers());
                     let text = resp.text().await.unwrap_or_default();
                     let err = map_error(&self.cfg.id, status, retry_after, &text);
-                    let retryable = matches!(
-                        err,
-                        ProviderError::RateLimited { .. } | ProviderError::Transport(_)
-                    );
-                    if !retryable {
+                    // By status, not by error kind: a 404 or a 400 is a Transport error too, but
+                    // asking again cannot change the answer.
+                    if !(status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error()) {
                         return Err(err);
                     }
                     (err, retry_after.map(Duration::from_secs))
@@ -299,6 +297,7 @@ pub(crate) fn parse_usage(usage: &Value) -> Usage {
         input_tokens: prompt - cached,
         cached_input_tokens: cached,
         output_tokens: n(&usage["completion_tokens"]),
+        cache_write_tokens: 0,
     }
 }
 

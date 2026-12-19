@@ -25,6 +25,13 @@ pub enum ProviderError {
     /// The model replied, but not in the requested JSON schema.
     #[error("response did not match the requested schema: {0}")]
     Schema(String),
+    /// The model declined the request (a safety refusal). Not retryable; `category` names why
+    /// when the provider says.
+    #[error("the model declined the request{}", .category.as_ref().map(|c| format!(" ({c})")).unwrap_or_default())]
+    Refused {
+        /// The provider's refusal category, e.g. `cyber`.
+        category: Option<String>,
+    },
     /// The user cancelled (e.g. closed the manual hand-off dialog).
     #[error("cancelled by user")]
     Cancelled,
