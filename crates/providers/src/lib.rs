@@ -11,6 +11,7 @@
 //! adapter that waits for the user to paste a reply from their own chat app.
 //! Adapters are added in M1; this crate currently defines the contract.
 
+pub mod anthropic;
 #[cfg(feature = "personal-cli")]
 pub mod cli;
 mod error;
@@ -85,6 +86,7 @@ mod tests {
         let u = Usage {
             input_tokens: 10,
             cached_input_tokens: 90,
+            cache_write_tokens: 0,
             output_tokens: 5,
         };
         assert_eq!(u.total(), 105);

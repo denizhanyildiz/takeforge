@@ -84,6 +84,10 @@ pub struct Usage {
     pub input_tokens: u32,
     /// Input tokens served from the provider's prompt cache.
     pub cached_input_tokens: u32,
+    /// Input tokens written to the provider's prompt cache (billed above plain input by
+    /// Anthropic; 0 for providers that cache automatically).
+    #[serde(default)]
+    pub cache_write_tokens: u32,
     /// Generated tokens.
     pub output_tokens: u32,
 }
@@ -93,6 +97,7 @@ impl Usage {
     pub fn total(&self) -> u64 {
         u64::from(self.input_tokens)
             + u64::from(self.cached_input_tokens)
+            + u64::from(self.cache_write_tokens)
             + u64::from(self.output_tokens)
     }
 }
