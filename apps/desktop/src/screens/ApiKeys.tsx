@@ -12,6 +12,10 @@ import { Input } from "@/components/panelui/input";
 import { ErrorText } from "@/components/ScreenHeader";
 import { keyRemove, keySet, keyStatus, type KeyStatus } from "@/lib/ipc";
 
+/** Descriptions in a row are single-line by default; these ones are sentences and must wrap. */
+const WRAP =
+  "in-data-[slot=frame-content]:overflow-visible in-data-[slot=frame-content]:text-clip in-data-[slot=frame-content]:whitespace-normal";
+
 type Provider = KeyStatus["provider"];
 
 const PROVIDERS: { id: Provider; name: string; about: string; note?: string }[] = [
@@ -67,7 +71,7 @@ function KeyRow({
       <Frame.Row>
         <Frame.Content className="whitespace-normal">
           <Frame.Title as="p">{provider.name}</Frame.Title>
-          <Frame.Description>{provider.about}</Frame.Description>
+          <Frame.Description className={WRAP}>{provider.about}</Frame.Description>
         </Frame.Content>
         <Frame.Actions>
           {saved ? <Badge variant="success">Saved in keychain</Badge> : <Badge variant="secondary">No key</Badge>}
@@ -109,7 +113,7 @@ function KeyRow({
       {saved && !replacing && !confirming && (
         <Frame.Row>
           <Frame.Content className="whitespace-normal">
-            <Frame.Description>Test is coming soon.</Frame.Description>
+            <Frame.Description className={WRAP}>Test is coming soon.</Frame.Description>
           </Frame.Content>
           <Frame.Actions>
             <Button size="sm" variant="outline" disabled>
@@ -127,7 +131,7 @@ function KeyRow({
       {confirming && (
         <Frame.Row role="alert">
           <Frame.Content className="whitespace-normal">
-            <Frame.Description>
+            <Frame.Description className={WRAP}>
               Remove the {provider.name} key from the keychain? Steps that use {provider.name} will ask for a key again.
             </Frame.Description>
           </Frame.Content>
@@ -154,7 +158,7 @@ function KeyRow({
       {provider.note && (
         <Frame.Row>
           <Frame.Content className="whitespace-normal">
-            <Frame.Description>{provider.note}</Frame.Description>
+            <Frame.Description className={WRAP}>{provider.note}</Frame.Description>
           </Frame.Content>
         </Frame.Row>
       )}
@@ -190,12 +194,12 @@ export function ApiKeys() {
   return (
     <Frame>
       <Frame.Header>
-        <Frame.Title>API keys</Frame.Title>
+        <Frame.Title>Providers</Frame.Title>
       </Frame.Header>
       <Frame.Panel>
         <Frame.Row>
           <Frame.Content className="whitespace-normal">
-            <Frame.Description>
+            <Frame.Description className={WRAP}>
               Keys let Takeforge write scenarios with a cloud model. They are kept in your computer's keychain, sent only
               to the provider they belong to, and never shown again after saving. You can skip this and use a local
               model or the Copy / Paste route.

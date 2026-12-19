@@ -15,7 +15,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use takeforge_providers::cli::{
-    agy_plugin, is_scrubbed_env, is_session_id, CliEvent, CliTool, SignIn,
+    agy_plugin, is_scrubbed_env, is_session_id, CliEvent, CliTool, SignIn, UsageMeter,
 };
 use takeforge_providers::local;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -126,6 +126,8 @@ pub struct ToolStatus {
     sign_in: SignIn,
     can_install: bool,
     models: Vec<ModelChoice>,
+    /// Local model servers answering now (only for `Local`), e.g. "Ollama".
+    servers: Vec<&'static str>,
 }
 
 /// One entry of the model picker.
@@ -422,6 +424,7 @@ async fn local_status() -> ToolStatus {
         },
         can_install: false,
         models,
+        servers: servers.iter().map(|server| server.name).collect(),
     }
 }
 
@@ -681,9 +684,43 @@ pub async fn chat_tools(chat: State<'_, ChatState>) -> Result<Vec<ToolStatus>, S
             sign_in,
             can_install: tool.installer(cfg!(windows)).is_some(),
             models,
+            servers: Vec::new(),
         });
     }
     Ok(tools)
+}
+
+/// How much of its allowance a signed-in tool has used, from the tool's own `/usage` readout
+/// (ADR-0012). Runs the tool once, keeps only the meters (label, percent, reset time) and nothing
+/// else of its output; costs no tokens. An empty list means the tool has no usage readout.
+#[tauri::command]
+pub async fn chat_usage(
+    chat: State<'_, ChatState>,
+    tool: CliTool,
+) -> Result<Vec<UsageMeter>, String> {
+    if !chat.enabled() {
+        return Err(ChatError::Off.into());
+    }
+    let Some(args) = tool.usage_args() else {
+        return Ok(Vec::new());
+    };
+    let program = find_program(tool).ok_or("That tool is not installed.")?;
+    let cwd = chat.workspace()?;
+    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    let never = Notify::new();
+    match run_to_end(
+        command(&program, &args, &cwd),
+        &never,
+        Duration::from_secs(30),
+    )
+    .await
+    {
+        Ok(Some((true, out, _))) => Ok(tool.parse_usage(&out)),
+        Ok(Some((false, _, _))) => {
+            Err("The tool could not show its usage. Is it signed in?".to_owned())
+        }
+        _ => Err("The tool did not answer in time.".to_owned()),
+    }
 }
 
 async fn setup(

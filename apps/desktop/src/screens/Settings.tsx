@@ -14,6 +14,7 @@ import { ErrorText } from "@/components/ScreenHeader";
 import { Input } from "@/components/panelui/input";
 import { Textarea } from "@/components/panelui/textarea";
 import { ApiKeys } from "@/screens/ApiKeys";
+import { ConnectedModels } from "@/screens/ConnectedModels";
 import { deleteTemplate, saveTemplate, savedTemplates } from "@/lib/slash";
 import { savedHelper, saveHelper, type Helper } from "@/lib/polish";
 import {
@@ -161,7 +162,17 @@ function WritingHelper() {
   );
 }
 
+type Page = "engine" | "models" | "keys" | "templates";
+
+const PAGES: { id: Page; label: string }[] = [
+  { id: "engine", label: "Video engine" },
+  { id: "models", label: "Connected models" },
+  { id: "keys", label: "API keys" },
+  { id: "templates", label: "Prompt templates" },
+];
+
 export function Settings({ onPathsChanged }: Props) {
+  const [page, setPage] = useState<Page>("engine");
   const [paths, setPaths] = useState<Paths | null>(null);
   const [health, setHealth] = useState<PipelineHealth | null>(null);
   const [checking, setChecking] = useState(false);
@@ -257,12 +268,45 @@ export function Settings({ onPathsChanged }: Props) {
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
+    <div className="flex min-h-0 flex-1">
+      <nav aria-label="Settings" className="flex w-52 shrink-0 flex-col gap-1 border-r px-3 py-6">
+        <p className="mb-3 px-2 text-sm font-semibold">Settings</p>
+        {PAGES.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            aria-current={page === p.id ? "page" : undefined}
+            onClick={() => setPage(p.id)}
+            className={`rounded-lg px-2 py-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              page === p.id ? "bg-accent font-semibold text-accent-foreground" : "text-muted-foreground hover:bg-accent/60"
+            }`}
+          >
+            {p.label}
+          </button>
+        ))}
+      </nav>
+      <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
       <section className="mx-auto flex max-w-3xl flex-col gap-5">
-        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+        {page === "models" && <ConnectedModels onOpenKeys={() => setPage("keys")} />}
+        {page === "keys" && (
+          <>
+            <h1 className="text-2xl font-semibold tracking-tight">API keys</h1>
+            <ApiKeys />
+          </>
+        )}
+        {page === "templates" && (
+          <>
+            <h1 className="text-2xl font-semibold tracking-tight">Prompt templates</h1>
+            <WritingHelper />
+            <Templates />
+          </>
+        )}
+        {page === "engine" && (
+        <>
+        <h1 className="text-2xl font-semibold tracking-tight">Video engine</h1>
         <Frame>
           <Frame.Header>
-            <Frame.Title>Video engine</Frame.Title>
+            <Frame.Title>Status</Frame.Title>
             <Frame.Action>
               <Button size="sm" variant="ghost" onClick={runHealth} loading={checking} disabled={missing || !paths}>
                 <RefreshCwIcon />
@@ -330,10 +374,10 @@ export function Settings({ onPathsChanged }: Props) {
             )}
           </Frame.Panel>
         </Frame>
-        <ApiKeys />
-        <WritingHelper />
-        <Templates />
+        </>
+        )}
       </section>
+      </div>
     </div>
   );
 }

@@ -114,6 +114,8 @@ fn main() {
             #[cfg(feature = "personal-cli")]
             chat::chat_tools,
             #[cfg(feature = "personal-cli")]
+            chat::chat_usage,
+            #[cfg(feature = "personal-cli")]
             chat::chat_sign_in,
             #[cfg(feature = "personal-cli")]
             chat::chat_install,
