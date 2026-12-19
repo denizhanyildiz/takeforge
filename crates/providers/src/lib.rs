@@ -15,6 +15,7 @@ pub mod anthropic;
 #[cfg(feature = "personal-cli")]
 pub mod cli;
 mod error;
+pub mod gemini;
 pub mod local;
 pub mod openai;
 mod types;
