@@ -23,6 +23,55 @@ pub enum CliTool {
     Local,
 }
 
+/// `Current week (all models): 71% used · day 6 of 7 · resets Dec 21 at 4pm (Europe/Istanbul)`
+fn parse_claude_meter(line: &str) -> Option<UsageMeter> {
+    let rest = line.trim().strip_prefix("Current ")?;
+    let (label, tail) = rest.split_once(": ")?;
+    let (percent, tail) = tail.split_once("% used")?;
+    let percent_used = percent
+        .trim()
+        .parse::<f32>()
+        .ok()?
+        .round()
+        .clamp(0.0, 100.0) as u8;
+    let resets = tail
+        .split_once("resets ")
+        .map(|(_, r)| r.trim().to_owned())
+        .filter(|r| !r.is_empty());
+    let mut label = label.trim().to_owned();
+    if let Some(first) = label.get(..1) {
+        label = first.to_uppercase() + &label[1..];
+    }
+    Some(UsageMeter {
+        label,
+        percent_used,
+        resets,
+    })
+}
+
+/// `Gemini Models<TAB>Weekly Limit Remaining<TAB>88%<TAB>2026-12-23T15:12:53Z`
+fn parse_agy_meter(line: &str) -> Option<UsageMeter> {
+    let cols: Vec<&str> = line.split('\t').map(str::trim).collect();
+    if cols.len() < 3 {
+        return None;
+    }
+    let value = cols[2].strip_suffix('%')?.trim().parse::<f32>().ok()?;
+    let remaining = cols[1].to_ascii_lowercase().contains("remaining");
+    let used = if remaining { 100.0 - value } else { value };
+    let what = cols[1]
+        .trim_end_matches("Remaining")
+        .trim_end_matches("remaining")
+        .trim();
+    Some(UsageMeter {
+        label: format!("{} · {}", cols[0], what),
+        percent_used: used.round().clamp(0.0, 100.0) as u8,
+        resets: cols
+            .get(3)
+            .filter(|r| !r.is_empty())
+            .map(|r| (*r).to_owned()),
+    })
+}
+
 /// Whether a tool says it is signed in. Its output is never kept or shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -33,6 +82,19 @@ pub enum SignIn {
     SignedOut,
     /// An old version or an error; not treated as signed out.
     Unknown,
+}
+
+/// One usage meter of a tool's own `/usage` readout. Only these three fields are ever kept: the
+/// rest of the output (per-project breakdowns, tips, account text) is dropped where it is parsed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageMeter {
+    /// What the meter measures, e.g. `Session` or `Week (all models)`.
+    pub label: String,
+    /// Share of the allowance already used, 0–100.
+    pub percent_used: u8,
+    /// When it resets, as the tool wrote it (a date text or an ISO time).
+    pub resets: Option<String>,
 }
 
 /// One thing read from a line of the tool's JSON stream.
@@ -296,6 +358,32 @@ impl CliTool {
         }
     }
 
+    /// Arguments that make the tool print its own `/usage` readout and exit (ADR-0012). `None`
+    /// where no such headless form is known. The call costs no tokens.
+    pub fn usage_args(self) -> Option<&'static [&'static str]> {
+        match self {
+            CliTool::Claude => Some(&["-p", "/usage", "--output-format", "json"]),
+            CliTool::Antigravity => Some(&["-p", "/usage"]),
+            CliTool::Codex | CliTool::Local => None,
+        }
+    }
+
+    /// Read the usage meters out of what [`CliTool::usage_args`] printed. Lines that do not look
+    /// like a meter are ignored, so a changed output format yields an empty list, not a wrong one.
+    pub fn parse_usage(self, stdout: &str) -> Vec<UsageMeter> {
+        match self {
+            CliTool::Claude => {
+                let text = serde_json::from_str::<Value>(stdout)
+                    .ok()
+                    .and_then(|v| v["result"].as_str().map(str::to_owned))
+                    .unwrap_or_default();
+                text.lines().filter_map(parse_claude_meter).collect()
+            }
+            CliTool::Antigravity => stdout.lines().filter_map(parse_agy_meter).collect(),
+            CliTool::Codex | CliTool::Local => Vec::new(),
+        }
+    }
+
     /// Arguments that start the tool's own sign-in (it opens the provider's page).
     pub fn login_args(self) -> &'static [&'static str] {
         match self {
@@ -497,6 +585,49 @@ pub fn is_scrubbed_env(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn claude_usage_meters_are_read_and_the_rest_is_dropped() {
+        let out = serde_json::json!({ "result": "You are currently using your subscription\n\nCurrent session: 5% used · 15m of 5h · resets Dec 19 at 10:50pm (Europe/Istanbul)\nCurrent week (all models): 71% used · day 6 of 7 · resets Dec 21 at 4pm (Europe/Istanbul)\n\nLast 24h · 222 requests\n  76%  Start fresh when you switch tasks" })
+            .to_string();
+        let meters = CliTool::Claude.parse_usage(&out);
+        assert_eq!(meters.len(), 2);
+        assert_eq!(meters[0].label, "Session");
+        assert_eq!(meters[0].percent_used, 5);
+        assert_eq!(
+            meters[0].resets.as_deref(),
+            Some("Dec 19 at 10:50pm (Europe/Istanbul)")
+        );
+        assert_eq!(meters[1].label, "Week (all models)");
+        assert_eq!(meters[1].percent_used, 71);
+    }
+
+    #[test]
+    fn antigravity_remaining_becomes_used() {
+        let out = "Gemini Models\tWeekly Limit Remaining\t88%\t2026-12-23T15:12:53Z\n";
+        let meters = CliTool::Antigravity.parse_usage(out);
+        assert_eq!(
+            meters,
+            vec![UsageMeter {
+                label: "Gemini Models · Weekly Limit".into(),
+                percent_used: 12,
+                resets: Some("2026-12-23T15:12:53Z".into()),
+            }]
+        );
+    }
+
+    #[test]
+    fn unknown_output_gives_no_meters_and_codex_has_no_usage_call() {
+        assert!(CliTool::Claude.parse_usage("not json").is_empty());
+        assert!(CliTool::Claude
+            .parse_usage("{\"result\":\"nothing here\"}")
+            .is_empty());
+        assert!(CliTool::Antigravity
+            .parse_usage("Some prose, no tabs")
+            .is_empty());
+        assert!(CliTool::Codex.usage_args().is_none());
+        assert!(CliTool::Claude.usage_args().is_some());
+    }
+
     use super::*;
 
     #[test]

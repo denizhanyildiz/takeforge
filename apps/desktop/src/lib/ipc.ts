@@ -416,6 +416,13 @@ export interface ConversationSummary {
 export const chatEnabled = () => invoke<boolean>("chat_enabled");
 export const chatSetEnabled = (enabled: boolean) => invoke<void>("chat_set_enabled", { enabled });
 export const chatTools = () => invoke<ToolStatus[]>("chat_tools");
+/** Mirrors `UsageMeter`: one line of a tool's own `/usage` readout. Nothing else is kept. */
+export interface UsageMeter {
+  label: string;
+  percentUsed: number;
+  resets: string | null;
+}
+export const chatUsage = (tool: CliTool) => invoke<UsageMeter[]>("chat_usage", { tool });
 export const chatSignIn = (tool: CliTool) => invoke<void>("chat_sign_in", { tool });
 export const chatInstall = (tool: CliTool) => invoke<void>("chat_install", { tool });
 export const chatCancelSetup = () => invoke<void>("chat_cancel_setup");

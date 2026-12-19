@@ -24,8 +24,9 @@ turns a topic into a finished short-form video. Architecture: [docs/ARCHITECTURE
 2. **Provider terms:** API keys (BYOK), local OpenAI-compatible servers, the manual hand-off, or —
    in personal builds only — the user's own unmodified, signed-in `claude`/`codex`/`agy` CLI (ADR-0008).
    The CLI route works as in bycoda: Takeforge starts the user's own `claude`/`codex`/`agy`, sign-in is the
-   CLI's own, and Takeforge asks it only whether it is signed in (status, never its output or
-   credentials). See ARCHITECTURE §4.
+   CLI's own, and Takeforge asks it whether it is signed in and, for the usage screen, to print its own
+   `/usage` meters (label, percent, reset time are kept; ADR-0012) — never its credentials or any other
+   output. See ARCHITECTURE §4.
 3. **Performance:** follow [docs/PERFORMANCE.md](docs/PERFORMANCE.md). Never keep memory or a process
    you are not using.
 4. **Licensing:** every dependency, model, font, voice or binary must allow commercial use; record it
