@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00071** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00072** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -233,6 +233,7 @@ Rules for every M2 item:
 | TF | Goal | Done when |
 |---|---|---|
 | TF-00070 | Library: delete a video — card menu with Delete, a confirm dialog (name, size, "Also remove its topic from the topic log" switch, on by default), the folder goes to the Trash / Recycle Bin, the video's saved conversations go with it; refused while a long job runs or outside the videos folder. Asked for by the user 2026-12-18, so it comes first. | A video can be deleted from the Library and restored from the Trash; the topic can be made again when the switch was on; released. |
+| TF-00071 | `desktop`: Settings → Connected models — one overview of every way a model can be reached today: API keys (saved or not), the user's own Claude Code / Codex / Gemini sign-in (status only — Takeforge never reads plan, quota or credentials, ADR-0008), local servers found with their models, and the manual route; per provider a status badge, the models available and what each is used for (roles from TF-00065 when they exist). Asked for by the user 2026-12-19; plan names and quota are shown only where a provider's own API or CLI status gives them, never guessed. Prototype first. | The screen lists every route with a correct status, refreshes on request (never on a timer), and shows no secret; prototype approved; released. |
 | TF-00052 | ADR-0011: M2 design — project / role / step data shapes, cache key, ledger tables, how parity fixtures are made, how the cut-over and rollback work. | ADR merged; released. |
 | TF-00053 | `store`: SQLite behind an async-safe wrapper (`spawn_blocking`), migrations, tables for cache, ledger and runs; size and age caps on the cache. | Open, write and migrate on a fresh and an old database; caps enforced; released. |
 | TF-00054 | `store`: OS keychain implementation of `SecretStore`; Settings → API keys (paste, test, remove; a key is never shown again, logged or written to a file). | A key survives a restart, is gone after Remove, and appears nowhere on disk; released. |
