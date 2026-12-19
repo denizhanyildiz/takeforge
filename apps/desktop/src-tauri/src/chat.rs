@@ -126,6 +126,8 @@ pub struct ToolStatus {
     sign_in: SignIn,
     can_install: bool,
     models: Vec<ModelChoice>,
+    /// Local model servers answering now (only for `Local`), e.g. "Ollama".
+    servers: Vec<&'static str>,
 }
 
 /// One entry of the model picker.
@@ -422,6 +424,7 @@ async fn local_status() -> ToolStatus {
         },
         can_install: false,
         models,
+        servers: servers.iter().map(|server| server.name).collect(),
     }
 }
 
@@ -681,6 +684,7 @@ pub async fn chat_tools(chat: State<'_, ChatState>) -> Result<Vec<ToolStatus>, S
             sign_in,
             can_install: tool.installer(cfg!(windows)).is_some(),
             models,
+            servers: Vec::new(),
         });
     }
     Ok(tools)

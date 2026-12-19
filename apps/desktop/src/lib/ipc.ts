@@ -385,6 +385,8 @@ export interface ToolStatus {
   signIn: "signedIn" | "signedOut" | "unknown";
   canInstall: boolean;
   models: { value: string; label: string; note: string }[];
+  /** Local model servers answering now, e.g. "Ollama" (only on the `local` entry). */
+  servers: string[];
 }
 
 export interface ChatMessage {
