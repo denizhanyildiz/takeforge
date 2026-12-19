@@ -13,6 +13,7 @@ import { Spinner } from "@/components/panelui/spinner";
 import { ErrorText } from "@/components/ScreenHeader";
 import { Input } from "@/components/panelui/input";
 import { Textarea } from "@/components/panelui/textarea";
+import { ApiKeys } from "@/screens/ApiKeys";
 import { deleteTemplate, saveTemplate, savedTemplates } from "@/lib/slash";
 import { savedHelper, saveHelper, type Helper } from "@/lib/polish";
 import {
@@ -329,6 +330,7 @@ export function Settings({ onPathsChanged }: Props) {
             )}
           </Frame.Panel>
         </Frame>
+        <ApiKeys />
         <WritingHelper />
         <Templates />
       </section>

@@ -37,6 +37,16 @@ export interface PipelineHealth {
   root: string;
 }
 
+/** Mirrors `KeyStatus` in `src-tauri/src/keys.rs`. The key itself is never returned. */
+export interface KeyStatus {
+  provider: "anthropic" | "openai" | "gemini";
+  saved: boolean;
+}
+
+export const keyStatus = () => invoke<KeyStatus[]>("key_status");
+export const keySet = (provider: string, key: string) => invoke<void>("key_set", { provider, key });
+export const keyRemove = (provider: string) => invoke<void>("key_remove", { provider });
+
 export const appInfo = () => invoke<AppInfo>("app_info");
 export const getPipelineSettings = () => invoke<PipelineSettings>("get_pipeline_settings");
 export const savePipelineSettings = (settings: PipelineSettings) =>

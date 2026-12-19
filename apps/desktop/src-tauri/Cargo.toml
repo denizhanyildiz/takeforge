@@ -25,6 +25,7 @@ getrandom = { version = "0.3", optional = true }
 serde.workspace = true
 serde_json.workspace = true
 takeforge-core.workspace = true
+takeforge-store.workspace = true
 takeforge-mcp-host = { workspace = true, optional = true }
 takeforge-providers = { workspace = true, optional = true }
 tauri = { version = "2", features = ["protocol-asset"] }
