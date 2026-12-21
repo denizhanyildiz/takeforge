@@ -1,0 +1,1007 @@
+{
+ "_legacy_hash": "0d5af98de1d14bd6",
+ "cases": [
+  {
+   "input": {
+    "topic": "How to peel garlic",
+    "title": "How to peel garlic fast",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer hack.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ],
+    "visual_bible": {
+     "setting": "a kitchen",
+     "garlic": "one bulb"
+    },
+    "scenes": [
+     {
+      "narration": " Hook line. ",
+      "veo_prompt": "p1"
+     },
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "narration": "Tip.",
+      "extra": 1
+     }
+    ],
+    "outro": {
+     "narration": "Follow for more!",
+     "veo_prompt": "o",
+     "z": 2
+    }
+   },
+   "output": {
+    "title": "How to peel garlic fast",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer trick.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "visual_bible": {
+     "setting": "a kitchen",
+     "garlic": "one bulb"
+    },
+    "scenes": [
+     {
+      "narration": "Hook line.",
+      "veo_prompt": "p1"
+     },
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "narration": "Tip.",
+      "veo_prompt": null,
+      "extra": 1
+     }
+    ],
+    "outro": {
+     "narration": "Follow for more!",
+     "veo_prompt": "o",
+     "z": 2
+    },
+    "topic": "How to peel garlic",
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ]
+   }
+  },
+  {
+   "input": {
+    "topic": "How to peel garlic",
+    "title": "How to peel garlic fast",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer hack.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ],
+    "visual_bible": {
+     "setting": "a kitchen",
+     "garlic": "one bulb"
+    },
+    "scenes": [
+     {
+      "narration": " Hook line. ",
+      "veo_prompt": "p1"
+     },
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "narration": "Tip.",
+      "extra": 1
+     }
+    ]
+   },
+   "output": {
+    "title": "How to peel garlic fast",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer trick.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "visual_bible": {
+     "setting": "a kitchen",
+     "garlic": "one bulb"
+    },
+    "scenes": [
+     {
+      "narration": "Hook line.",
+      "veo_prompt": "p1"
+     },
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "narration": "Tip.",
+      "veo_prompt": null,
+      "extra": 1
+     }
+    ],
+    "outro": null,
+    "topic": "How to peel garlic",
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ]
+   }
+  },
+  {
+   "input": {
+    "topic": "How to peel garlic",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer hack.",
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ],
+    "visual_bible": {
+     "setting": "a kitchen",
+     "garlic": "one bulb"
+    },
+    "scenes": [
+     {
+      "narration": " Hook line. ",
+      "veo_prompt": "p1"
+     },
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "narration": "Tip.",
+      "extra": 1
+     }
+    ],
+    "outro": null
+   },
+   "output": {
+    "title": "",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer trick.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "visual_bible": {
+     "setting": "a kitchen",
+     "garlic": "one bulb"
+    },
+    "scenes": [
+     {
+      "narration": "Hook line.",
+      "veo_prompt": "p1"
+     },
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "narration": "Tip.",
+      "veo_prompt": null,
+      "extra": 1
+     }
+    ],
+    "outro": null,
+    "topic": "How to peel garlic",
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ]
+   }
+  },
+  {
+   "input": {
+    "topic": "How to peel garlic",
+    "title": "How to peel garlic fast",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer hack.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ],
+    "scenes": [
+     {
+      "narration": " Hook line. "
+     },
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "narration": "Tip.",
+      "extra": 1
+     }
+    ],
+    "outro": {
+     "narration": "Follow for more!",
+     "veo_prompt": "o",
+     "z": 2
+    }
+   },
+   "output": {
+    "title": "How to peel garlic fast",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer trick.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "visual_bible": {},
+    "scenes": [
+     {
+      "narration": "Hook line.",
+      "veo_prompt": null
+     },
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "narration": "Tip.",
+      "veo_prompt": null,
+      "extra": 1
+     }
+    ],
+    "outro": {
+     "narration": "Follow for more!",
+     "veo_prompt": "o",
+     "z": 2
+    },
+    "topic": "How to peel garlic",
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ]
+   }
+  },
+  {
+   "input": {
+    "topic": "How to peel garlic",
+    "title": "How to peel garlic fast",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer hack.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ],
+    "visual_bible": {
+     "setting": "a kitchen",
+     "garlic": "one bulb"
+    },
+    "scenes": [
+     {
+      "narration": " Hook line. ",
+      "veo_prompt": "p1"
+     },
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "narration": "Tip.",
+      "extra": 1
+     }
+    ],
+    "outro": {},
+    "zeta": [
+     1
+    ],
+    "alpha": "a"
+   },
+   "output": {
+    "title": "How to peel garlic fast",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer trick.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "visual_bible": {
+     "setting": "a kitchen",
+     "garlic": "one bulb"
+    },
+    "scenes": [
+     {
+      "narration": "Hook line.",
+      "veo_prompt": "p1"
+     },
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "narration": "Tip.",
+      "veo_prompt": null,
+      "extra": 1
+     }
+    ],
+    "outro": {
+     "narration": "",
+     "veo_prompt": ""
+    },
+    "topic": "How to peel garlic",
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ],
+    "zeta": [
+     1
+    ],
+    "alpha": "a"
+   }
+  },
+  {
+   "input": {
+    "topic": "How to peel garlic",
+    "title": "How to peel garlic fast",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer hack.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ],
+    "visual_bible": {
+     "setting": "a kitchen",
+     "garlic": "one bulb"
+    },
+    "scenes": [
+     {
+      "narration": " Hook line. ",
+      "veo_prompt": "p1"
+     },
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     }
+    ],
+    "outro": {
+     "narration": "Follow for more!",
+     "veo_prompt": "o",
+     "z": 2
+    }
+   },
+   "output": null,
+   "places": [
+    "scenes"
+   ]
+  },
+  {
+   "input": {
+    "topic": "How to peel garlic",
+    "title": "How to peel garlic fast",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer hack.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ],
+    "visual_bible": {
+     "setting": "a kitchen",
+     "garlic": "one bulb"
+    },
+    "scenes": [
+     {
+      "narration": " Hook line. ",
+      "veo_prompt": "p1"
+     },
+     {
+      "narration": "  ",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "narration": "Tip.",
+      "extra": 1
+     }
+    ],
+    "outro": {
+     "narration": "Follow for more!",
+     "veo_prompt": "o",
+     "z": 2
+    }
+   },
+   "output": null,
+   "places": [
+    "scenes.1.narration"
+   ]
+  },
+  {
+   "input": {
+    "topic": "How to peel garlic",
+    "title": "How to peel garlic fast",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer hack.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ],
+    "visual_bible": {
+     "setting": "a kitchen",
+     "garlic": "one bulb"
+    },
+    "scenes": [
+     {
+      "narration": " Hook line. ",
+      "veo_prompt": "p1"
+     },
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "extra": 1
+     }
+    ],
+    "outro": {
+     "narration": "Follow for more!",
+     "veo_prompt": "o",
+     "z": 2
+    }
+   },
+   "output": null,
+   "places": [
+    "scenes.2.narration"
+   ]
+  },
+  {
+   "input": {
+    "topic": "How to peel garlic",
+    "title": "How to peel garlic fast",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer hack.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ],
+    "visual_bible": {
+     "setting": "a kitchen",
+     "garlic": "one bulb"
+    },
+    "scenes": [
+     {
+      "narration": "Please subscribe now",
+      "veo_prompt": "p1"
+     },
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "narration": "Tip.",
+      "extra": 1
+     }
+    ],
+    "outro": {
+     "narration": "Follow for more!",
+     "veo_prompt": "o",
+     "z": 2
+    }
+   },
+   "output": null,
+   "places": [
+    "scenes"
+   ]
+  },
+  {
+   "input": {
+    "topic": "How to peel garlic",
+    "title": "How to peel garlic fast",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer hack.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ],
+    "visual_bible": {
+     "setting": "a kitchen",
+     "garlic": "one bulb"
+    },
+    "outro": {
+     "narration": "Follow for more!",
+     "veo_prompt": "o",
+     "z": 2
+    }
+   },
+   "output": null,
+   "places": [
+    "scenes"
+   ]
+  },
+  {
+   "input": {
+    "topic": "How to peel garlic",
+    "title": 5,
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer hack.",
+    "hashtags": "x",
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ],
+    "visual_bible": {
+     "setting": "a kitchen",
+     "garlic": "one bulb"
+    },
+    "scenes": [
+     {
+      "narration": " Hook line. ",
+      "veo_prompt": "p1"
+     },
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "narration": "Tip.",
+      "extra": 1
+     }
+    ],
+    "outro": {
+     "narration": "Follow for more!",
+     "veo_prompt": "o",
+     "z": 2
+    }
+   },
+   "output": null,
+   "places": [
+    "title",
+    "hashtags"
+   ]
+  },
+  {
+   "input": {
+    "topic": "How to peel garlic",
+    "title": "How to peel garlic fast",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer hack.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ],
+    "visual_bible": {
+     "a": 1
+    },
+    "scenes": [
+     {
+      "narration": " Hook line. ",
+      "veo_prompt": "p1"
+     },
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "narration": "Tip.",
+      "extra": 1
+     }
+    ],
+    "outro": {
+     "narration": "Follow for more!",
+     "veo_prompt": "o",
+     "z": 2
+    }
+   },
+   "output": null,
+   "places": [
+    "visual_bible"
+   ]
+  },
+  {
+   "input": {
+    "topic": "How to peel garlic",
+    "title": "How to peel garlic fast",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer hack.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ],
+    "visual_bible": {
+     "setting": "a kitchen",
+     "garlic": "one bulb"
+    },
+    "scenes": [
+     "text",
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "narration": "Tip.",
+      "extra": 1
+     }
+    ],
+    "outro": {
+     "narration": "Follow for more!",
+     "veo_prompt": "o",
+     "z": 2
+    }
+   },
+   "output": null,
+   "places": [
+    "scenes.0"
+   ]
+  },
+  {
+   "input": {
+    "topic": "How to peel garlic",
+    "title": "How to peel garlic fast",
+    "title_hashtags": [
+     "#shorts"
+    ],
+    "description": "A game-changer hack.",
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ],
+    "thumbnail_hook": [
+     "PEEL",
+     "GARLIC",
+     "FAST"
+    ],
+    "verified_steps": {
+     "method": "m",
+     "steps": [
+      "a",
+      "b"
+     ],
+     "tip": "t"
+    },
+    "review_changes": [
+     "x"
+    ],
+    "visual_bible": {
+     "setting": "a kitchen",
+     "garlic": "one bulb"
+    },
+    "scenes": [
+     {
+      "narration": " Hook line. ",
+      "veo_prompt": "p1"
+     },
+     {
+      "narration": "Step one.",
+      "veo_prompt": "p2",
+      "_outro": true
+     },
+     {
+      "narration": "Tip.",
+      "extra": 1
+     }
+    ],
+    "outro": {
+     "narration": 3
+    }
+   },
+   "output": null,
+   "places": [
+    "outro.narration"
+   ]
+  }
+ ]
+}

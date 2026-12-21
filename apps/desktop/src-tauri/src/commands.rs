@@ -143,31 +143,36 @@ fn handoff(job: &Path) -> Result<Value, String> {
     Ok(json!({ "job": job, "topic": topic, "prompt": pack.handoff_prompt(&topic) }))
 }
 
-/// Validate the pasted chat reply and save it as the job's `scenario.json`.
+/// Validate the pasted chat reply and save it as the job's `scenario.json`. Native since
+/// TF-00066: no worker call.
 #[tauri::command]
 pub async fn save_scenario(
-    app: AppHandle,
     state: State<'_, AppState>,
     job: PathBuf,
     scenario: String,
 ) -> Result<Value, String> {
-    call_worker(
-        &app,
-        &state,
-        "shorts.save_scenario",
-        json!({ "job": job, "scenario": scenario }),
-    )
-    .await
+    let root = pipeline_root(&state).await?;
+    run_with_pack(move |pack| jobs::save_scenario(pack, &root, &job, &scenario)).await
 }
 
 /// The scenario already saved for a job (`scenario` is null while there is only the template).
 #[tauri::command]
-pub async fn saved_scenario(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    job: PathBuf,
-) -> Result<Value, String> {
-    call_worker(&app, &state, "shorts.saved_scenario", json!({ "job": job })).await
+pub async fn saved_scenario(state: State<'_, AppState>, job: PathBuf) -> Result<Value, String> {
+    let root = pipeline_root(&state).await?;
+    run_with_pack(move |pack| jobs::saved_scenario(pack, &root, &job)).await
+}
+
+/// Load the pack and run `work` on a blocking thread (disk reads and writes, regex work).
+async fn run_with_pack<T: Send + 'static>(
+    work: impl FnOnce(&takeforge_packs::Pack) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let pack = takeforge_packs::Pack::load(&crate::models::pack_dir())
+            .map_err(|e| format!("The pack could not be loaded: {e}"))?;
+        work(&pack)
+    })
+    .await
+    .map_err(|e| format!("The task failed: {e}"))?
 }
 
 /// Quality report for a job: cast status, AI-slop findings and Veo realism risks.

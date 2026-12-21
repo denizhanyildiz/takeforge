@@ -321,6 +321,129 @@ pub fn create_job(
     Ok(job)
 }
 
+/// `job` as a folder directly inside `<shorts_root>/output` (after resolving `..`), so the screen
+/// can never point a write at another place.
+pub fn job_dir(shorts_root: &Path, job: &Path) -> Result<PathBuf, String> {
+    let output = shorts_root
+        .join("output")
+        .canonicalize()
+        .map_err(|_| "The videos folder does not exist yet.".to_string())?;
+    let job = job
+        .canonicalize()
+        .map_err(|_| "That video folder was not found.".to_string())?;
+    if job.is_dir() && job.parent() == Some(output.as_path()) {
+        Ok(job)
+    } else {
+        Err("That video is not in your videos folder.".into())
+    }
+}
+
+fn read_scenario_file(job: &Path) -> Result<Value, String> {
+    let path = job.join("scenario.json");
+    let text = std::fs::read_to_string(&path)
+        .map_err(|e| format!("Could not read {}: {e}.", path.display()))?;
+    match serde_json::from_str::<Value>(&text) {
+        Ok(v @ Value::Object(_)) => Ok(v),
+        Ok(_) => Err(format!("{} is damaged: it must hold one JSON object.", path.display())),
+        Err(e) => Err(format!(
+            "{} is damaged and cannot be read (near line {}). Restore scenario.prev.json or paste the scenario again.",
+            path.display(),
+            e.line()
+        )),
+    }
+}
+
+/// The lint results the screens show: AI-slop findings and video-prompt realism risks.
+fn findings(pack: &takeforge_packs::Pack, scenario: &Value) -> (Value, Value) {
+    use takeforge_packs::Severity;
+    let slop: Vec<Value> = pack
+        .lint
+        .slop_findings(scenario)
+        .into_iter()
+        .map(|f| {
+            let sev = if f.severity == Severity::Block {
+                "block"
+            } else {
+                "warn"
+            };
+            serde_json::json!({ "severity": sev, "where": f.place, "message": f.message })
+        })
+        .collect();
+    let realism: Vec<Value> = pack
+        .lint
+        .lint_scenario_prompts(scenario)
+        .into_iter()
+        .map(|(w, m)| serde_json::json!({ "where": w, "message": m }))
+        .collect();
+    (Value::Array(slop), Value::Array(realism))
+}
+
+/// Check a pasted reply and save it as the job's `scenario.json` (the old file stays as
+/// `scenario.prev.json`). The job's topic is kept and cast approval is reset, because a new
+/// scenario has a new cast to approve.
+pub fn save_scenario(
+    pack: &takeforge_packs::Pack,
+    shorts_root: &Path,
+    job: &Path,
+    pasted: &str,
+) -> Result<Value, String> {
+    use takeforge_packs::scenario::{extract_json, topic_mismatch};
+    let job = job_dir(shorts_root, job)?;
+    let mut data = extract_json(pasted)?;
+    let current = read_scenario_file(&job)?;
+    let job_topic = current.get("topic").and_then(Value::as_str).unwrap_or("");
+    let warning = topic_mismatch(job_topic, &data);
+    if let Some(o) = data.as_object_mut() {
+        let topic = if job_topic.is_empty() {
+            o.get("topic")
+                .cloned()
+                .unwrap_or(Value::String(String::new()))
+        } else {
+            Value::String(job_topic.to_owned())
+        };
+        o.insert("topic".into(), topic);
+        o.shift_remove("casting_confirmed");
+    }
+    let scenario = pack.normalize_scenario(&data).map_err(|p| {
+        format!(
+            "The scenario does not fit the required shape: {}",
+            p.join("; ")
+        )
+    })?;
+    let file = job.join("scenario.json");
+    std::fs::copy(&file, job.join("scenario.prev.json"))
+        .map_err(|e| format!("Could not keep the previous scenario: {e}"))?;
+    let tmp = job.join("scenario.json.tmp");
+    let body = serde_json::to_string_pretty(&scenario).map_err(|e| e.to_string())?;
+    let written = std::fs::write(&tmp, body).and_then(|()| std::fs::rename(&tmp, &file));
+    if let Err(e) = written {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("Could not save the scenario: {e}"));
+    }
+    let (slop, realism) = findings(pack, &scenario);
+    Ok(serde_json::json!({
+        "job": job, "scenario": scenario, "slop": slop, "realism": realism, "topic_warning": warning,
+    }))
+}
+
+/// The scenario already saved for a job, in the shape `save_scenario` answers with.
+/// `scenario` is null while the job has only the template (or a file that is not valid yet).
+pub fn saved_scenario(
+    pack: &takeforge_packs::Pack,
+    shorts_root: &Path,
+    job: &Path,
+) -> Result<Value, String> {
+    let job = job_dir(shorts_root, job)?;
+    let current = read_scenario_file(&job)?;
+    Ok(match pack.normalize_scenario(&current) {
+        Ok(scenario) => {
+            let (slop, realism) = findings(pack, &scenario);
+            serde_json::json!({ "job": job, "scenario": scenario, "slop": slop, "realism": realism })
+        }
+        Err(_) => serde_json::json!({ "job": job, "scenario": null, "slop": [], "realism": [] }),
+    })
+}
+
 /// Whether the pipeline's topic log (`produced_topics.json`) lists `topic`.
 pub fn topic_logged(shorts_root: &Path, topic: &str) -> bool {
     std::fs::read_to_string(shorts_root.join(TOPIC_LOG))
@@ -446,6 +569,71 @@ mod tests {
         assert_eq!(slug("Çay: nasıl demlenir?"), "ay-nas-l-demlenir");
         assert_eq!(slug("???"), "video");
         assert_eq!(slug(&"a".repeat(80)).len(), 50);
+    }
+
+    fn pack() -> takeforge_packs::Pack {
+        takeforge_packs::Pack::load(&crate::models::pack_dir()).unwrap()
+    }
+
+    const REPLY: &str = r#"Here you go:
+```json
+{"topic": "something else", "title": "How to peel garlic", "casting_confirmed": true,
+ "verified_steps": {"method": "m", "steps": ["a", "b"], "tip": "t"},
+ "visual_bible": {"setting": "a kitchen"},
+ "scenes": [{"narration": "Hook.", "veo_prompt": "A hand holds garlic."},
+            {"narration": "Step one.", "veo_prompt": "A hand presses garlic."},
+            {"narration": "Tip.", "veo_prompt": "A hand lifts the skin."}],
+ "outro": {"narration": "Follow for more.", "veo_prompt": "A kitchen."}}
+```"#;
+
+    #[test]
+    fn a_pasted_reply_is_saved_with_the_job_topic_and_the_old_file_kept() {
+        let root = temp("save");
+        let job = create_job(&root, "How to peel garlic", false, "20261221-1000").unwrap();
+        let out = save_scenario(&pack(), &root, &job, REPLY).unwrap();
+        assert_eq!(out["scenario"]["topic"], "How to peel garlic");
+        assert!(out["scenario"].get("casting_confirmed").is_none());
+        assert!(out["slop"].is_array() && out["realism"].is_array());
+        let saved: Value =
+            serde_json::from_str(&std::fs::read_to_string(job.join("scenario.json")).unwrap())
+                .unwrap();
+        assert_eq!(saved, out["scenario"]);
+        let prev = std::fs::read_to_string(job.join("scenario.prev.json")).unwrap();
+        assert!(prev.contains("How to ..."));
+        assert!(!job.join("scenario.json.tmp").exists());
+        let shown = saved_scenario(&pack(), &root, &job).unwrap();
+        assert_eq!(shown["scenario"], out["scenario"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_bad_reply_changes_nothing_and_a_template_shows_no_scenario() {
+        let root = temp("bad");
+        let job = create_job(&root, "How to peel garlic", false, "20261221-1000").unwrap();
+        let before = std::fs::read_to_string(job.join("scenario.json")).unwrap();
+        let err = save_scenario(&pack(), &root, &job, r#"{"scenes": []}"#).unwrap_err();
+        assert!(
+            err.contains("required shape") && err.contains("scenes"),
+            "{err}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(job.join("scenario.json")).unwrap(),
+            before
+        );
+        assert!(!job.join("scenario.prev.json").exists());
+        assert!(saved_scenario(&pack(), &root, &job).unwrap()["scenario"].is_null());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn only_folders_inside_the_videos_folder_are_accepted() {
+        let root = temp("scope");
+        let job = create_job(&root, "How to peel garlic", false, "20261221-1000").unwrap();
+        assert!(job_dir(&root, &job).is_ok());
+        assert!(job_dir(&root, &root).is_err());
+        assert!(job_dir(&root, &root.join("output")).is_err());
+        assert!(job_dir(&root, &job.join("..").join("..")).is_err());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     fn job(root: &Path, id: &str, scenario: &str) -> PathBuf {
