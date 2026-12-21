@@ -232,8 +232,29 @@ mod tests {
         let port = listener.local_addr().expect("addr").port();
         tokio::spawn(async move {
             let (mut socket, _) = listener.accept().await.expect("accept");
-            let mut buf = vec![0u8; 8192];
-            let _ = socket.read(&mut buf).await;
+            // Read the whole request (headers, then the body its Content-Length announces): closing
+            // with unread bytes makes the OS reset the connection and the client sees an error.
+            let mut got = Vec::new();
+            let mut chunk = [0u8; 4096];
+            loop {
+                let n = socket.read(&mut chunk).await.unwrap_or(0);
+                got.extend_from_slice(&chunk[..n]);
+                let text = String::from_utf8_lossy(&got).into_owned();
+                let done = text.split_once("\r\n\r\n").is_some_and(|(head, body)| {
+                    let want = head
+                        .lines()
+                        .find_map(|l| {
+                            l.to_ascii_lowercase()
+                                .strip_prefix("content-length:")
+                                .and_then(|v| v.trim().parse::<usize>().ok())
+                        })
+                        .unwrap_or(0);
+                    body.len() >= want
+                });
+                if n == 0 || done {
+                    break;
+                }
+            }
             socket.write_all(reply.as_bytes()).await.expect("write");
         });
         port
