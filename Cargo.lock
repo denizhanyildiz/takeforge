@@ -3435,8 +3435,12 @@ dependencies = [
 name = "takeforge-core"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "serde",
+ "serde_json",
+ "sha2",
  "takeforge-providers",
+ "takeforge-store",
  "thiserror 2.0.21",
  "tokio",
 ]
