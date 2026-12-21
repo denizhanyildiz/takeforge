@@ -191,6 +191,18 @@ export interface SavedScenario {
   topic_warning?: string | null;
 }
 
+/** What "Write the scenario" returns: the saved scenario plus what the run used. */
+export interface WrittenScenario extends SavedScenario {
+  /** Tokens the run used (the models' own counts, or an estimate for a personal plan). */
+  tokens: number;
+  /** The cast still needs the user's approval (Review → Cast). */
+  needsCast: boolean;
+}
+
+/** Write the scenario with the models chosen in Settings → Models. Progress arrives as `write-progress`. */
+export const writeScenario = (job: string) => invoke<WrittenScenario>("write_scenario", { job });
+export const writeStop = () => invoke<void>("write_stop");
+
 export const checkTopic = (topic: string) => invoke<TopicCheck>("check_topic", { topic });
 export const createJob = (topic: string) => invoke<{ job: string }>("create_job", { topic });
 export const scenarioPrompt = (job: string) =>

@@ -20,6 +20,7 @@ mod settings;
 #[cfg(feature = "personal-cli")]
 mod tools;
 mod worker;
+mod write;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -58,6 +59,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         // One process-wide heavy-job lock shared by every command (PERFORMANCE.md rule 2).
         .manage(HeavyJobLock::new())
+        .manage(write::WriteRuns::default())
         .setup(|app| {
             let settings_path = app.path().app_config_dir()?.join("pipeline.json");
             let settings = PipelineSettings::load_or_detect(&settings_path);
@@ -90,6 +92,8 @@ fn main() {
             models::models_get,
             models::models_save,
             models::models_test,
+            write::write_scenario,
+            write::write_stop,
             commands::get_pipeline_settings,
             commands::save_pipeline_settings,
             commands::suggest_python,

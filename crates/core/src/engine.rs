@@ -129,6 +129,9 @@ struct Ask<'a> {
     max_tokens: u32,
 }
 
+/// Told the id of each step as it starts (`draft`, `review`, ...), so a screen can show where the run is.
+pub type Progress = Arc<dyn Fn(&'static str) + Send + Sync>;
+
 /// The text pipeline of one channel.
 pub struct TextEngine {
     pack: Arc<Pack>,
@@ -136,6 +139,7 @@ pub struct TextEngine {
     providers: ProviderSet,
     project: Project,
     caps: CacheCaps,
+    progress: Option<Progress>,
 }
 
 fn sha(v: &Value) -> String {
@@ -174,7 +178,15 @@ impl TextEngine {
             providers,
             project,
             caps,
+            progress: None,
         }
+    }
+
+    /// Report each step to `progress` as it starts.
+    #[must_use]
+    pub fn with_progress(mut self, progress: Progress) -> Self {
+        self.progress = Some(progress);
+        self
     }
 
     fn hands(&self) -> String {
@@ -268,6 +280,9 @@ impl TextEngine {
     where
         F: std::future::Future<Output = Result<Value, EngineError>>,
     {
+        if let Some(progress) = &self.progress {
+            progress(id);
+        }
         let hash = sha(input);
         if let Some(rec) = saved
             .iter()
@@ -905,6 +920,20 @@ mod tests {
         let err = r.engine.run(&req).await.unwrap_err();
         assert!(matches!(err, EngineError::Duplicate(t) if t == "Stuck jar"));
         assert_eq!(r.drafter.calls(), 0);
+    }
+
+    #[tokio::test]
+    async fn the_steps_are_reported_in_order() {
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink = seen.clone();
+        let mut r = rig("", vec![scenario(true)], vec![ok()], vec![]).await;
+        r.engine = r
+            .engine
+            .with_progress(Arc::new(move |s| sink.lock().unwrap().push(s)));
+        let _ = r.engine.run(&request("t")).await.unwrap();
+        let steps = seen.lock().unwrap().clone();
+        assert_eq!(&steps[..4], ["topic_check", "draft", "lint", "review"]);
+        assert!(steps.contains(&"verify"));
     }
 
     #[tokio::test]

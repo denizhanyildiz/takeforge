@@ -5,13 +5,32 @@
  * previous file is kept as `scenario.prev.json`).
  */
 import { useEffect, useRef, useState } from "react";
-import { ArrowRightIcon, CheckIcon, CopyIcon } from "lucide-react";
+import { listen } from "@tauri-apps/api/event";
+import { ArrowRightIcon, CheckIcon, CopyIcon, SparklesIcon } from "lucide-react";
 import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
+import { Spinner } from "@/components/panelui/spinner";
 import { Textarea } from "@/components/panelui/textarea";
 import { ErrorText, ScreenHeader } from "@/components/ScreenHeader";
-import { savedScenario, saveScenario, scenarioPrompt, type SavedScenario } from "@/lib/ipc";
+import {
+  savedScenario,
+  saveScenario,
+  scenarioPrompt,
+  writeScenario,
+  writeStop,
+  type SavedScenario,
+} from "@/lib/ipc";
+
+/** What the user reads while a step of the write runs. */
+const STEP_LABEL: Record<string, string> = {
+  topic_check: "Checking the topic…",
+  draft: "Writing the scenario…",
+  lint: "Checking the lines…",
+  review: "Reviewing the wording…",
+  verify: "Checking the facts…",
+  brief: "Preparing the clip brief…",
+};
 
 interface Props {
   job: string;
@@ -30,6 +49,9 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedScenario | null>(null);
+  const [writing, setWriting] = useState<string | null>(null);
+  const [writeError, setWriteError] = useState<string | null>(null);
+  const [written, setWritten] = useState<{ tokens: number; needsCast: boolean } | null>(null);
   const promptBox = useRef<HTMLTextAreaElement>(null);
   // Set when copying failed: select the prompt once React has rendered its box (an animation
   // frame right after `setShowPrompt` can run before the commit).
@@ -73,6 +95,37 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
       setCopied(false);
       setPromptError("Copying was blocked — the prompt is selected below; press Cmd/Ctrl+C.");
       setSelectPrompt(true);
+    }
+  }
+
+  // Which step the write is on; only this job's events count, and nothing listens when idle.
+  useEffect(() => {
+    if (writing === null) return;
+    let off: (() => void) | undefined;
+    let live = true;
+    listen<{ job: string; step: string }>("write-progress", (e) => {
+      if (e.payload.job === job || e.payload.job.endsWith(job)) setWriting(e.payload.step);
+    }).then((un) => (live ? (off = un) : un()));
+    return () => {
+      live = false;
+      off?.();
+    };
+  }, [writing === null, job]);
+
+  async function write() {
+    setWriting("topic_check");
+    setWriteError(null);
+    setWritten(null);
+    try {
+      const result = await writeScenario(job);
+      setSaved(result);
+      setEarlier(false);
+      setWritten({ tokens: result.tokens, needsCast: result.needsCast });
+      if (result.scenario.title) onSaved(result.scenario.title);
+    } catch (e) {
+      setWriteError(String(e));
+    } finally {
+      setWriting(null);
     }
   }
 
@@ -173,6 +226,40 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
           </Card.Footer>
         </Card>
       )}
+      <Card>
+        <Card.Header>
+          <Card.Title>{saved ? "Write it again" : "Write the scenario"}</Card.Title>
+          <Card.Description>
+            Takeforge writes it with the models you chose in Settings → Models, checks the lines, and saves it.
+            Or copy and paste with your own chat below.
+          </Card.Description>
+        </Card.Header>
+        <Card.Content className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-3" aria-live="polite">
+            <Button onClick={write} disabled={writing !== null}>
+              <SparklesIcon />
+              {saved ? "Write it again" : "Write the scenario"}
+            </Button>
+            {writing !== null && (
+              <>
+                <Spinner className="size-4" />
+                <span className="text-sm text-muted-foreground">{STEP_LABEL[writing] ?? "Working…"}</span>
+                <Button variant="outline" size="sm" onClick={() => void writeStop()}>
+                  Stop
+                </Button>
+              </>
+            )}
+            {written && writing === null && (
+              <span className="text-sm text-success">
+                Written and saved · {written.tokens.toLocaleString()} tokens
+                {written.needsCast ? " · next: approve how things look" : ""}
+              </span>
+            )}
+          </div>
+          {writeError && <ErrorText>{writeError}</ErrorText>}
+        </Card.Content>
+      </Card>
+
       <Card>
         <Card.Header>
           <Card.Title>{saved ? "Write it again: " : ""}1. Copy the writing prompt</Card.Title>
