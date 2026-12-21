@@ -180,14 +180,14 @@ fn apply(base: &Project, v: &ProjectView) -> Result<Project, String> {
     Ok(p)
 }
 
-fn project_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn project_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     app.path()
         .app_config_dir()
         .map(|d| d.join("project.toml"))
         .map_err(|e| format!("Could not find the settings folder: {e}"))
 }
 
-fn load_project(path: &Path) -> Result<Project, String> {
+pub(crate) fn load_project(path: &Path) -> Result<Project, String> {
     match std::fs::read_to_string(path) {
         Ok(text) => Project::from_toml(&text).map_err(|e| {
             format!("Your channel settings file could not be read ({e}). Fix or remove project.toml in the settings folder.")
@@ -312,6 +312,16 @@ async fn route_options() -> Vec<RouteOption> {
         note: None,
     });
     out
+}
+
+/// The channel's presenter hands: the project's own description, or the pack's default.
+pub(crate) fn channel_hands(app: &tauri::AppHandle, pack: &Pack) -> Result<String, String> {
+    let project = load_project(&project_path(app)?)?;
+    Ok(if project.hands.is_empty() {
+        pack.casting.default_hands.clone()
+    } else {
+        project.hands
+    })
 }
 
 /// The saved settings, the routes a role can use now, and the pack's defaults.

@@ -8,6 +8,7 @@
 //! **Owns:** pack parsing/validation, guard matching, prompt expansion.
 //! **Never:** calls a model or hard-codes a rule that belongs in a pack file.
 
+pub mod cast_form;
 pub mod casting;
 pub mod expand;
 pub mod guards;

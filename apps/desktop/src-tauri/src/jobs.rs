@@ -378,6 +378,78 @@ fn findings(pack: &takeforge_packs::Pack, scenario: &Value) -> (Value, Value) {
     (Value::Array(slop), Value::Array(realism))
 }
 
+/// Replace the job's `scenario.json` atomically, keeping the old file as `scenario.prev.json`.
+fn write_scenario(job: &Path, scenario: &Value) -> Result<(), String> {
+    let file = job.join("scenario.json");
+    std::fs::copy(&file, job.join("scenario.prev.json"))
+        .map_err(|e| format!("Could not keep the previous scenario: {e}"))?;
+    let tmp = job.join("scenario.json.tmp");
+    let body = serde_json::to_string_pretty(scenario).map_err(|e| e.to_string())?;
+    let written = std::fs::write(&tmp, body).and_then(|()| std::fs::rename(&tmp, &file));
+    if let Err(e) = written {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("Could not save the scenario: {e}"));
+    }
+    Ok(())
+}
+
+/// The job's scenario, checked and normalised; a plain-words error when it is not valid yet.
+fn load_scenario(pack: &takeforge_packs::Pack, job: &Path) -> Result<Value, String> {
+    let current = read_scenario_file(job)?;
+    pack.normalize_scenario(&current)
+        .map_err(|p| format!("scenario.json is not valid yet: {}", p.join("; ")))
+}
+
+/// Quality report: cast status, AI-slop findings and video-prompt realism risks.
+pub fn check_job(
+    pack: &takeforge_packs::Pack,
+    shorts_root: &Path,
+    job: &Path,
+    hands: &str,
+) -> Result<Value, String> {
+    let job = job_dir(shorts_root, job)?;
+    let scenario = load_scenario(pack, &job)?;
+    let (cast_ok, problems) = pack.casting.status(&scenario, hands);
+    let (slop, realism) = findings(pack, &scenario);
+    let blocking = slop
+        .as_array()
+        .is_some_and(|l| l.iter().any(|f| f["severity"] == "block"));
+    Ok(serde_json::json!({
+        "ready": cast_ok && !blocking,
+        "cast": { "ok": cast_ok, "problems": problems },
+        "slop": slop,
+        "realism": realism,
+    }))
+}
+
+/// The cast cards the user must approve, and the cast's current status.
+pub fn cast_entities(
+    pack: &takeforge_packs::Pack,
+    shorts_root: &Path,
+    job: &Path,
+    hands: &str,
+) -> Result<Value, String> {
+    let job = job_dir(shorts_root, job)?;
+    Ok(pack.cast_form(&load_scenario(pack, &job)?, hands))
+}
+
+/// Write the approved looks into the scenario and approve the cast. Nothing is written when an
+/// answer is missing or wrong.
+pub fn save_cast(
+    pack: &takeforge_packs::Pack,
+    shorts_root: &Path,
+    job: &Path,
+    hands: &str,
+    answers: &Value,
+) -> Result<Value, String> {
+    let job = job_dir(shorts_root, job)?;
+    let data = load_scenario(pack, &job)?;
+    let (scenario, bible) = pack.apply_cast(&data, hands, answers)?;
+    write_scenario(&job, &scenario)?;
+    let (ok, problems) = pack.casting.status(&scenario, hands);
+    Ok(serde_json::json!({ "job": job, "ok": ok, "problems": problems, "visual_bible": bible }))
+}
+
 /// Check a pasted reply and save it as the job's `scenario.json` (the old file stays as
 /// `scenario.prev.json`). The job's topic is kept and cast approval is reset, because a new
 /// scenario has a new cast to approve.
@@ -410,16 +482,7 @@ pub fn save_scenario(
             p.join("; ")
         )
     })?;
-    let file = job.join("scenario.json");
-    std::fs::copy(&file, job.join("scenario.prev.json"))
-        .map_err(|e| format!("Could not keep the previous scenario: {e}"))?;
-    let tmp = job.join("scenario.json.tmp");
-    let body = serde_json::to_string_pretty(&scenario).map_err(|e| e.to_string())?;
-    let written = std::fs::write(&tmp, body).and_then(|()| std::fs::rename(&tmp, &file));
-    if let Err(e) = written {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(format!("Could not save the scenario: {e}"));
-    }
+    write_scenario(&job, &scenario)?;
     let (slop, realism) = findings(pack, &scenario);
     Ok(serde_json::json!({
         "job": job, "scenario": scenario, "slop": slop, "realism": realism, "topic_warning": warning,
@@ -569,6 +632,35 @@ mod tests {
         assert_eq!(slug("Çay: nasıl demlenir?"), "ay-nas-l-demlenir");
         assert_eq!(slug("???"), "video");
         assert_eq!(slug(&"a".repeat(80)).len(), 50);
+    }
+
+    #[test]
+    fn the_cast_is_approved_through_the_form_and_the_report_follows() {
+        let root = temp("cast");
+        let job = create_job(&root, "How to peel garlic", false, "20261221-1000").unwrap();
+        let p = pack();
+        let reply = REPLY.replace("A hand presses garlic.", "A cat sits by a knife.");
+        save_scenario(&p, &root, &job, &reply).unwrap();
+        let form = cast_entities(&p, &root, &job, "gloved hands").unwrap();
+        assert_eq!(form["ok"], false);
+        let report = check_job(&p, &root, &job, "gloved hands").unwrap();
+        assert_eq!(report["ready"], false);
+        assert_eq!(report["cast"]["ok"], false);
+        let err = save_cast(&p, &root, &job, "gloved hands", &serde_json::json!({})).unwrap_err();
+        assert!(err.contains("must decide"), "{err}");
+        let before = std::fs::read_to_string(job.join("scenario.json")).unwrap();
+        let answers = serde_json::json!({"cat": "a grey cat", "knife": "a steel knife", "garlic": "one garlic bulb"});
+        let saved = save_cast(&p, &root, &job, "gloved hands", &answers).unwrap();
+        assert_eq!(saved["ok"], true);
+        assert_ne!(
+            std::fs::read_to_string(job.join("scenario.json")).unwrap(),
+            before
+        );
+        assert_eq!(
+            check_job(&p, &root, &job, "gloved hands").unwrap()["cast"]["ok"],
+            true
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     fn pack() -> takeforge_packs::Pack {
