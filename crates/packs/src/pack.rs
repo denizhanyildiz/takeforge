@@ -17,6 +17,7 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 use crate::casting::{Casting, CastingError};
+use crate::expand::{ExpandError, Expander};
 use crate::guards::{GuardCatalog, GuardError};
 use crate::lint::{Lint, LintError};
 
@@ -51,6 +52,9 @@ pub enum PackError {
     /// `casting.toml` is invalid.
     #[error(transparent)]
     Casting(#[from] CastingError),
+    /// `expand.toml` is invalid.
+    #[error(transparent)]
+    Expand(#[from] ExpandError),
     /// The call-to-action pattern is not a regex.
     #[error("invalid cta_pattern: {0}")]
     Pattern(#[from] regex::Error),
@@ -66,6 +70,7 @@ struct Manifest {
     slop: String,
     veo_lint: String,
     casting: String,
+    expand: String,
     prompts: Prompts,
     scenario: ScenarioRules,
 }
@@ -99,6 +104,8 @@ pub struct Pack {
     pub lint: Lint,
     /// Casting rules: what must be decided about every visible thing.
     pub casting: Casting,
+    /// Expanders: the text code adds around a compact scene, and the brief.
+    pub expand: Expander,
     scenario_prompt: String,
     veo_prompt: String,
     min_scenes: usize,
@@ -134,6 +141,7 @@ impl Pack {
         let guards = GuardCatalog::from_toml(&read(&m.risk_guards)?)?;
         let lint = Lint::from_toml(&read(&m.slop)?, &read(&m.veo_lint)?)?;
         let casting = Casting::from_toml(&read(&m.casting)?)?;
+        let expand = Expander::from_toml(&read(&m.expand)?)?;
         let mut join = |files: &[String]| -> Result<String, PackError> {
             let parts = files
                 .iter()
@@ -152,6 +160,7 @@ impl Pack {
             guards,
             lint,
             casting,
+            expand,
             scenario_prompt,
             veo_prompt,
             min_scenes: m.scenario.min_scenes,
@@ -268,7 +277,7 @@ mod tests {
         let after = Pack::load(&tmp).unwrap().cache_version();
         std::fs::remove_dir_all(&tmp).unwrap();
         assert_ne!(before, after);
-        assert!(before.starts_with("youtube-short-howto@0.4.0:"));
+        assert!(before.starts_with("youtube-short-howto@0.5.0:"));
     }
 
     fn walk(dir: &Path) -> Vec<PathBuf> {

@@ -1,0 +1,71 @@
+# Expanders: the deterministic text code adds around the model's compact scene (ported from
+# shorts/brief.py). Wording lives here; the order and the conditions live in code.
+# [channel] holds this channel's defaults (the legacy settings.json values); project.toml
+# (TF-00064) overrides them per channel.
+
+[channel]
+style = "photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing"
+physics = "physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements"
+hands = "the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms"
+set = "a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left"
+camera = "medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame"
+aspect = "9:16"
+clip_dir = "veo_clips"
+framing = "Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges"
+lengths = [4, 6, 8]
+
+[patterns]
+has_hands = '''\b(hand|hands|fingers?|fingertips?|thumbs?|palms?)\b'''
+no_hands = '''\bno hands\b'''
+camera_words = '''\b(close-?up|medium shot|wide shot|overhead|top-down|bird'?s-eye|eye-level|counter height|\d+[- ]degrees?|low angle|high angle|macro)\b'''
+
+[text]
+header_scene = "scene {index} of {total}"
+header_one = "one scene"
+length_exact = "exactly {seconds} seconds long"
+length_short = "short"
+header = "Generate ONE separate standalone video clip for {which} only: a single continuous shot, {length}, no cuts, no transitions, no other scenes."
+hands = " The hands are {desc}; exactly these same hands in every scene."
+cast_prefix = " Exact look: "
+cast_item = "the {key} is {desc}"
+cast_suffix = "; identical in every scene."
+setting = " Setting: {setting}; the same place and light in every scene."
+camera = " Camera: {camera}."
+tail = "No spoken words, no on-screen text or letters, ambient/natural sound only, vertical {aspect}."
+outro_label = "OUTRO (like & subscribe)"
+hook_label = "HOOK"
+scene_label = "step/scene {index}"
+
+[brief]
+intro = '''
+# Production brief — {title}
+
+Run this brief in **Gemini** (gemini.google.com → Create video, Portrait 9:16) or
+**Google Flow** with Veo. For each scene, generate
+a **9:16 vertical** clip using the prompt below, request the stated duration, and
+save the resulting video into the `{clip_dir}/` folder under **exactly that filename**.
+
+> Rules: the clip must have **no speech and no on-screen text** (the narration is
+> read locally by Kokoro and captions are burned in later). Ambient/natural sound only.
+> Requesting a slightly longer clip is fine; assembly trims it to the narration length.
+> **Paste ONE scene per generation** - never several prompts at once - so each
+> scene comes back as its own separate video of the stated length.
+> **Gemini: open a NEW chat for EVERY scene.** In the same chat Gemini extends the
+> previous video (scene 4 came back as one 40 s video of scenes 1-4).
+> Import each download with `shorts add-clip <job> <file> <scene>`; it keeps only the new scene.
+
+**Before keeping a clip, watch it once and REGENERATE it if you see:**
+- an object passing through another (spoon/knife through a glass wall, hand through a lid)
+- extra or missing hands/fingers, a hand holding nothing that should hold something
+- an object changing shape, size, colour or count; things appearing/vanishing
+- liquid flowing upward, through the side of a container, or missing the target
+- any readable or garbled text, labels or logos
+'''
+method = "**Method:** {method}"
+step = "- {step}"
+tip = "- _tip:_ {tip}"
+scene_heading = "## Scene {index} — {label}  →  `{clip_dir}/{file}`"
+narration = "- **Narration ({seconds} s):** {text}"
+length = "- **Request this clip length:** ~{target} s"
+prompt_label = "- **Veo prompt:**"
+prompt_line = "  > {prompt}"
