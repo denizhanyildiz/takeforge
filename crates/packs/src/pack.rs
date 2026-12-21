@@ -99,7 +99,7 @@ pub struct Limits {
 
 #[derive(Deserialize)]
 struct ScenarioRules {
-    min_scenes: usize,
+    pub(crate) min_scenes: usize,
     min_steps: usize,
     cta_pattern: String,
 }
@@ -132,9 +132,9 @@ pub struct Pack {
     review_prompt: String,
     verify_prompt: String,
     veo_prompt: String,
-    min_scenes: usize,
+    pub(crate) min_scenes: usize,
     min_steps: usize,
-    cta: Regex,
+    pub(crate) cta: Regex,
     fingerprint: String,
 }
 

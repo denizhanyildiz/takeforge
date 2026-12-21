@@ -13,6 +13,7 @@ pub mod expand;
 pub mod guards;
 pub mod lint;
 pub mod pack;
+pub mod scenario;
 pub mod topics;
 
 pub use casting::{CastRow, Casting, CastingError, Uncovered};

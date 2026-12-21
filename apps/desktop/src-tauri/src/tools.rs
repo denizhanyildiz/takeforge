@@ -572,7 +572,7 @@ async fn run(
                 Value::String(s) => s.clone(),
                 other => other.to_string(),
             };
-            commands::save_scenario(handle, state, job()?, scenario).await
+            commands::save_scenario(state, job()?, scenario).await
         }
         "check_video" => commands::check_job(handle, state, job()?).await,
         "cast_list" => commands::cast_entities(handle, state, job()?).await,
