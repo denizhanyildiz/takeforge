@@ -158,13 +158,13 @@ impl ChatState {
     }
 
     /// Where the tool runs: an empty folder, so there is no project for it to pick up.
-    fn workspace(&self) -> Result<PathBuf, ChatError> {
+    pub(crate) fn workspace(&self) -> Result<PathBuf, ChatError> {
         let path = self.dir.join("workspace");
         std::fs::create_dir_all(&path).map_err(ChatError::Save)?;
         Ok(path)
     }
 
-    fn enabled(&self) -> bool {
+    pub(crate) fn enabled(&self) -> bool {
         self.dir.join("enabled").is_file()
     }
 
@@ -302,7 +302,7 @@ fn search_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-fn find_program(tool: CliTool) -> Option<PathBuf> {
+pub(crate) fn find_program(tool: CliTool) -> Option<PathBuf> {
     let names: &[&str] = if cfg!(windows) {
         &[".exe", ".cmd"]
     } else {
@@ -317,7 +317,7 @@ fn find_program(tool: CliTool) -> Option<PathBuf> {
 }
 
 /// A child process with the environment rules applied, in its own process group.
-fn command(program: &Path, args: &[String], cwd: &Path) -> Command {
+pub(crate) fn command(program: &Path, args: &[String], cwd: &Path) -> Command {
     let mut cmd = Command::new(program);
     cmd.args(args)
         .current_dir(cwd)
@@ -372,7 +372,7 @@ async fn read_all(pipe: Option<impl tokio::io::AsyncRead + Unpin>) -> String {
 }
 
 /// Run `cmd` to its end; `None` if stopped or out of time. Returns success, stdout, stderr.
-async fn run_to_end(
+pub(crate) async fn run_to_end(
     mut cmd: Command,
     stop: &Notify,
     limit: Duration,
@@ -391,11 +391,11 @@ async fn run_to_end(
 
 /// What one turn gave.
 #[derive(Debug, Default, PartialEq, Eq)]
-struct Turn {
-    text: String,
-    session: Option<String>,
-    error: Option<String>,
-    stopped: bool,
+pub(crate) struct Turn {
+    pub(crate) text: String,
+    pub(crate) session: Option<String>,
+    pub(crate) error: Option<String>,
+    pub(crate) stopped: bool,
 }
 
 /// How many times the model may call tools in one answer before it must reply.
@@ -508,7 +508,7 @@ async fn run_local(
 }
 
 /// Send `prompt` and read the answer, calling `on_text` for each new piece.
-async fn run_turn(
+pub(crate) async fn run_turn(
     tool: CliTool,
     mut cmd: Command,
     prompt: &str,
