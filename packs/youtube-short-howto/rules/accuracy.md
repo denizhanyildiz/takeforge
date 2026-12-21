@@ -1,11 +1,7 @@
-# Accuracy rules (static prefix — cacheable)
-
-- Only the standard, genuinely working method. No invented "hacks".
-- If the user gives a specific method, follow it exactly.
-- No hype in title, narration or description: no "in 3 seconds", "100%", "perfect", "easy",
-  "without mess".
-- Every step states one physical action and its visible result.
-- The call to action (like / subscribe / follow) appears only in the outro.
-
-> Ported from the shorts pipeline (`ACCURACY_RULES`). The full rule set (scenario guide, voice
-> rules, shot spec) is ported in M1.
+Accuracy rules (most important):
+- Describe only the standard, widely used method that actually works in real life.
+- Never invent tricks, shortcuts or steps you are not sure about.
+- Never exaggerate time or results (no "in 3 seconds", "100% mess-free", "instantly").
+- Do not claim it is "mess-free", "no mess", "no-mess", "without mess", "perfect", "foolproof", "easy" or call it a "hack", in titles, narration OR description.
+- If a step needs a tool (knife, spoon, bowl...), name it.
+- Include a short safety note only if there is a real risk (sharp knife, hot water, etc.).
