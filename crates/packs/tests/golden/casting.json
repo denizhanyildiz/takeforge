@@ -1,0 +1,1985 @@
+{
+ "hands": "the hands of one young adult woman, cream sleeves",
+ "entities": [
+  [
+   "A woman holds a paper towel and a towel.",
+   {
+    "paper towel": "tool",
+    "woman": "person",
+    "towel": "tool"
+   }
+  ],
+  [
+   "",
+   {}
+  ],
+  [
+   "Eggs, egg, EGGS and an eggplant.",
+   {
+    "egg": "food"
+   }
+  ],
+  [
+   "kid and kids and people",
+   {
+    "people": "person",
+    "kid": "person"
+   }
+  ],
+  [
+   "the goldfish and fish, a hen",
+   {
+    "goldfish": "animal",
+    "fish": "animal",
+    "hen": "animal"
+   }
+  ]
+ ],
+ "cases": [
+  {
+   "data": {
+    "title": "How to peel a pomegranate",
+    "scenes": [
+     {
+      "narration": "x",
+      "veo_prompt": "one hand holds a pomegranate over a plain glass bowl on the counter."
+     },
+     {
+      "narration": "x",
+      "veo_prompt": "A knife scores the skin; paper towel beside the cutting board."
+     },
+     {
+      "narration": "x",
+      "veo_prompt": "A dog sits by the fridge and a woman smiles."
+     }
+    ],
+    "visual_bible": {}
+   },
+   "hands": "",
+   "uncovered": {
+    "pomegranate": {
+     "category": "produce",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "hand": {
+     "category": "hands",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "bowl": {
+     "category": "vessel",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "cutting board": {
+     "category": "tool",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "paper towel": {
+     "category": "tool",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "knife": {
+     "category": "tool",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "fridge": {
+     "category": "appliance",
+     "scenes": [
+      "scene 3"
+     ]
+    },
+    "woman": {
+     "category": "person",
+     "scenes": [
+      "scene 3"
+     ]
+    },
+    "dog": {
+     "category": "animal",
+     "scenes": [
+      "scene 3"
+     ]
+    }
+   },
+   "cast_list": [
+    {
+     "entity": "pomegranate",
+     "category": "produce",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "variety",
+      "colour",
+      "ripeness",
+      "size",
+      "count",
+      "state (whole / cut / peeled)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "hand",
+     "category": "hands",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "whose hands (age, gender)",
+      "skin tone",
+      "nails (length, polish)",
+      "rings / watch / jewellery",
+      "sleeves (garment and colour)"
+     ],
+     "ask_always": true
+    },
+    {
+     "entity": "bowl",
+     "category": "vessel",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "material",
+      "colour",
+      "shape",
+      "size",
+      "plain / unlabeled",
+      "state (empty / full / open / closed)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "cutting board",
+     "category": "tool",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "material",
+      "colour",
+      "size",
+      "handle colour / finish"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "paper towel",
+     "category": "tool",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "material",
+      "colour",
+      "size",
+      "handle colour / finish"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "knife",
+     "category": "tool",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "material",
+      "colour",
+      "size",
+      "handle colour / finish"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "fridge",
+     "category": "appliance",
+     "description": null,
+     "scenes": [
+      "scene 3"
+     ],
+     "attributes": [
+      "colour / finish",
+      "style",
+      "no visible brand"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "woman",
+     "category": "person",
+     "description": null,
+     "scenes": [
+      "scene 3"
+     ],
+     "attributes": [
+      "age",
+      "gender",
+      "skin tone",
+      "hair colour / length / style",
+      "build",
+      "clothing (type and colour)",
+      "jewellery / accessories",
+      "expression and mood",
+      "is the face shown or kept out of frame"
+     ],
+     "ask_always": true
+    },
+    {
+     "entity": "dog",
+     "category": "animal",
+     "description": null,
+     "scenes": [
+      "scene 3"
+     ],
+     "attributes": [
+      "species and breed",
+      "size",
+      "coat / feather colour and pattern",
+      "coat length and texture",
+      "age (young / adult / old)",
+      "collar, harness or accessories",
+      "behaviour and mood"
+     ],
+     "ask_always": true
+    }
+   ],
+   "status": [
+    false,
+    [
+     "not described in visual_bible: pomegranate (produce, scene 1), hand (hands, scene 1), bowl (vessel, scene 1), cutting board (tool, scene 2), paper towel (tool, scene 2), knife (tool, scene 2), fridge (appliance, scene 3), woman (person, scene 3), dog (animal, scene 3)",
+     "cast not approved by the user yet (casting_confirmed is not true)"
+    ]
+   ],
+   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## pomegranate (produce)\n- appears in: scene 1\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## hand (hands) — **ASK**\n- appears in: scene 1\n- current: **MISSING**\n- decide: whose hands (age, gender), skin tone, nails (length, polish), rings / watch / jewellery, sleeves (garment and colour)\n\n## bowl (vessel)\n- appears in: scene 1\n- current: **MISSING**\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## cutting board (tool)\n- appears in: scene 2\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## paper towel (tool)\n- appears in: scene 2\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## knife (tool)\n- appears in: scene 2\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## fridge (appliance)\n- appears in: scene 3\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n## woman (person) — **ASK**\n- appears in: scene 3\n- current: **MISSING**\n- decide: age, gender, skin tone, hair colour / length / style, build, clothing (type and colour), jewellery / accessories, expression and mood, is the face shown or kept out of frame\n\n## dog (animal) — **ASK**\n- appears in: scene 3\n- current: **MISSING**\n- decide: species and breed, size, coat / feather colour and pattern, coat length and texture, age (young / adult / old), collar, harness or accessories, behaviour and mood\n\n"
+  },
+  {
+   "data": {
+    "title": "How to peel a pomegranate",
+    "scenes": [
+     {
+      "narration": "x",
+      "veo_prompt": "one hand holds a pomegranate over a plain glass bowl on the counter."
+     },
+     {
+      "narration": "x",
+      "veo_prompt": "A knife scores the skin; paper towel beside the cutting board."
+     },
+     {
+      "narration": "x",
+      "veo_prompt": "A dog sits by the fridge and a woman smiles."
+     }
+    ],
+    "visual_bible": {}
+   },
+   "hands": "the hands of one young adult woman, cream sleeves",
+   "uncovered": {
+    "pomegranate": {
+     "category": "produce",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "bowl": {
+     "category": "vessel",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "cutting board": {
+     "category": "tool",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "paper towel": {
+     "category": "tool",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "knife": {
+     "category": "tool",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "fridge": {
+     "category": "appliance",
+     "scenes": [
+      "scene 3"
+     ]
+    },
+    "woman": {
+     "category": "person",
+     "scenes": [
+      "scene 3"
+     ]
+    },
+    "dog": {
+     "category": "animal",
+     "scenes": [
+      "scene 3"
+     ]
+    }
+   },
+   "cast_list": [
+    {
+     "entity": "hands (channel default)",
+     "category": "hands",
+     "description": "the hands of one young adult woman, cream sleeves",
+     "attributes": [
+      "whose hands (age, gender)",
+      "skin tone",
+      "nails (length, polish)",
+      "rings / watch / jewellery",
+      "sleeves (garment and colour)"
+     ],
+     "ask_always": true
+    },
+    {
+     "entity": "pomegranate",
+     "category": "produce",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "variety",
+      "colour",
+      "ripeness",
+      "size",
+      "count",
+      "state (whole / cut / peeled)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "bowl",
+     "category": "vessel",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "material",
+      "colour",
+      "shape",
+      "size",
+      "plain / unlabeled",
+      "state (empty / full / open / closed)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "cutting board",
+     "category": "tool",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "material",
+      "colour",
+      "size",
+      "handle colour / finish"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "paper towel",
+     "category": "tool",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "material",
+      "colour",
+      "size",
+      "handle colour / finish"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "knife",
+     "category": "tool",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "material",
+      "colour",
+      "size",
+      "handle colour / finish"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "fridge",
+     "category": "appliance",
+     "description": null,
+     "scenes": [
+      "scene 3"
+     ],
+     "attributes": [
+      "colour / finish",
+      "style",
+      "no visible brand"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "woman",
+     "category": "person",
+     "description": null,
+     "scenes": [
+      "scene 3"
+     ],
+     "attributes": [
+      "age",
+      "gender",
+      "skin tone",
+      "hair colour / length / style",
+      "build",
+      "clothing (type and colour)",
+      "jewellery / accessories",
+      "expression and mood",
+      "is the face shown or kept out of frame"
+     ],
+     "ask_always": true
+    },
+    {
+     "entity": "dog",
+     "category": "animal",
+     "description": null,
+     "scenes": [
+      "scene 3"
+     ],
+     "attributes": [
+      "species and breed",
+      "size",
+      "coat / feather colour and pattern",
+      "coat length and texture",
+      "age (young / adult / old)",
+      "collar, harness or accessories",
+      "behaviour and mood"
+     ],
+     "ask_always": true
+    }
+   ],
+   "status": [
+    false,
+    [
+     "not described in visual_bible: pomegranate (produce, scene 1), bowl (vessel, scene 1), cutting board (tool, scene 2), paper towel (tool, scene 2), knife (tool, scene 2), fridge (appliance, scene 3), woman (person, scene 3), dog (animal, scene 3)",
+     "cast not approved by the user yet (casting_confirmed is not true)"
+    ]
+   ],
+   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## hands (channel default) (hands) — **ASK**\n- current: the hands of one young adult woman, cream sleeves\n- decide: whose hands (age, gender), skin tone, nails (length, polish), rings / watch / jewellery, sleeves (garment and colour)\n\n## pomegranate (produce)\n- appears in: scene 1\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## bowl (vessel)\n- appears in: scene 1\n- current: **MISSING**\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## cutting board (tool)\n- appears in: scene 2\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## paper towel (tool)\n- appears in: scene 2\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## knife (tool)\n- appears in: scene 2\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## fridge (appliance)\n- appears in: scene 3\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n## woman (person) — **ASK**\n- appears in: scene 3\n- current: **MISSING**\n- decide: age, gender, skin tone, hair colour / length / style, build, clothing (type and colour), jewellery / accessories, expression and mood, is the face shown or kept out of frame\n\n## dog (animal) — **ASK**\n- appears in: scene 3\n- current: **MISSING**\n- decide: species and breed, size, coat / feather colour and pattern, coat length and texture, age (young / adult / old), collar, harness or accessories, behaviour and mood\n\n"
+  },
+  {
+   "data": {
+    "title": "How to peel a pomegranate",
+    "scenes": [
+     {
+      "narration": "x",
+      "veo_prompt": "one hand holds a pomegranate."
+     },
+     {
+      "narration": "x",
+      "veo_prompt": "Seeds drop into the bowl of water, foam and steam rise."
+     }
+    ],
+    "visual_bible": {
+     "setting": "a bright kitchen",
+     "pomegranate": "one ripe red pomegranate",
+     "bowl": "a plain glass bowl",
+     "hands": "a man's hands"
+    },
+    "outro": {
+     "narration": "y",
+     "veo_prompt": "Wave goodbye with a hand."
+    }
+   },
+   "hands": "",
+   "uncovered": {
+    "seeds": {
+     "category": "food",
+     "scenes": [
+      "scene 2"
+     ]
+    }
+   },
+   "cast_list": [
+    {
+     "entity": "setting",
+     "category": "setting",
+     "description": "a bright kitchen",
+     "attributes": [
+      "room",
+      "surfaces and materials",
+      "backdrop",
+      "light direction and time of day"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "pomegranate",
+     "category": "produce",
+     "description": "one ripe red pomegranate",
+     "attributes": [
+      "variety",
+      "colour",
+      "ripeness",
+      "size",
+      "count",
+      "state (whole / cut / peeled)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "bowl",
+     "category": "vessel",
+     "description": "a plain glass bowl",
+     "attributes": [
+      "material",
+      "colour",
+      "shape",
+      "size",
+      "plain / unlabeled",
+      "state (empty / full / open / closed)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "hands",
+     "category": "hands",
+     "description": "a man's hands",
+     "attributes": [
+      "whose hands (age, gender)",
+      "skin tone",
+      "nails (length, polish)",
+      "rings / watch / jewellery",
+      "sleeves (garment and colour)"
+     ],
+     "ask_always": true
+    },
+    {
+     "entity": "seeds",
+     "category": "food",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "type / variety",
+      "colour",
+      "texture",
+      "amount or count",
+      "state (raw / cooked / melted...)"
+     ],
+     "ask_always": false
+    }
+   ],
+   "status": [
+    false,
+    [
+     "not described in visual_bible: seeds (food, scene 2)",
+     "cast not approved by the user yet (casting_confirmed is not true)"
+    ]
+   ],
+   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## setting (setting)\n- current: a bright kitchen\n- decide: room, surfaces and materials, backdrop, light direction and time of day\n\n## pomegranate (produce)\n- current: one ripe red pomegranate\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## bowl (vessel)\n- current: a plain glass bowl\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## hands (hands) — **ASK**\n- current: a man's hands\n- decide: whose hands (age, gender), skin tone, nails (length, polish), rings / watch / jewellery, sleeves (garment and colour)\n\n## seeds (food)\n- appears in: scene 2\n- current: **MISSING**\n- decide: type / variety, colour, texture, amount or count, state (raw / cooked / melted...)\n\n"
+  },
+  {
+   "data": {
+    "title": "How to peel a pomegranate",
+    "scenes": [
+     {
+      "narration": "x",
+      "veo_prompt": "one hand holds a pomegranate."
+     },
+     {
+      "narration": "x",
+      "veo_prompt": "Seeds drop into the bowl of water, foam and steam rise."
+     }
+    ],
+    "visual_bible": {
+     "setting": "a bright kitchen",
+     "pomegranate": "one ripe red pomegranate",
+     "bowl": "a plain glass bowl",
+     "hands": "a man's hands"
+    },
+    "outro": {
+     "narration": "y",
+     "veo_prompt": "Wave goodbye with a hand."
+    }
+   },
+   "hands": "the hands of one young adult woman, cream sleeves",
+   "uncovered": {
+    "seeds": {
+     "category": "food",
+     "scenes": [
+      "scene 2"
+     ]
+    }
+   },
+   "cast_list": [
+    {
+     "entity": "hands (channel default)",
+     "category": "hands",
+     "description": "the hands of one young adult woman, cream sleeves",
+     "attributes": [
+      "whose hands (age, gender)",
+      "skin tone",
+      "nails (length, polish)",
+      "rings / watch / jewellery",
+      "sleeves (garment and colour)"
+     ],
+     "ask_always": true
+    },
+    {
+     "entity": "setting",
+     "category": "setting",
+     "description": "a bright kitchen",
+     "attributes": [
+      "room",
+      "surfaces and materials",
+      "backdrop",
+      "light direction and time of day"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "pomegranate",
+     "category": "produce",
+     "description": "one ripe red pomegranate",
+     "attributes": [
+      "variety",
+      "colour",
+      "ripeness",
+      "size",
+      "count",
+      "state (whole / cut / peeled)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "bowl",
+     "category": "vessel",
+     "description": "a plain glass bowl",
+     "attributes": [
+      "material",
+      "colour",
+      "shape",
+      "size",
+      "plain / unlabeled",
+      "state (empty / full / open / closed)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "hands",
+     "category": "hands",
+     "description": "a man's hands",
+     "attributes": [
+      "whose hands (age, gender)",
+      "skin tone",
+      "nails (length, polish)",
+      "rings / watch / jewellery",
+      "sleeves (garment and colour)"
+     ],
+     "ask_always": true
+    },
+    {
+     "entity": "seeds",
+     "category": "food",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "type / variety",
+      "colour",
+      "texture",
+      "amount or count",
+      "state (raw / cooked / melted...)"
+     ],
+     "ask_always": false
+    }
+   ],
+   "status": [
+    false,
+    [
+     "not described in visual_bible: seeds (food, scene 2)",
+     "cast not approved by the user yet (casting_confirmed is not true)"
+    ]
+   ],
+   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## hands (channel default) (hands) — **ASK**\n- current: the hands of one young adult woman, cream sleeves\n- decide: whose hands (age, gender), skin tone, nails (length, polish), rings / watch / jewellery, sleeves (garment and colour)\n\n## setting (setting)\n- current: a bright kitchen\n- decide: room, surfaces and materials, backdrop, light direction and time of day\n\n## pomegranate (produce)\n- current: one ripe red pomegranate\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## bowl (vessel)\n- current: a plain glass bowl\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## hands (hands) — **ASK**\n- current: a man's hands\n- decide: whose hands (age, gender), skin tone, nails (length, polish), rings / watch / jewellery, sleeves (garment and colour)\n\n## seeds (food)\n- appears in: scene 2\n- current: **MISSING**\n- decide: type / variety, colour, texture, amount or count, state (raw / cooked / melted...)\n\n"
+  },
+  {
+   "data": {
+    "title": "How to peel a pomegranate",
+    "scenes": [
+     {
+      "narration": "x",
+      "veo_prompt": "The cat watches two eggs in a skillet on the stove."
+     },
+     {
+      "narration": "x",
+      "veo_prompt": "Puppies and kittens play near a mug of coffee."
+     }
+    ],
+    "visual_bible": {
+     "egg": "two brown eggs",
+     "skillet": "black cast iron",
+     "Chef": "a tall chef in white"
+    },
+    "casting_confirmed": true
+   },
+   "hands": "",
+   "uncovered": {
+    "stove": {
+     "category": "appliance",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "cat": {
+     "category": "animal",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "kitten": {
+     "category": "animal",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "coffee": {
+     "category": "food",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "mug": {
+     "category": "vessel",
+     "scenes": [
+      "scene 2"
+     ]
+    }
+   },
+   "cast_list": [
+    {
+     "entity": "egg",
+     "category": "food",
+     "description": "two brown eggs",
+     "attributes": [
+      "type / variety",
+      "colour",
+      "texture",
+      "amount or count",
+      "state (raw / cooked / melted...)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "skillet",
+     "category": "vessel",
+     "description": "black cast iron",
+     "attributes": [
+      "material",
+      "colour",
+      "shape",
+      "size",
+      "plain / unlabeled",
+      "state (empty / full / open / closed)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "Chef",
+     "category": "person",
+     "description": "a tall chef in white",
+     "attributes": [
+      "age",
+      "gender",
+      "skin tone",
+      "hair colour / length / style",
+      "build",
+      "clothing (type and colour)",
+      "jewellery / accessories",
+      "expression and mood",
+      "is the face shown or kept out of frame"
+     ],
+     "ask_always": true
+    },
+    {
+     "entity": "stove",
+     "category": "appliance",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "colour / finish",
+      "style",
+      "no visible brand"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "cat",
+     "category": "animal",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "species and breed",
+      "size",
+      "coat / feather colour and pattern",
+      "coat length and texture",
+      "age (young / adult / old)",
+      "collar, harness or accessories",
+      "behaviour and mood"
+     ],
+     "ask_always": true
+    },
+    {
+     "entity": "kitten",
+     "category": "animal",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "species and breed",
+      "size",
+      "coat / feather colour and pattern",
+      "coat length and texture",
+      "age (young / adult / old)",
+      "collar, harness or accessories",
+      "behaviour and mood"
+     ],
+     "ask_always": true
+    },
+    {
+     "entity": "coffee",
+     "category": "food",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "type / variety",
+      "colour",
+      "texture",
+      "amount or count",
+      "state (raw / cooked / melted...)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "mug",
+     "category": "vessel",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "material",
+      "colour",
+      "shape",
+      "size",
+      "plain / unlabeled",
+      "state (empty / full / open / closed)"
+     ],
+     "ask_always": false
+    }
+   ],
+   "status": [
+    false,
+    [
+     "not described in visual_bible: stove (appliance, scene 1), cat (animal, scene 1), kitten (animal, scene 2), coffee (food, scene 2), mug (vessel, scene 2)"
+    ]
+   ],
+   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## egg (food)\n- current: two brown eggs\n- decide: type / variety, colour, texture, amount or count, state (raw / cooked / melted...)\n\n## skillet (vessel)\n- current: black cast iron\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## Chef (person) — **ASK**\n- current: a tall chef in white\n- decide: age, gender, skin tone, hair colour / length / style, build, clothing (type and colour), jewellery / accessories, expression and mood, is the face shown or kept out of frame\n\n## stove (appliance)\n- appears in: scene 1\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n## cat (animal) — **ASK**\n- appears in: scene 1\n- current: **MISSING**\n- decide: species and breed, size, coat / feather colour and pattern, coat length and texture, age (young / adult / old), collar, harness or accessories, behaviour and mood\n\n## kitten (animal) — **ASK**\n- appears in: scene 2\n- current: **MISSING**\n- decide: species and breed, size, coat / feather colour and pattern, coat length and texture, age (young / adult / old), collar, harness or accessories, behaviour and mood\n\n## coffee (food)\n- appears in: scene 2\n- current: **MISSING**\n- decide: type / variety, colour, texture, amount or count, state (raw / cooked / melted...)\n\n## mug (vessel)\n- appears in: scene 2\n- current: **MISSING**\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n"
+  },
+  {
+   "data": {
+    "title": "How to peel a pomegranate",
+    "scenes": [
+     {
+      "narration": "x",
+      "veo_prompt": "The cat watches two eggs in a skillet on the stove."
+     },
+     {
+      "narration": "x",
+      "veo_prompt": "Puppies and kittens play near a mug of coffee."
+     }
+    ],
+    "visual_bible": {
+     "egg": "two brown eggs",
+     "skillet": "black cast iron",
+     "Chef": "a tall chef in white"
+    },
+    "casting_confirmed": true
+   },
+   "hands": "the hands of one young adult woman, cream sleeves",
+   "uncovered": {
+    "stove": {
+     "category": "appliance",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "cat": {
+     "category": "animal",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "kitten": {
+     "category": "animal",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "coffee": {
+     "category": "food",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "mug": {
+     "category": "vessel",
+     "scenes": [
+      "scene 2"
+     ]
+    }
+   },
+   "cast_list": [
+    {
+     "entity": "egg",
+     "category": "food",
+     "description": "two brown eggs",
+     "attributes": [
+      "type / variety",
+      "colour",
+      "texture",
+      "amount or count",
+      "state (raw / cooked / melted...)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "skillet",
+     "category": "vessel",
+     "description": "black cast iron",
+     "attributes": [
+      "material",
+      "colour",
+      "shape",
+      "size",
+      "plain / unlabeled",
+      "state (empty / full / open / closed)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "Chef",
+     "category": "person",
+     "description": "a tall chef in white",
+     "attributes": [
+      "age",
+      "gender",
+      "skin tone",
+      "hair colour / length / style",
+      "build",
+      "clothing (type and colour)",
+      "jewellery / accessories",
+      "expression and mood",
+      "is the face shown or kept out of frame"
+     ],
+     "ask_always": true
+    },
+    {
+     "entity": "stove",
+     "category": "appliance",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "colour / finish",
+      "style",
+      "no visible brand"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "cat",
+     "category": "animal",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "species and breed",
+      "size",
+      "coat / feather colour and pattern",
+      "coat length and texture",
+      "age (young / adult / old)",
+      "collar, harness or accessories",
+      "behaviour and mood"
+     ],
+     "ask_always": true
+    },
+    {
+     "entity": "kitten",
+     "category": "animal",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "species and breed",
+      "size",
+      "coat / feather colour and pattern",
+      "coat length and texture",
+      "age (young / adult / old)",
+      "collar, harness or accessories",
+      "behaviour and mood"
+     ],
+     "ask_always": true
+    },
+    {
+     "entity": "coffee",
+     "category": "food",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "type / variety",
+      "colour",
+      "texture",
+      "amount or count",
+      "state (raw / cooked / melted...)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "mug",
+     "category": "vessel",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "material",
+      "colour",
+      "shape",
+      "size",
+      "plain / unlabeled",
+      "state (empty / full / open / closed)"
+     ],
+     "ask_always": false
+    }
+   ],
+   "status": [
+    false,
+    [
+     "not described in visual_bible: stove (appliance, scene 1), cat (animal, scene 1), kitten (animal, scene 2), coffee (food, scene 2), mug (vessel, scene 2)"
+    ]
+   ],
+   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## egg (food)\n- current: two brown eggs\n- decide: type / variety, colour, texture, amount or count, state (raw / cooked / melted...)\n\n## skillet (vessel)\n- current: black cast iron\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## Chef (person) — **ASK**\n- current: a tall chef in white\n- decide: age, gender, skin tone, hair colour / length / style, build, clothing (type and colour), jewellery / accessories, expression and mood, is the face shown or kept out of frame\n\n## stove (appliance)\n- appears in: scene 1\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n## cat (animal) — **ASK**\n- appears in: scene 1\n- current: **MISSING**\n- decide: species and breed, size, coat / feather colour and pattern, coat length and texture, age (young / adult / old), collar, harness or accessories, behaviour and mood\n\n## kitten (animal) — **ASK**\n- appears in: scene 2\n- current: **MISSING**\n- decide: species and breed, size, coat / feather colour and pattern, coat length and texture, age (young / adult / old), collar, harness or accessories, behaviour and mood\n\n## coffee (food)\n- appears in: scene 2\n- current: **MISSING**\n- decide: type / variety, colour, texture, amount or count, state (raw / cooked / melted...)\n\n## mug (vessel)\n- appears in: scene 2\n- current: **MISSING**\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n"
+  },
+  {
+   "data": {
+    "title": "Herbs",
+    "scenes": [
+     {
+      "narration": "x",
+      "veo_prompt": "Parsley and basil on a board with tongs and a honing rod."
+     },
+     {
+      "narration": "x",
+      "veo_prompt": "A banana peel; berries in a colander; a lemon half."
+     }
+    ],
+    "visual_bible": {
+     "setting": "x"
+    },
+    "casting_confirmed": false
+   },
+   "hands": "",
+   "uncovered": {
+    "honing rod": {
+     "category": "tool",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "parsley": {
+     "category": "produce",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "basil": {
+     "category": "produce",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "tongs": {
+     "category": "tool",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "board": {
+     "category": "tool",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "berries": {
+     "category": "produce",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "banana": {
+     "category": "produce",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "lemon": {
+     "category": "produce",
+     "scenes": [
+      "scene 2"
+     ]
+    }
+   },
+   "cast_list": [
+    {
+     "entity": "setting",
+     "category": "setting",
+     "description": "x",
+     "attributes": [
+      "room",
+      "surfaces and materials",
+      "backdrop",
+      "light direction and time of day"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "honing rod",
+     "category": "tool",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "material",
+      "colour",
+      "size",
+      "handle colour / finish"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "parsley",
+     "category": "produce",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "variety",
+      "colour",
+      "ripeness",
+      "size",
+      "count",
+      "state (whole / cut / peeled)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "basil",
+     "category": "produce",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "variety",
+      "colour",
+      "ripeness",
+      "size",
+      "count",
+      "state (whole / cut / peeled)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "tongs",
+     "category": "tool",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "material",
+      "colour",
+      "size",
+      "handle colour / finish"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "board",
+     "category": "tool",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "material",
+      "colour",
+      "size",
+      "handle colour / finish"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "berries",
+     "category": "produce",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "variety",
+      "colour",
+      "ripeness",
+      "size",
+      "count",
+      "state (whole / cut / peeled)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "banana",
+     "category": "produce",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "variety",
+      "colour",
+      "ripeness",
+      "size",
+      "count",
+      "state (whole / cut / peeled)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "lemon",
+     "category": "produce",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "variety",
+      "colour",
+      "ripeness",
+      "size",
+      "count",
+      "state (whole / cut / peeled)"
+     ],
+     "ask_always": false
+    }
+   ],
+   "status": [
+    false,
+    [
+     "not described in visual_bible: honing rod (tool, scene 1), parsley (produce, scene 1), basil (produce, scene 1), tongs (tool, scene 1), board (tool, scene 1), berries (produce, scene 2), banana (produce, scene 2), lemon (produce, scene 2)",
+     "cast not approved by the user yet (casting_confirmed is not true)"
+    ]
+   ],
+   "markdown": "# Cast questions — Herbs\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## setting (setting)\n- current: x\n- decide: room, surfaces and materials, backdrop, light direction and time of day\n\n## honing rod (tool)\n- appears in: scene 1\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## parsley (produce)\n- appears in: scene 1\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## basil (produce)\n- appears in: scene 1\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## tongs (tool)\n- appears in: scene 1\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## board (tool)\n- appears in: scene 1\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## berries (produce)\n- appears in: scene 2\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## banana (produce)\n- appears in: scene 2\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## lemon (produce)\n- appears in: scene 2\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n"
+  },
+  {
+   "data": {
+    "title": "Herbs",
+    "scenes": [
+     {
+      "narration": "x",
+      "veo_prompt": "Parsley and basil on a board with tongs and a honing rod."
+     },
+     {
+      "narration": "x",
+      "veo_prompt": "A banana peel; berries in a colander; a lemon half."
+     }
+    ],
+    "visual_bible": {
+     "setting": "x"
+    },
+    "casting_confirmed": false
+   },
+   "hands": "the hands of one young adult woman, cream sleeves",
+   "uncovered": {
+    "honing rod": {
+     "category": "tool",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "parsley": {
+     "category": "produce",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "basil": {
+     "category": "produce",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "tongs": {
+     "category": "tool",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "board": {
+     "category": "tool",
+     "scenes": [
+      "scene 1"
+     ]
+    },
+    "berries": {
+     "category": "produce",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "banana": {
+     "category": "produce",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "lemon": {
+     "category": "produce",
+     "scenes": [
+      "scene 2"
+     ]
+    }
+   },
+   "cast_list": [
+    {
+     "entity": "setting",
+     "category": "setting",
+     "description": "x",
+     "attributes": [
+      "room",
+      "surfaces and materials",
+      "backdrop",
+      "light direction and time of day"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "honing rod",
+     "category": "tool",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "material",
+      "colour",
+      "size",
+      "handle colour / finish"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "parsley",
+     "category": "produce",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "variety",
+      "colour",
+      "ripeness",
+      "size",
+      "count",
+      "state (whole / cut / peeled)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "basil",
+     "category": "produce",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "variety",
+      "colour",
+      "ripeness",
+      "size",
+      "count",
+      "state (whole / cut / peeled)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "tongs",
+     "category": "tool",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "material",
+      "colour",
+      "size",
+      "handle colour / finish"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "board",
+     "category": "tool",
+     "description": null,
+     "scenes": [
+      "scene 1"
+     ],
+     "attributes": [
+      "material",
+      "colour",
+      "size",
+      "handle colour / finish"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "berries",
+     "category": "produce",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "variety",
+      "colour",
+      "ripeness",
+      "size",
+      "count",
+      "state (whole / cut / peeled)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "banana",
+     "category": "produce",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "variety",
+      "colour",
+      "ripeness",
+      "size",
+      "count",
+      "state (whole / cut / peeled)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "lemon",
+     "category": "produce",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "variety",
+      "colour",
+      "ripeness",
+      "size",
+      "count",
+      "state (whole / cut / peeled)"
+     ],
+     "ask_always": false
+    }
+   ],
+   "status": [
+    false,
+    [
+     "not described in visual_bible: honing rod (tool, scene 1), parsley (produce, scene 1), basil (produce, scene 1), tongs (tool, scene 1), board (tool, scene 1), berries (produce, scene 2), banana (produce, scene 2), lemon (produce, scene 2)",
+     "cast not approved by the user yet (casting_confirmed is not true)"
+    ]
+   ],
+   "markdown": "# Cast questions — Herbs\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## setting (setting)\n- current: x\n- decide: room, surfaces and materials, backdrop, light direction and time of day\n\n## honing rod (tool)\n- appears in: scene 1\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## parsley (produce)\n- appears in: scene 1\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## basil (produce)\n- appears in: scene 1\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## tongs (tool)\n- appears in: scene 1\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## board (tool)\n- appears in: scene 1\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## berries (produce)\n- appears in: scene 2\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## banana (produce)\n- appears in: scene 2\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## lemon (produce)\n- appears in: scene 2\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n"
+  },
+  {
+   "data": {
+    "title": "How to peel a pomegranate",
+    "scenes": [],
+    "visual_bible": {}
+   },
+   "hands": "",
+   "uncovered": {},
+   "cast_list": [],
+   "status": [
+    false,
+    [
+     "cast not approved by the user yet (casting_confirmed is not true)"
+    ]
+   ],
+   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n"
+  },
+  {
+   "data": {
+    "title": "How to peel a pomegranate",
+    "scenes": [],
+    "visual_bible": {}
+   },
+   "hands": "the hands of one young adult woman, cream sleeves",
+   "uncovered": {},
+   "cast_list": [],
+   "status": [
+    false,
+    [
+     "cast not approved by the user yet (casting_confirmed is not true)"
+    ]
+   ],
+   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n"
+  },
+  {
+   "data": {
+    "scenes": [
+     {
+      "narration": "a"
+     }
+    ],
+    "visual_bible": {
+     "jar": "a clear jar with a lid",
+     "mug": ""
+    }
+   },
+   "hands": "",
+   "uncovered": {},
+   "cast_list": [
+    {
+     "entity": "jar",
+     "category": "vessel",
+     "description": "a clear jar with a lid",
+     "attributes": [
+      "material",
+      "colour",
+      "shape",
+      "size",
+      "plain / unlabeled",
+      "state (empty / full / open / closed)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "mug",
+     "category": "vessel",
+     "description": "",
+     "attributes": [
+      "material",
+      "colour",
+      "shape",
+      "size",
+      "plain / unlabeled",
+      "state (empty / full / open / closed)"
+     ],
+     "ask_always": false
+    }
+   ],
+   "status": [
+    false,
+    [
+     "cast not approved by the user yet (casting_confirmed is not true)"
+    ]
+   ],
+   "markdown": "# Cast questions — \n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## jar (vessel)\n- current: a clear jar with a lid\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## mug (vessel)\n- current: **MISSING**\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n"
+  },
+  {
+   "data": {
+    "scenes": [
+     {
+      "narration": "a"
+     }
+    ],
+    "visual_bible": {
+     "jar": "a clear jar with a lid",
+     "mug": ""
+    }
+   },
+   "hands": "the hands of one young adult woman, cream sleeves",
+   "uncovered": {},
+   "cast_list": [
+    {
+     "entity": "jar",
+     "category": "vessel",
+     "description": "a clear jar with a lid",
+     "attributes": [
+      "material",
+      "colour",
+      "shape",
+      "size",
+      "plain / unlabeled",
+      "state (empty / full / open / closed)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "mug",
+     "category": "vessel",
+     "description": "",
+     "attributes": [
+      "material",
+      "colour",
+      "shape",
+      "size",
+      "plain / unlabeled",
+      "state (empty / full / open / closed)"
+     ],
+     "ask_always": false
+    }
+   ],
+   "status": [
+    false,
+    [
+     "cast not approved by the user yet (casting_confirmed is not true)"
+    ]
+   ],
+   "markdown": "# Cast questions — \n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## jar (vessel)\n- current: a clear jar with a lid\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## mug (vessel)\n- current: **MISSING**\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n"
+  },
+  {
+   "data": {
+    "title": "How to peel a pomegranate",
+    "scenes": [
+     {
+      "narration": "x",
+      "veo_prompt": "one hand tilts a jar over a mug."
+     },
+     {
+      "narration": "x",
+      "veo_prompt": "An open microwave beside a toaster and a blender."
+     }
+    ],
+    "visual_bible": {
+     "jar": "clear glass jar",
+     "mug": "black mug"
+    },
+    "outro": {
+     "narration": "y",
+     "veo_prompt": "A hand points at the frame."
+    },
+    "casting_confirmed": true
+   },
+   "hands": "",
+   "uncovered": {
+    "hand": {
+     "category": "hands",
+     "scenes": [
+      "scene 1",
+      "outro"
+     ]
+    },
+    "microwave": {
+     "category": "appliance",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "toaster": {
+     "category": "appliance",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "blender": {
+     "category": "appliance",
+     "scenes": [
+      "scene 2"
+     ]
+    }
+   },
+   "cast_list": [
+    {
+     "entity": "jar",
+     "category": "vessel",
+     "description": "clear glass jar",
+     "attributes": [
+      "material",
+      "colour",
+      "shape",
+      "size",
+      "plain / unlabeled",
+      "state (empty / full / open / closed)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "mug",
+     "category": "vessel",
+     "description": "black mug",
+     "attributes": [
+      "material",
+      "colour",
+      "shape",
+      "size",
+      "plain / unlabeled",
+      "state (empty / full / open / closed)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "hand",
+     "category": "hands",
+     "description": null,
+     "scenes": [
+      "scene 1",
+      "outro"
+     ],
+     "attributes": [
+      "whose hands (age, gender)",
+      "skin tone",
+      "nails (length, polish)",
+      "rings / watch / jewellery",
+      "sleeves (garment and colour)"
+     ],
+     "ask_always": true
+    },
+    {
+     "entity": "microwave",
+     "category": "appliance",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "colour / finish",
+      "style",
+      "no visible brand"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "toaster",
+     "category": "appliance",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "colour / finish",
+      "style",
+      "no visible brand"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "blender",
+     "category": "appliance",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "colour / finish",
+      "style",
+      "no visible brand"
+     ],
+     "ask_always": false
+    }
+   ],
+   "status": [
+    false,
+    [
+     "not described in visual_bible: hand (hands, scene 1, outro), microwave (appliance, scene 2), toaster (appliance, scene 2), blender (appliance, scene 2)"
+    ]
+   ],
+   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## jar (vessel)\n- current: clear glass jar\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## mug (vessel)\n- current: black mug\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## hand (hands) — **ASK**\n- appears in: scene 1, outro\n- current: **MISSING**\n- decide: whose hands (age, gender), skin tone, nails (length, polish), rings / watch / jewellery, sleeves (garment and colour)\n\n## microwave (appliance)\n- appears in: scene 2\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n## toaster (appliance)\n- appears in: scene 2\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n## blender (appliance)\n- appears in: scene 2\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n"
+  },
+  {
+   "data": {
+    "title": "How to peel a pomegranate",
+    "scenes": [
+     {
+      "narration": "x",
+      "veo_prompt": "one hand tilts a jar over a mug."
+     },
+     {
+      "narration": "x",
+      "veo_prompt": "An open microwave beside a toaster and a blender."
+     }
+    ],
+    "visual_bible": {
+     "jar": "clear glass jar",
+     "mug": "black mug"
+    },
+    "outro": {
+     "narration": "y",
+     "veo_prompt": "A hand points at the frame."
+    },
+    "casting_confirmed": true
+   },
+   "hands": "the hands of one young adult woman, cream sleeves",
+   "uncovered": {
+    "microwave": {
+     "category": "appliance",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "toaster": {
+     "category": "appliance",
+     "scenes": [
+      "scene 2"
+     ]
+    },
+    "blender": {
+     "category": "appliance",
+     "scenes": [
+      "scene 2"
+     ]
+    }
+   },
+   "cast_list": [
+    {
+     "entity": "hands (channel default)",
+     "category": "hands",
+     "description": "the hands of one young adult woman, cream sleeves",
+     "attributes": [
+      "whose hands (age, gender)",
+      "skin tone",
+      "nails (length, polish)",
+      "rings / watch / jewellery",
+      "sleeves (garment and colour)"
+     ],
+     "ask_always": true
+    },
+    {
+     "entity": "jar",
+     "category": "vessel",
+     "description": "clear glass jar",
+     "attributes": [
+      "material",
+      "colour",
+      "shape",
+      "size",
+      "plain / unlabeled",
+      "state (empty / full / open / closed)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "mug",
+     "category": "vessel",
+     "description": "black mug",
+     "attributes": [
+      "material",
+      "colour",
+      "shape",
+      "size",
+      "plain / unlabeled",
+      "state (empty / full / open / closed)"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "microwave",
+     "category": "appliance",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "colour / finish",
+      "style",
+      "no visible brand"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "toaster",
+     "category": "appliance",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "colour / finish",
+      "style",
+      "no visible brand"
+     ],
+     "ask_always": false
+    },
+    {
+     "entity": "blender",
+     "category": "appliance",
+     "description": null,
+     "scenes": [
+      "scene 2"
+     ],
+     "attributes": [
+      "colour / finish",
+      "style",
+      "no visible brand"
+     ],
+     "ask_always": false
+    }
+   ],
+   "status": [
+    false,
+    [
+     "not described in visual_bible: microwave (appliance, scene 2), toaster (appliance, scene 2), blender (appliance, scene 2)"
+    ]
+   ],
+   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## hands (channel default) (hands) — **ASK**\n- current: the hands of one young adult woman, cream sleeves\n- decide: whose hands (age, gender), skin tone, nails (length, polish), rings / watch / jewellery, sleeves (garment and colour)\n\n## jar (vessel)\n- current: clear glass jar\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## mug (vessel)\n- current: black mug\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## microwave (appliance)\n- appears in: scene 2\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n## toaster (appliance)\n- appears in: scene 2\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n## blender (appliance)\n- appears in: scene 2\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n"
+  }
+ ]
+}
