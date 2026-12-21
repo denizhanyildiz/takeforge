@@ -1,0 +1,134 @@
+# Anti-slop rules (ported from the shorts pipeline `slop.py`). Regexes are matched case-insensitively
+# unless they sit in [case_sensitive]. They may use look-around and back-references.
+
+hype_silence = '''\s*(?:[—–,-]\s*)?\b(?:no[- ]?mess|mess[- ]?free|mess free|without (?:any )?mess|no[- ]?fuss(?: at all)?|fuss[- ]?free|foolproof|instantly|in \d+ seconds|in seconds|100\s*%|like a pro|every single time)(?!\w)'''
+
+hype_tag = '''(no[-_]?mess|mess[-_]?free|foolproof|instant(?:ly)?|100|like[-_]?a[-_]?pro|in[-_]?seconds|perfect|easy|hacks?|secret|effortless|flawless|magic)'''
+
+cliche_opener = '''^\s*(?:most people|a lot of people|people (?:think|believe|say)|everyone|everybody|nobody|we all|did you know|ever wondered|here'?s how|in this video|stop (?:doing|using))\b'''
+
+emoji = '''[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}\x{1F000}-\x{1F2FF}]'''
+
+contraction = '''\b\w+'(?:s|re|ll|ve|d|t|m)\b'''
+
+required_hashtags = ["#shorts", "#howto"]
+
+[[hype_map]]
+pattern = '''\bperfectly\b'''
+replace = "nicely"
+
+[[hype_map]]
+pattern = '''\bperfect\b'''
+replace = "great"
+
+[[hype_map]]
+pattern = '''\beasily\b'''
+replace = "smoothly"
+
+[[hype_map]]
+pattern = '''\beasy\b'''
+replace = "simple"
+
+[[hype_map]]
+pattern = '''\bhacks\b'''
+replace = "tricks"
+
+[[hype_map]]
+pattern = '''\bhack\b'''
+replace = "trick"
+
+[[hype_map]]
+pattern = '''\bsecret\b'''
+replace = ""
+
+[case_sensitive]
+all_caps_title = '''\b[A-Z]{4,}\b'''
+
+[thresholds]
+staccato_max_words = 4
+staccato_run = 3
+contractions_min_words = 40
+rhythm_min_sentences = 6
+rhythm_max_stdev = 2.0
+opener_repeat = 3
+max_exclamations = 1
+max_dashes = 2
+max_hashtags = 6
+max_title_hashtags = 3
+
+[messages]
+emoji = "emoji - reads as auto-generated"
+cliche_opener = "cliche opener (\"Most people...\", \"Did you know...\") - start with a concrete action, object or observation"
+question_hook = "rhetorical-question hook - a statement or a visible problem usually lands better"
+staccato = "{n} very short sentences in a row - the \"Do X. Do Y. Done.\" staccato is the #1 AI-narrator tell; merge some"
+no_contractions = "no contractions anywhere (you'll, it's, don't) - sounds read, not spoken"
+monotone = "every sentence is about {n} words long - vary the rhythm"
+repeated_opener = "{n} scenes start with \"{word}\" - vary the openings"
+exclamations = "{n} exclamation marks - calm, confident voice; at most one"
+dashes = "em-dash chains - a typical LLM rhythm; use full stops"
+hashtag_spam = "hashtag spam - at most 6 in the description, 3 in the title"
+caps_title = "ALL-CAPS word in the title - clickbait look"
+
+[[phrase]]
+id = "dive_in"
+examples = "let's dive in, let's get started, without further ado"
+where = "text"
+severity = "block"
+pattern = '''\blet'?s (?:dive|jump|get) (?:in|into|started)\b|\bwithout further ado\b'''
+why = "YouTube-template filler; a real host just starts"
+
+[[phrase]]
+id = "buzzwords"
+examples = "game-changer, level up, next-level, elevate, unlock, delve, seamless, effortless, life-changing, mind-blowing, must-try, ultimate, revolutionize, supercharge"
+where = "text"
+severity = "block"
+pattern = '''\b(?:game[- ]?changer|level up|next[- ]level|elevate|unlock|delve|seamless(?:ly)?|effortless(?:ly)?|life[- ]chang\w*|mind[- ]blow\w*|must[- ](?:try|have|know)|ultimate|revolutioni[sz]\w*|supercharge\w*)\b'''
+why = "marketing buzzwords LLMs overuse; say what actually happens instead"
+
+[[phrase]]
+id = "hype_adjectives"
+examples = "amazing, incredible, stunning, insane, absolutely, literally, magical, flawless"
+where = "text"
+severity = "block"
+pattern = '''\b(?:amazing|incredibl[ey]|stunning|insane(?:ly)?|absolutely|literally|magical|flawless(?:ly)?)\b'''
+why = "empty superlatives; show the result, don't rate it"
+
+[[phrase]]
+id = "fake_intimacy"
+examples = "trust me, here's the thing/kicker/secret, the best part?, you won't believe, the secret, nobody tells you"
+where = "text"
+severity = "block"
+pattern = '''\btrust me\b|\bhere'?s the (?:thing|kicker|secret|deal)\b|\bthe best part\??\b|\byou won'?t believe\b|\bthe (?:real )?secret\b|\bnobody tells you\b'''
+why = "manufactured suspense; classic AI/clickbait voice"
+
+[[phrase]]
+id = "wrap_up_cliche"
+examples = "it's that simple, and that's it, voila, boom, just like that, there you have it, say goodbye to, say hello to"
+where = "text"
+severity = "block"
+pattern = '''\bit'?s (?:that|this|really that) simple\b|\band that'?s it\b|\bvoil[aà]\b|\bboom\b|\bjust like that\b|\bthere you have it\b|\bsay goodbye to\b|\bsay hello to\b'''
+why = "stock wrap-up lines that every generated script ends with"
+
+[[phrase]]
+id = "audience_filler"
+examples = "whether you're..., look no further, in today's video, you've been doing it wrong"
+where = "text"
+severity = "block"
+pattern = '''\bwhether you'?re\b|\blook no further\b|\bin today'?s (?:video|world|fast)\b|\byou'?ve been doing it wrong\b|\bstop doing it wrong\b'''
+why = "generic audience framing instead of a concrete first line"
+
+[[phrase]]
+id = "begging_cta"
+examples = "don't forget to, smash that like, hit the bell, ring the bell, comment below (outro)"
+where = "outro"
+severity = "block"
+pattern = '''\bdon'?t forget to\b|\bsmash (?:that|the)\b|\bhit (?:that|the) (?:like|subscribe|bell)\b|\bring the bell\b|\bcomment below\b'''
+why = "begging CTA; one plain, topic-themed line is enough"
+
+[[phrase]]
+id = "generic_thanks"
+examples = "Thanks for watching... as the outro opener (warning)"
+where = "outro"
+severity = "warn"
+pattern = '''^\s*thanks? (?:you )?for watching\b'''
+why = "the most generic outro opener; tie the outro to this video's topic"

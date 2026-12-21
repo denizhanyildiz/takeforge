@@ -16,6 +16,7 @@ Every component must allow commercial use. Add a row in the same PR that introdu
 | serde, tokio, thiserror, async-trait | Rust core | MIT / Apache-2.0 | compiled in |
 | keyring (+ security-framework on macOS, windows-sys on Windows) | API keys in the OS keychain | MIT OR Apache-2.0 | compiled in |
 | sha2 | SHA-256 for response-cache keys (`takeforge-core`) | MIT / Apache-2.0 | compiled in |
+| fancy-regex (+ bit-set, bit-vec) | Regex with look-around and back-references for the anti-slop lint (`takeforge-packs`), so the legacy patterns port unchanged | MIT (fancy-regex); MIT / Apache-2.0 (bit-set, bit-vec) | compiled in |
 | reqwest + hyper + rustls (ring crypto) + webpki-roots | HTTPS client for model providers | MIT / Apache-2.0 (reqwest, hyper, rustls); ring: ISC-style with OpenSSL/MIT parts (attribution); webpki-roots: CDLA-Permissive-2.0 | compiled in |
 | getrandom | token of the per-turn tool server | MIT OR Apache-2.0 | compiled in |
 | trash | move a deleted video to the OS Trash / Recycle Bin | MIT | compiled in |

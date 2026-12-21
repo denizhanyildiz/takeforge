@@ -1,0 +1,1429 @@
+{
+ "clean": [
+  [
+   "Perfect results, easily, in seconds!",
+   "Great results, smoothly!"
+  ],
+  [
+   "It's a mess-free hack - no fuss at all.",
+   "It's a trick."
+  ],
+  [
+   "Do this, instantly, like a pro.",
+   "Do this."
+  ],
+  [
+   "easy , secret ;; trick..",
+   "Simple; trick."
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "the secret is simple. perfectly done. 100% foolproof",
+   "The is simple. Nicely done."
+  ],
+  [
+   "Pour it — slowly, then wait.",
+   "Pour it — slowly, then wait."
+  ]
+ ],
+ "sanitize": [
+  [
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Slice the top off the fruit and set it aside.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Score the skin in four places, just through the rind.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Submerge it in a bowl of water and pull it apart.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Let the seeds sink and the pith float, then skim it.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Thanks for watching, like and subscribe for more fruit tricks.",
+     "veo_prompt": "One hand waves. The clip ends with the frame empty."
+    }
+   },
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Slice the top off the fruit and set it aside.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Score the skin in four places, just through the rind.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Submerge it in a bowl of water and pull it apart.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Let the seeds sink and the pith float, then skim it.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Thanks for watching, like and subscribe for more fruit tricks.",
+     "veo_prompt": "One hand waves. The clip ends with the frame empty."
+    }
+   }
+  ],
+  [
+   {
+    "title": "HOW TO PEEL A POMEGRANATE FAST",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#1",
+     "#2",
+     "#3",
+     "#4"
+    ],
+    "hashtags": [
+     "#a",
+     "#b",
+     "#c",
+     "#d",
+     "#e",
+     "#f",
+     "#g"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Most people peel it wrong!",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Let's dive in. It's that simple.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Cut. Score. Open. Done.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Amazing, incredible, absolutely stunning 😀",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Thanks for watching, like and subscribe for more fruit tricks.",
+     "veo_prompt": "One hand waves. The clip ends with the frame empty."
+    }
+   },
+   {
+    "title": "HOW TO PEEL A POMEGRANATE FAST",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#1",
+     "#2",
+     "#3",
+     "#4"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#a",
+     "#b",
+     "#c",
+     "#d",
+     "#e",
+     "#f",
+     "#g"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Most people peel it wrong!",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Let's dive in. It's that simple.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Cut. Score. Open. Done.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Amazing, incredible, absolutely stunning 😀",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Thanks for watching, like and subscribe for more fruit tricks.",
+     "veo_prompt": "One hand waves. The clip ends with the frame empty."
+    }
+   }
+  ],
+  [
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Did you know this works?",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Do it. Flip it. Taste it. Done.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Ok.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Fine.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Thanks for watching, like and subscribe for more fruit tricks.",
+     "veo_prompt": "One hand waves. The clip ends with the frame empty."
+    }
+   },
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Did you know this works?",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Do it. Flip it. Taste it. Done.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Ok.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Fine.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Thanks for watching, like and subscribe for more fruit tricks.",
+     "veo_prompt": "One hand waves. The clip ends with the frame empty."
+    }
+   }
+  ],
+  [
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Whether you're new or not, look no further.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Trust me, here's the thing - the secret.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Game-changer! Unlock the ultimate seamless flow!",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Boom, voila, there you have it.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Don't forget to smash that like and ring the bell, comment below.",
+     "veo_prompt": "Zoom."
+    }
+   },
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Whether you're new or not, look no further.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Trust me, here's the thing - the.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Game-changer! Unlock the ultimate seamless flow!",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Boom, voila, there you have it.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Don't forget to smash that like and ring the bell, comment below.",
+     "veo_prompt": "Zoom."
+    }
+   }
+  ],
+  [
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Cut the fruit open - gently - along the score - then pull - slowly - apart - and rest - it.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Water first.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Water next.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Water last.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {}
+   },
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Cut the fruit open - gently - along the score - then pull - slowly - apart - and rest - it.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Water first.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Water next.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Water last.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {}
+   }
+  ],
+  [
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "First cut. Next cut. Then more. Then done. Okay then. Yes then. Alright then. Fine then.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Water helps. Seeds sink. Pith floats. Skim it off. Pour it out. Rinse them. Dry them.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Thanks for watching, like and subscribe for more fruit tricks.",
+     "veo_prompt": "One hand waves. The clip ends with the frame empty."
+    }
+   },
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "First cut. Next cut. Then more. Then done. Okay then. Yes then. Alright then. Fine then.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Water helps. Seeds sink. Pith floats. Skim it off. Pour it out. Rinse them. Dry them.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Thanks for watching, like and subscribe for more fruit tricks.",
+     "veo_prompt": "One hand waves. The clip ends with the frame empty."
+    }
+   }
+  ],
+  [
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "We cut it. We score it. We open it. We rinse it. We skim it. We dry it. We eat it.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "We cut it. We score it. We open it. We rinse it. We skim it. We dry it. We eat it.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": null
+   },
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "We cut it. We score it. We open it. We rinse it. We skim it. We dry it. We eat it.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "We cut it. We score it. We open it. We rinse it. We skim it. We dry it. We eat it.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": null
+   }
+  ],
+  [
+   {
+    "scenes": [
+     {
+      "narration": "hello there friend"
+     },
+     {
+      "narration": "hello again you"
+     },
+     {
+      "narration": "hello once more"
+     },
+     {
+      "narration": "hello for last"
+     }
+    ],
+    "title": "",
+    "description": ""
+   },
+   {
+    "scenes": [
+     {
+      "narration": "Hello there friend"
+     },
+     {
+      "narration": "Hello again you"
+     },
+     {
+      "narration": "Hello once more"
+     },
+     {
+      "narration": "Hello for last"
+     }
+    ],
+    "title": "",
+    "description": "",
+    "title_hashtags": [],
+    "hashtags": [
+     "#shorts",
+     "#howto"
+    ]
+   }
+  ],
+  [
+   {
+    "title": "Pomegranate in seconds - the perfect hack",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Cut it?",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Then you'll score it, and it's fine.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "You'll rinse them.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "It's done.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Thanks for watching, like and subscribe for more fruit tricks.",
+     "veo_prompt": "One hand waves. The clip ends with the frame empty."
+    }
+   },
+   {
+    "title": "Pomegranate - the great trick",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Cut it?",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Then you'll score it, and it's fine.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "You'll rinse them.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "It's done.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Thanks for watching, like and subscribe for more fruit tricks.",
+     "veo_prompt": "One hand waves. The clip ends with the frame empty."
+    }
+   }
+  ]
+ ],
+ "slop": [
+  [
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Slice the top off the fruit and set it aside.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Score the skin in four places, just through the rind.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Submerge it in a bowl of water and pull it apart.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Let the seeds sink and the pith float, then skim it.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Thanks for watching, like and subscribe for more fruit tricks.",
+     "veo_prompt": "One hand waves. The clip ends with the frame empty."
+    }
+   },
+   [
+    [
+     "warn",
+     "outro",
+     "\"Thanks for watching\" - the most generic outro opener; tie the outro to this video's topic"
+    ],
+    [
+     "warn",
+     "narration",
+     "no contractions anywhere (you'll, it's, don't) - sounds read, not spoken"
+    ]
+   ]
+  ],
+  [
+   {
+    "title": "HOW TO PEEL A POMEGRANATE FAST",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#1",
+     "#2",
+     "#3",
+     "#4"
+    ],
+    "hashtags": [
+     "#a",
+     "#b",
+     "#c",
+     "#d",
+     "#e",
+     "#f",
+     "#g"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Most people peel it wrong!",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Let's dive in. It's that simple.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Cut. Score. Open. Done.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Amazing, incredible, absolutely stunning 😀",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Thanks for watching, like and subscribe for more fruit tricks.",
+     "veo_prompt": "One hand waves. The clip ends with the frame empty."
+    }
+   },
+   [
+    [
+     "block",
+     "scene 1",
+     "cliche opener (\"Most people...\", \"Did you know...\") - start with a concrete action, object or observation"
+    ],
+    [
+     "block",
+     "scene 2",
+     "\"Let's dive in\" - YouTube-template filler; a real host just starts"
+    ],
+    [
+     "block",
+     "scene 2",
+     "\"It's that simple\" - stock wrap-up lines that every generated script ends with"
+    ],
+    [
+     "block",
+     "scene 4",
+     "\"Amazing\" - empty superlatives; show the result, don't rate it"
+    ],
+    [
+     "block",
+     "scene 4",
+     "emoji - reads as auto-generated"
+    ],
+    [
+     "warn",
+     "outro",
+     "\"Thanks for watching\" - the most generic outro opener; tie the outro to this video's topic"
+    ],
+    [
+     "block",
+     "narration",
+     "6 very short sentences in a row - the \"Do X. Do Y. Done.\" staccato is the #1 AI-narrator tell; merge some"
+    ],
+    [
+     "warn",
+     "narration",
+     "every sentence is about 2 words long - vary the rhythm"
+    ],
+    [
+     "warn",
+     "hashtags",
+     "hashtag spam - at most 6 in the description, 3 in the title"
+    ],
+    [
+     "warn",
+     "title",
+     "ALL-CAPS word in the title - clickbait look"
+    ]
+   ]
+  ],
+  [
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Did you know this works?",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Do it. Flip it. Taste it. Done.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Ok.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Fine.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Thanks for watching, like and subscribe for more fruit tricks.",
+     "veo_prompt": "One hand waves. The clip ends with the frame empty."
+    }
+   },
+   [
+    [
+     "block",
+     "scene 1",
+     "cliche opener (\"Most people...\", \"Did you know...\") - start with a concrete action, object or observation"
+    ],
+    [
+     "warn",
+     "scene 1",
+     "rhetorical-question hook - a statement or a visible problem usually lands better"
+    ],
+    [
+     "warn",
+     "outro",
+     "\"Thanks for watching\" - the most generic outro opener; tie the outro to this video's topic"
+    ],
+    [
+     "block",
+     "narration",
+     "6 very short sentences in a row - the \"Do X. Do Y. Done.\" staccato is the #1 AI-narrator tell; merge some"
+    ],
+    [
+     "warn",
+     "narration",
+     "every sentence is about 2 words long - vary the rhythm"
+    ]
+   ]
+  ],
+  [
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Whether you're new or not, look no further.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Trust me, here's the thing - the secret.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Game-changer! Unlock the ultimate seamless flow!",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Boom, voila, there you have it.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Don't forget to smash that like and ring the bell, comment below.",
+     "veo_prompt": "Zoom."
+    }
+   },
+   [
+    [
+     "block",
+     "scene 1",
+     "\"Whether you're\" - generic audience framing instead of a concrete first line"
+    ],
+    [
+     "block",
+     "scene 2",
+     "\"Trust me\" - manufactured suspense; classic AI/clickbait voice"
+    ],
+    [
+     "block",
+     "scene 3",
+     "\"Game-changer\" - marketing buzzwords LLMs overuse; say what actually happens instead"
+    ],
+    [
+     "block",
+     "scene 4",
+     "\"Boom\" - stock wrap-up lines that every generated script ends with"
+    ],
+    [
+     "block",
+     "outro",
+     "\"Don't forget to\" - begging CTA; one plain, topic-themed line is enough"
+    ],
+    [
+     "block",
+     "text",
+     "2 exclamation marks - calm, confident voice; at most one"
+    ]
+   ]
+  ],
+  [
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Cut the fruit open - gently - along the score - then pull - slowly - apart - and rest - it.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Water first.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Water next.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Water last.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {}
+   },
+   [
+    [
+     "block",
+     "narration",
+     "3 very short sentences in a row - the \"Do X. Do Y. Done.\" staccato is the #1 AI-narrator tell; merge some"
+    ],
+    [
+     "warn",
+     "narration",
+     "3 scenes start with \"water\" - vary the openings"
+    ],
+    [
+     "warn",
+     "narration",
+     "em-dash chains - a typical LLM rhythm; use full stops"
+    ]
+   ]
+  ],
+  [
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "First cut. Next cut. Then more. Then done. Okay then. Yes then. Alright then. Fine then.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Water helps. Seeds sink. Pith floats. Skim it off. Pour it out. Rinse them. Dry them.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Thanks for watching, like and subscribe for more fruit tricks.",
+     "veo_prompt": "One hand waves. The clip ends with the frame empty."
+    }
+   },
+   [
+    [
+     "warn",
+     "outro",
+     "\"Thanks for watching\" - the most generic outro opener; tie the outro to this video's topic"
+    ],
+    [
+     "block",
+     "narration",
+     "15 very short sentences in a row - the \"Do X. Do Y. Done.\" staccato is the #1 AI-narrator tell; merge some"
+    ],
+    [
+     "warn",
+     "narration",
+     "every sentence is about 2 words long - vary the rhythm"
+    ]
+   ]
+  ],
+  [
+   {
+    "title": "How to peel a pomegranate",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "We cut it. We score it. We open it. We rinse it. We skim it. We dry it. We eat it.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "We cut it. We score it. We open it. We rinse it. We skim it. We dry it. We eat it.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": null
+   },
+   [
+    [
+     "block",
+     "narration",
+     "14 very short sentences in a row - the \"Do X. Do Y. Done.\" staccato is the #1 AI-narrator tell; merge some"
+    ],
+    [
+     "warn",
+     "narration",
+     "no contractions anywhere (you'll, it's, don't) - sounds read, not spoken"
+    ],
+    [
+     "warn",
+     "narration",
+     "every sentence is about 3 words long - vary the rhythm"
+    ]
+   ]
+  ],
+  [
+   {
+    "scenes": [
+     {
+      "narration": "hello there friend"
+     },
+     {
+      "narration": "hello again you"
+     },
+     {
+      "narration": "hello once more"
+     },
+     {
+      "narration": "hello for last"
+     }
+    ],
+    "title": "",
+    "description": ""
+   },
+   [
+    [
+     "warn",
+     "narration",
+     "4 scenes start with \"hello\" - vary the openings"
+    ]
+   ]
+  ],
+  [
+   {
+    "title": "Pomegranate in seconds - the perfect hack",
+    "description": "A simple method.",
+    "title_hashtags": [
+     "#shorts",
+     "#pomegranate"
+    ],
+    "hashtags": [
+     "#shorts",
+     "#howto",
+     "#fruit"
+    ],
+    "thumbnail_hook": [
+     "CUT",
+     "SCORE",
+     "PEEL"
+    ],
+    "scenes": [
+     {
+      "narration": "Cut it?",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "Then you'll score it, and it's fine.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "You'll rinse them.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     },
+     {
+      "narration": "It's done.",
+      "veo_prompt": "one hand holds a plain bowl. The clip ends with the bowl on the counter."
+     }
+    ],
+    "outro": {
+     "narration": "Thanks for watching, like and subscribe for more fruit tricks.",
+     "veo_prompt": "One hand waves. The clip ends with the frame empty."
+    }
+   },
+   [
+    [
+     "warn",
+     "scene 1",
+     "rhetorical-question hook - a statement or a visible problem usually lands better"
+    ],
+    [
+     "warn",
+     "outro",
+     "\"Thanks for watching\" - the most generic outro opener; tie the outro to this video's topic"
+    ]
+   ]
+  ]
+ ],
+ "veo": [
+  [
+   "one hand tilts a plain clear glass jar of milk over a black mug. A thin stream of milk pours from the jar's open mouth into the mug. The clip ends with the jar upright beside the mug.",
+   []
+  ],
+  [
+   "A spoon holding back the foam then sliding it on top while another pours then waits then stirs.",
+   [
+    "simultaneous actions ('while'/'as'); show one action per clip",
+    "more than one 'then'; split the motion or show only the key moment",
+    "abstract/risky verb 'holding back'; use a concrete physical verb",
+    "a utensil and a pour in the same clip; utensils tend to clip through glass",
+    "no end state; say what the frame shows when the clip stops ('The clip ends with...')"
+   ]
+  ],
+  [
+   "Hands cut a tomato on a board.",
+   [
+    "'hands' without a count; say 'one hand' or 'two hands'",
+    "no end state; say what the frame shows when the clip stops ('The clip ends with...')"
+   ]
+  ],
+  [
+   "A carton of milk sits on a marble counter.",
+   [
+    "'carton' without 'plain unlabeled'; risks garbled AI text",
+    "static subject without 'No hands.'; add it so the model does not add a person",
+    "no end state; say what the frame shows when the clip stops ('The clip ends with...')"
+   ]
+  ],
+  [
+   "It slices the bread. A knife and a pour at the same time.",
+   [
+    "simultaneous actions ('while'/'as'); show one action per clip",
+    "a utensil and a pour in the same clip; utensils tend to clip through glass",
+    "starts with a pronoun; name the subject explicitly",
+    "no end state; say what the frame shows when the clip stops ('The clip ends with...')"
+   ]
+  ],
+  [
+   "one hand slices a tomato with a knife. The clip ends with two halves.",
+   [
+    "'one hand' does a hand task but the other hand is not described; say what it does (e.g. 'the other hand steadies the tomato') or 'the other hand stays out of frame' - otherwise the model invents a second person"
+   ]
+  ],
+  [
+   "one hand holds a knife and the other hand steadies the tomato. It stops with two slices.",
+   []
+  ],
+  [
+   "",
+   [
+    "empty veo_prompt"
+   ]
+  ],
+  [
+   "   ",
+   [
+    "empty veo_prompt"
+   ]
+  ],
+  [
+   "A bottle and a jar rest on the table, no hands. Finish with both visible.",
+   [
+    "'bottle' without 'plain unlabeled'; risks garbled AI text"
+   ]
+  ],
+  [
+   "Two hands tuck the dough while another folds in the flour, magically transforming it. word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ",
+   [
+    "over ~70 words; models drop details - keep one action, 2-3 sentences",
+    "simultaneous actions ('while'/'as'); show one action per clip",
+    "abstract/risky verb 'tuck'; use a concrete physical verb",
+    "no end state; say what the frame shows when the clip stops ('The clip ends with...')"
+   ]
+  ],
+  [
+   "one hand pours water from a plain unlabeled bottle into a glass; the clip ends with the glass full.",
+   []
+  ],
+  [
+   "The whetstone sits in a bowl of water, soaking. A knife hones against it. Ends with the knife flat.",
+   [
+    "static subject without 'No hands.'; add it so the model does not add a person"
+   ]
+  ],
+  [
+   "A can of beans stands on the counter. Bubbles rise as steam drifts, sizzling in the skillet.",
+   [
+    "'can' without 'plain unlabeled'; risks garbled AI text",
+    "static subject without 'No hands.'; add it so the model does not add a person",
+    "no end state; say what the frame shows when the clip stops ('The clip ends with...')"
+   ]
+  ]
+ ],
+ "guards": [
+  [
+   "one hand tilts a plain clear glass jar of milk over a black mug. A thin stream of milk pours from the jar's open mouth into the mug. The clip ends with the jar upright beside the mug.",
+   [
+    "All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side",
+    "Liquid leaves only through an open spout or rim in one thin continuous stream, lands inside the target and the level rises gradually without overflowing"
+   ]
+  ],
+  [
+   "A spoon holding back the foam then sliding it on top while another pours then waits then stirs.",
+   [
+    "There is exactly one spoon in the scene; it stays in the same hand (or in the same place) for the whole clip and no second spoon appears",
+    "Liquid leaves only through an open spout or rim in one thin continuous stream, lands inside the target and the level rises gradually without overflowing"
+   ]
+  ],
+  [
+   "Hands cut a tomato on a board.",
+   [
+    "All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side",
+    "The free hand only steadies the food with curled fingertips and never holds a second blade; the knife moves in one continuous stroke and the food separates only along that cut"
+   ]
+  ],
+  [
+   "A carton of milk sits on a marble counter.",
+   []
+  ],
+  [
+   "It slices the bread. A knife and a pour at the same time.",
+   [
+    "There is exactly one knife in the scene; it stays in the same hand (or in the same place) for the whole clip and no second knife appears",
+    "The free hand only steadies the food with curled fingertips and never holds a second blade; the knife moves in one continuous stroke and the food separates only along that cut",
+    "Liquid leaves only through an open spout or rim in one thin continuous stream, lands inside the target and the level rises gradually without overflowing"
+   ]
+  ],
+  [
+   "one hand slices a tomato with a knife. The clip ends with two halves.",
+   [
+    "All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side",
+    "There is exactly one knife in the scene; it stays in the same hand (or in the same place) for the whole clip and no second knife appears",
+    "The free hand only steadies the food with curled fingertips and never holds a second blade; the knife moves in one continuous stroke and the food separates only along that cut",
+    "The food separates only along existing cuts; the pieces keep their combined size and no extra pieces appear"
+   ]
+  ],
+  [
+   "one hand holds a knife and the other hand steadies the tomato. It stops with two slices.",
+   [
+    "All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side",
+    "There is exactly one knife in the scene; it stays in the same hand (or in the same place) for the whole clip and no second knife appears",
+    "The free hand only steadies the food with curled fingertips and never holds a second blade; the knife moves in one continuous stroke and the food separates only along that cut"
+   ]
+  ],
+  [
+   "",
+   []
+  ],
+  [
+   "   ",
+   []
+  ],
+  [
+   "A bottle and a jar rest on the table, no hands. Finish with both visible.",
+   []
+  ],
+  [
+   "Two hands tuck the dough while another folds in the flour, magically transforming it. word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ",
+   [
+    "All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side"
+   ]
+  ],
+  [
+   "one hand pours water from a plain unlabeled bottle into a glass; the clip ends with the glass full.",
+   [
+    "All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side",
+    "Liquid leaves only through an open spout or rim in one thin continuous stream, lands inside the target and the level rises gradually without overflowing"
+   ]
+  ],
+  [
+   "The whetstone sits in a bowl of water, soaking. A knife hones against it. Ends with the knife flat.",
+   [
+    "There is exactly one knife in the scene; it stays in the same hand (or in the same place) for the whole clip and no second knife appears",
+    "Anything resting in water stays still and keeps its exact shape and colour; the water surface stays calm",
+    "During the stroke the blade edge stays pressed flat against the stone or rod the whole time at the same shallow angle; it never lifts into the air, and the stone stays still on its towel"
+   ]
+  ],
+  [
+   "A can of beans stands on the counter. Bubbles rise as steam drifts, sizzling in the skillet.",
+   [
+    "Bubbles stay subtle and realistic: only a few tiny bubbles rising slowly, never a fizzing stream, foaming or boiling",
+    "Steam or smoke is faint and thin, drifting slowly upward, never hiding the subject",
+    "Cooking stays calm: gentle sizzle, no flames rising from the pan, no large splatter; any burner flame is small, blue and steady",
+    "Any change in size, colour or texture happens slowly and only partly within the clip; nothing expands or transforms suddenly"
+   ]
+  ]
+ ],
+ "prompts": [],
+ "banned_phrases_text": "  - let's dive in, let's get started, without further ado (YouTube-template filler; a real host just starts)\n  - game-changer, level up, next-level, elevate, unlock, delve, seamless, effortless, life-changing, mind-blowing, must-try, ultimate, revolutionize, supercharge (marketing buzzwords LLMs overuse; say what actually happens instead)\n  - amazing, incredible, stunning, insane, absolutely, literally, magical, flawless (empty superlatives; show the result, don't rate it)\n  - trust me, here's the thing/kicker/secret, the best part?, you won't believe, the secret, nobody tells you (manufactured suspense; classic AI/clickbait voice)\n  - it's that simple, and that's it, voila, boom, just like that, there you have it, say goodbye to, say hello to (stock wrap-up lines that every generated script ends with)\n  - whether you're..., look no further, in today's video, you've been doing it wrong (generic audience framing instead of a concrete first line)\n  - don't forget to, smash that like, hit the bell, ring the bell, comment below (outro) (begging CTA; one plain, topic-themed line is enough)\n  - Thanks for watching... as the outro opener (warning) (the most generic outro opener; tie the outro to this video's topic)"
+}
