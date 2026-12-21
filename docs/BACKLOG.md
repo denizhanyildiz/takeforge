@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00076** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00077** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -250,6 +250,7 @@ Rules for every M2 item:
 | TF-00064 | `core`: `project.toml` (the channel: language, voice, hands, set, review policy) and role routing (drafter, reviewer, verifier → provider and model); the step engine for the text steps topic → check → draft → verify → review → casting → brief. | A run of the text steps with a fake provider produces a valid scenario and brief; a failed step can be resumed; released. |
 | TF-00065 | `desktop`: Settings → Models — provider keys, the model for each role, review policy, "Test" per provider; channel settings. | Roles can be set, tested and changed without a restart; released. |
 | TF-00066 | `desktop`: cut-over — the text commands and the Takeforge MCP tools use the native pipeline; the worker keeps only media methods; legacy text methods are removed once the parity run is green. | The conversation, the stage and the tools all work on the native pipeline; the worker no longer imports the legacy text modules; released. |
+| TF-00076 | `providers` + `desktop`: the user's own signed-in `claude` / `codex` / `agy` CLI as a role provider for the text engine (personal builds only, ADR-0008): an `LlmProvider` that starts the CLI for one step, asks for the JSON reply, reads it, and never touches its credentials; listed under Settings → Models next to the API routes. Asked for by the user 2026-12-21: the app is meant to run on personal accounts, not API keys, so this is the main route; TF-00067 and TF-00069 depend on it. | A drafter, reviewer or verifier can be set to a CLI route, tested, and used for a full text run without any API key; released. |
 | TF-00067 | `desktop`: "Write the scenario" on the Scenario stage with the drafter role (streaming, reviewer patches shown as a diff, accept or drop); the paste flow stays as the hand-off route. | A scenario is drafted, linted, reviewed and saved from one button with a local or cloud model; released. |
 | TF-00068 | `desktop`: usage meter and budgets — tokens and cost per run and per provider from the ledger, budget settings, a run's history. | The meter matches the ledger; a budget set in the UI stops a run; released. |
 | TF-00069 | M2 acceptance: make one real Short whose scenario is drafted by a local model and reviewed by a cloud model; record tokens and cost against the target (cents per Short) and file findings. | A Short exists; the cost is measured and written down; issues filed for anything that blocked. |
