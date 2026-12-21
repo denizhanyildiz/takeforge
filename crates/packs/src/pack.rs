@@ -1,0 +1,304 @@
+//! Loading a pack folder and building its prompts (TF-00060).
+//!
+//! **Owns:** reading `pack.toml` and the files it names, building the scenario and video-prompt
+//! guides from the pack's rule files, checking a model's scenario against the pack's counts and
+//! call-to-action rule, and the pack's cache version.
+//! **Never:** contains a rule's wording (that is pack data), calls a model, or keeps files open.
+//! **Invariant:** [`Pack::cache_version`] changes whenever any loaded file changes, so a cached
+//! reply built from older rules is never reused, even when `version` was not bumped.
+//! Loading is blocking file I/O on a few small files: call it at startup or in `spawn_blocking`.
+
+use std::path::{Path, PathBuf};
+
+use regex::Regex;
+use serde::Deserialize;
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use thiserror::Error;
+
+use crate::guards::{GuardCatalog, GuardError};
+
+/// Errors loading or using a pack.
+#[derive(Debug, Error)]
+pub enum PackError {
+    /// A file the manifest names could not be read.
+    #[error("pack file `{path}` could not be read: {source}")]
+    Read {
+        /// The file.
+        path: PathBuf,
+        /// Why.
+        source: std::io::Error,
+    },
+    /// `pack.toml` is malformed.
+    #[error("invalid pack.toml: {0}")]
+    Manifest(#[from] toml::de::Error),
+    /// A schema file is not JSON.
+    #[error("schema `{path}` is not valid JSON: {source}")]
+    Schema {
+        /// The file.
+        path: String,
+        /// Why.
+        source: serde_json::Error,
+    },
+    /// `risk_guards.toml` is invalid.
+    #[error(transparent)]
+    Guards(#[from] GuardError),
+    /// The call-to-action pattern is not a regex.
+    #[error("invalid cta_pattern: {0}")]
+    Pattern(#[from] regex::Error),
+}
+
+#[derive(Deserialize)]
+struct Manifest {
+    id: String,
+    version: String,
+    scene_schema: String,
+    scenario_schema: String,
+    risk_guards: String,
+    prompts: Prompts,
+    scenario: ScenarioRules,
+}
+
+#[derive(Deserialize)]
+struct Prompts {
+    scenario: Vec<String>,
+    veo: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct ScenarioRules {
+    min_scenes: usize,
+    min_steps: usize,
+    cta_pattern: String,
+}
+
+/// A loaded pack.
+#[derive(Debug)]
+pub struct Pack {
+    /// Pack id, e.g. `youtube-short-howto`.
+    pub id: String,
+    /// Version from `pack.toml`.
+    pub version: String,
+    /// JSON Schema of one compact scene.
+    pub scene_schema: Value,
+    /// JSON Schema of the whole scenario.
+    pub scenario_schema: Value,
+    /// Risk guards for video prompts.
+    pub guards: GuardCatalog,
+    scenario_prompt: String,
+    veo_prompt: String,
+    min_scenes: usize,
+    min_steps: usize,
+    cta: Regex,
+    fingerprint: String,
+}
+
+impl Pack {
+    /// Load the pack in `dir`.
+    pub fn load(dir: &Path) -> Result<Self, PackError> {
+        let mut hash = Sha256::new();
+        let mut read = |rel: &str| -> Result<String, PackError> {
+            let path = dir.join(rel);
+            let text = std::fs::read_to_string(&path)
+                .map_err(|source| PackError::Read { path, source })?;
+            hash.update(rel.as_bytes());
+            hash.update([0]);
+            hash.update(text.as_bytes());
+            hash.update([0]);
+            Ok(text)
+        };
+        let manifest_text = read("pack.toml")?;
+        let m: Manifest = toml::from_str(&manifest_text)?;
+        let json = |rel: &str, text: String| {
+            serde_json::from_str::<Value>(&text).map_err(|source| PackError::Schema {
+                path: rel.to_owned(),
+                source,
+            })
+        };
+        let scene_schema = json(&m.scene_schema, read(&m.scene_schema)?)?;
+        let scenario_schema = json(&m.scenario_schema, read(&m.scenario_schema)?)?;
+        let guards = GuardCatalog::from_toml(&read(&m.risk_guards)?)?;
+        let mut join = |files: &[String]| -> Result<String, PackError> {
+            let parts = files
+                .iter()
+                .map(|f| read(f).map(|t| t.trim_end_matches('\n').to_owned()))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(parts.join("\n\n"))
+        };
+        let scenario_prompt = join(&m.prompts.scenario)?;
+        let veo_prompt = join(&m.prompts.veo)?;
+        let cta = Regex::new(&format!("(?i){}", m.scenario.cta_pattern))?;
+        Ok(Self {
+            id: m.id,
+            version: m.version,
+            scene_schema,
+            scenario_schema,
+            guards,
+            scenario_prompt,
+            veo_prompt,
+            min_scenes: m.scenario.min_scenes,
+            min_steps: m.scenario.min_steps,
+            cta,
+            fingerprint: hash.finalize().iter().map(|b| format!("{b:02x}")).collect(),
+        })
+    }
+
+    /// The rules the writer follows for a scenario (the legacy `SCENARIO_GUIDE`).
+    pub fn scenario_prompt(&self) -> &str {
+        &self.scenario_prompt
+    }
+
+    /// The video-prompt guide (the legacy `VEO_PROMPT_GUIDE`).
+    pub fn veo_prompt_guide(&self) -> &str {
+        &self.veo_prompt
+    }
+
+    /// Goes into every response-cache key: the pack version plus a hash of all its files.
+    pub fn cache_version(&self) -> String {
+        format!("{}@{}:{}", self.id, self.version, &self.fingerprint[..16])
+    }
+
+    /// Check a scenario the way the legacy `models.py` did: at least `min_scenes` scenes with
+    /// text, no call to action inside a scene, and at least `min_steps` real verified steps.
+    /// Returns every problem found, in plain words.
+    pub fn validate_scenario(&self, scenario: &Value) -> Result<(), Vec<String>> {
+        let mut problems = Vec::new();
+        let scenes = scenario.get("scenes").and_then(Value::as_array);
+        match scenes {
+            Some(scenes) if scenes.len() >= self.min_scenes => {
+                for (i, scene) in scenes.iter().enumerate() {
+                    let text = scene
+                        .get("narration")
+                        .and_then(Value::as_str)
+                        .map(str::trim);
+                    match text {
+                        Some(t) if !t.is_empty() => {
+                            if self.cta.is_match(t) {
+                                problems.push(format!(
+                                    "scene {} has a call to action (subscribe/follow); it belongs only in the outro",
+                                    i + 1
+                                ));
+                            }
+                        }
+                        _ => problems.push(format!("scene {} has no narration", i + 1)),
+                    }
+                }
+            }
+            _ => problems.push(format!("not enough scenes (at least {})", self.min_scenes)),
+        }
+        if let Some(steps) = scenario
+            .pointer("/verified_steps/steps")
+            .and_then(Value::as_array)
+        {
+            let real = steps
+                .iter()
+                .filter(|s| s.as_str().is_some_and(|t| !t.trim().is_empty()))
+                .count();
+            if real < self.min_steps {
+                problems.push(format!("not enough steps (at least {})", self.min_steps));
+            }
+        }
+        if problems.is_empty() {
+            Ok(())
+        } else {
+            Err(problems)
+        }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)] // tests: a panic is the failure report
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn real_pack() -> Pack {
+        Pack::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs/youtube-short-howto"))
+            .unwrap()
+    }
+
+    /// Texts produced by running the legacy `shorts.prompts` (tests/golden/*).
+    #[test]
+    fn prompts_equal_the_legacy_text_byte_for_byte() {
+        let p = real_pack();
+        assert_eq!(
+            p.scenario_prompt(),
+            include_str!("../tests/golden/scenario_guide.txt")
+        );
+        assert_eq!(
+            p.veo_prompt_guide(),
+            include_str!("../tests/golden/veo_prompt_guide.txt")
+        );
+    }
+
+    #[test]
+    fn a_changed_rule_changes_the_cache_version_even_without_a_version_bump() {
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs/youtube-short-howto");
+        let tmp = std::env::temp_dir().join(format!("tf-pack-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(tmp.join("rules")).unwrap();
+        for e in walk(&src) {
+            let to = tmp.join(e.strip_prefix(&src).unwrap());
+            std::fs::copy(&e, to).unwrap();
+        }
+        let before = Pack::load(&tmp).unwrap().cache_version();
+        let acc = tmp.join("rules/accuracy.md");
+        let mut text = std::fs::read_to_string(&acc).unwrap();
+        text.push_str("- One more rule.\n");
+        std::fs::write(&acc, text).unwrap();
+        let after = Pack::load(&tmp).unwrap().cache_version();
+        std::fs::remove_dir_all(&tmp).unwrap();
+        assert_ne!(before, after);
+        assert!(before.starts_with("youtube-short-howto@0.2.0:"));
+    }
+
+    fn walk(dir: &Path) -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                out.extend(walk(&p));
+            } else {
+                out.push(p);
+            }
+        }
+        out
+    }
+
+    fn scenario(narrations: &[&str]) -> Value {
+        json!({"scenes": narrations.iter().map(|n| json!({"narration": n})).collect::<Vec<_>>()})
+    }
+
+    #[test]
+    fn scenario_needs_three_scenes_with_text() {
+        let p = real_pack();
+        assert!(p.validate_scenario(&scenario(&["a", "b", "c"])).is_ok());
+        assert!(p.validate_scenario(&scenario(&["a", "b"])).is_err());
+        assert_eq!(
+            p.validate_scenario(&scenario(&["a", "  ", "c"]))
+                .unwrap_err(),
+            vec!["scene 2 has no narration"]
+        );
+    }
+
+    #[test]
+    fn a_call_to_action_in_a_scene_is_rejected_but_not_in_the_outro() {
+        let p = real_pack();
+        let mut s = scenario(&["a", "Please Subscribe now", "c"]);
+        assert!(p.validate_scenario(&s).unwrap_err()[0].contains("scene 2"));
+        s = scenario(&["a", "b", "c"]);
+        s["outro"] = json!({"narration": "Like and subscribe!"});
+        assert!(p.validate_scenario(&s).is_ok());
+    }
+
+    #[test]
+    fn verified_steps_need_two_real_steps() {
+        let p = real_pack();
+        let mut s = scenario(&["a", "b", "c"]);
+        s["verified_steps"] = json!({"steps": ["one", "  "]});
+        assert!(p.validate_scenario(&s).unwrap_err()[0].contains("steps"));
+        s["verified_steps"] = json!({"steps": ["one", "two"]});
+        assert!(p.validate_scenario(&s).is_ok());
+    }
+}

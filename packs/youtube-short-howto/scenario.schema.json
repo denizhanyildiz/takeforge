@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "takeforge://packs/youtube-short-howto/scenario",
+  "title": "Scenario written by the model",
+  "description": "Ported from the shorts pipeline (models.py). Extra keys are allowed. Counts and the call-to-action rule are checked by the pack's [scenario] settings.",
+  "type": "object",
+  "required": ["scenes"],
+  "properties": {
+    "topic": { "type": "string" },
+    "title": { "type": "string" },
+    "title_hashtags": { "type": "array", "items": { "type": "string" } },
+    "description": { "type": "string" },
+    "hashtags": { "type": "array", "items": { "type": "string" } },
+    "thumbnail_hook": { "type": "array", "items": { "type": "string" } },
+    "verified_steps": {
+      "type": "object",
+      "required": ["steps"],
+      "properties": {
+        "method": { "type": "string" },
+        "steps": { "type": "array", "minItems": 2, "items": { "type": "string" } },
+        "tip": { "type": "string" },
+        "changes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "review_changes": { "type": "array", "items": { "type": "string" } },
+    "visual_bible": { "type": "object" },
+    "scenes": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["narration"],
+        "properties": { "narration": { "type": "string" }, "veo_prompt": { "type": "string" } }
+      }
+    },
+    "outro": {
+      "type": "object",
+      "properties": { "narration": { "type": "string" }, "veo_prompt": { "type": "string" } }
+    }
+  }
+}
