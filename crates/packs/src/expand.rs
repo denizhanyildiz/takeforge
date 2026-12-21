@@ -57,7 +57,7 @@ struct Patterns {
     camera_words: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 struct Text {
     header_scene: String,
     header_one: String,
@@ -76,7 +76,7 @@ struct Text {
     scene_label: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 struct BriefText {
     intro: String,
     method: String,
@@ -89,8 +89,17 @@ struct BriefText {
     prompt_line: String,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+struct OutroText {
+    require: String,
+    fallback_narration: String,
+    fallback_veo: String,
+    strip_prefix: String,
+}
+
 #[derive(Deserialize)]
 struct File {
+    outro: OutroText,
     channel: Channel,
     patterns: Patterns,
     text: Text,
@@ -113,11 +122,14 @@ pub struct Clip {
 }
 
 /// The compiled expanders of one pack.
+#[derive(Clone)]
 pub struct Expander {
     /// The channel defaults; replace with the project's own settings when they exist.
     pub channel: Channel,
     text: Text,
     brief: BriefText,
+    outro: OutroText,
+    outro_require: Regex,
     has_hands: Regex,
     no_hands: Regex,
     camera_words: Regex,
@@ -141,6 +153,8 @@ impl Expander {
             has_hands: ci(&f.patterns.has_hands)?,
             no_hands: ci(&f.patterns.no_hands)?,
             camera_words: ci(&f.patterns.camera_words)?,
+            outro_require: ci(&f.outro.require)?,
+            outro: f.outro,
             channel: f.channel,
             text: f.text,
             brief: f.brief,
@@ -287,6 +301,46 @@ impl Expander {
             c.physics,
             self.text.tail.replace("{aspect}", &c.aspect),
         )
+    }
+
+    /// The "like and subscribe" scene that ends every video, themed to the topic: the scenario's
+    /// own outro, or a safe default when it is missing or does not ask to subscribe.
+    pub fn outro(&self, data: &Value, topic: &str) -> Value {
+        let o = data
+            .get("outro")
+            .filter(|o| o.as_object().is_some_and(|m| !m.is_empty()));
+        // Python `a or b`: the first non-empty text wins, then it is trimmed.
+        let raw = |v: Option<&Value>, k: &str| v.and_then(|v| field(v, k)).map(str::to_owned);
+        let mut narration = raw(o, "narration").unwrap_or_default().trim().to_owned();
+        let mut veo = raw(o, "veo_prompt")
+            .or_else(|| raw(o, "image_prompt"))
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
+        let lower = topic.to_lowercase();
+        let subject = lower
+            .strip_prefix(self.outro.strip_prefix.as_str())
+            .unwrap_or(&lower);
+        if narration.is_empty() || !self.outro_require.is_match(&narration) {
+            narration = self.outro.fallback_narration.replace("{topic}", subject);
+        }
+        if veo.is_empty() {
+            let last = data
+                .get("scenes")
+                .and_then(Value::as_array)
+                .and_then(|s| s.last());
+            veo = raw(last, "veo_prompt")
+                .or_else(|| raw(last, "image_prompt"))
+                .unwrap_or_else(|| self.outro.fallback_veo.replace("{topic}", topic));
+        }
+        let mut res =
+            serde_json::json!({"narration": narration, "veo_prompt": veo, "_outro": true});
+        for k in ["clip_start", "clip_speed"] {
+            if let Some(v) = o.and_then(|o| o.get(k)).filter(|v| !v.is_null()) {
+                res[k] = v.clone();
+            }
+        }
+        res
     }
 
     /// The clip length to request: the nearest supported length at or above the narration.
@@ -551,6 +605,14 @@ mod tests {
                 })
                 .collect();
             assert_eq!(Value::Array(got), b["clips"]);
+        }
+    }
+
+    #[test]
+    fn outros_equal_the_legacy_ones() {
+        let e = expander();
+        for o in golden()["outros"].as_array().unwrap() {
+            assert_eq!(e.outro(&o[0], o[1].as_str().unwrap()), o[2], "{o}");
         }
     }
 

@@ -12,6 +12,7 @@ Product knowledge as data (ADR-0004). One folder per content type.
 | `slop.toml` | anti-slop rules: hype removal, banned AI-tell phrases, thresholds, messages |
 | `casting.toml` | casting: categories (words, attributes to decide, `ask_always` for living beings), ignored words, the channel's default presenter hands |
 | `expand.toml` | expanders: the channel's defaults (style, physics, hands, set, camera, framing, clip lengths) and every sentence code adds around a scene, plus the brief text |
+| `review.schema.json`, `verify.schema.json` | the shape of the reviewer's patches and the accuracy verdict |
 | `veo_lint.toml` | video-prompt realism lint: patterns, word limit, messages |
 
 Changing a pack bumps its `version`. The loader also hashes every file into `Pack::cache_version()`, so a forgotten bump still never reuses a reply built from older rules.

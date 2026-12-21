@@ -39,6 +39,13 @@ outro_label = "OUTRO (like & subscribe)"
 hook_label = "HOOK"
 scene_label = "step/scene {index}"''')
 T.append("")
+T.append("""[outro]
+# Used when the scenario's outro is missing or does not ask to subscribe (legacy render.build_outro).
+require = "subscrib"
+fallback_narration = "Hope that helps with {topic}. Like and subscribe for more kitchen basics."
+fallback_veo = "the finished result of {topic}, presented neatly on a table, slow gentle push-in"
+strip_prefix = "how to "
+""")
 T.append("[brief]")
 T.append("intro = " + L("""# Production brief — {title}
 

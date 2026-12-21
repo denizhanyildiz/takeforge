@@ -1058,5 +1058,105 @@
    }
   ],
   "summary": "- Peel it  (topic: How to peel)\n- Boil an egg\n- x\n- y"
- }
+ },
+ "outros": [
+  [
+   {
+    "outro": {
+     "narration": "Thanks! Like and SUBSCRIBE for more.",
+     "veo_prompt": " One hand waves. ",
+     "clip_start": 1.5,
+     "clip_speed": null
+    }
+   },
+   "How to peel a pomegranate",
+   {
+    "narration": "Thanks! Like and SUBSCRIBE for more.",
+    "veo_prompt": "One hand waves.",
+    "_outro": true,
+    "clip_start": 1.5
+   }
+  ],
+  [
+   {
+    "outro": {
+     "narration": "Bye now.",
+     "image_prompt": "A wave."
+    },
+    "scenes": [
+     {
+      "veo_prompt": "last prompt"
+     }
+    ]
+   },
+   "How to Boil Eggs",
+   {
+    "narration": "Hope that helps with boil eggs. Like and subscribe for more kitchen basics.",
+    "veo_prompt": "A wave.",
+    "_outro": true
+   }
+  ],
+  [
+   {
+    "scenes": [
+     {
+      "veo_prompt": "",
+      "image_prompt": "old image prompt"
+     }
+    ]
+   },
+   "Peel a tomato",
+   {
+    "narration": "Hope that helps with peel a tomato. Like and subscribe for more kitchen basics.",
+    "veo_prompt": "old image prompt",
+    "_outro": true
+   }
+  ],
+  [
+   {
+    "scenes": [
+     {
+      "narration": "x"
+     }
+    ],
+    "outro": {}
+   },
+   "How to",
+   {
+    "narration": "Hope that helps with how to. Like and subscribe for more kitchen basics.",
+    "veo_prompt": "the finished result of How to, presented neatly on a table, slow gentle push-in",
+    "_outro": true
+   }
+  ],
+  [
+   {},
+   "Slice bread",
+   {
+    "narration": "Hope that helps with slice bread. Like and subscribe for more kitchen basics.",
+    "veo_prompt": "the finished result of Slice bread, presented neatly on a table, slow gentle push-in",
+    "_outro": true
+   }
+  ],
+  [
+   {
+    "outro": {
+     "narration": "  ",
+     "veo_prompt": "   ",
+     "clip_speed": 1.2
+    },
+    "scenes": [
+     {
+      "veo_prompt": " p "
+     }
+    ]
+   },
+   "how to fold a shirt",
+   {
+    "narration": "Hope that helps with fold a shirt. Like and subscribe for more kitchen basics.",
+    "veo_prompt": " p ",
+    "_outro": true,
+    "clip_speed": 1.2
+   }
+  ]
+ ]
 }

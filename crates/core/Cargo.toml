@@ -12,8 +12,10 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 takeforge-store.workspace = true
+takeforge-packs.workspace = true
 takeforge-providers.workspace = true
 thiserror.workspace = true
+toml.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 
 [dev-dependencies]

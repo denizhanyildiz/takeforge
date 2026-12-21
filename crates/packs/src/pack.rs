@@ -66,19 +66,35 @@ struct Manifest {
     version: String,
     scene_schema: String,
     scenario_schema: String,
+    review_schema: String,
+    verify_schema: String,
     risk_guards: String,
     slop: String,
     veo_lint: String,
     casting: String,
     expand: String,
     prompts: Prompts,
+    limits: Limits,
     scenario: ScenarioRules,
 }
 
 #[derive(Deserialize)]
 struct Prompts {
     scenario: Vec<String>,
+    review: Vec<String>,
+    verify: Vec<String>,
     veo: Vec<String>,
+}
+
+/// Hard output caps per model step, in tokens.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct Limits {
+    /// Writing the scenario.
+    pub draft: u32,
+    /// Reviewer patches.
+    pub review: u32,
+    /// Accuracy verdict.
+    pub verify: u32,
 }
 
 #[derive(Deserialize)]
@@ -98,6 +114,12 @@ pub struct Pack {
     pub scene_schema: Value,
     /// JSON Schema of the whole scenario.
     pub scenario_schema: Value,
+    /// JSON Schema of the reviewer's patches.
+    pub review_schema: Value,
+    /// JSON Schema of the accuracy verdict.
+    pub verify_schema: Value,
+    /// Output caps per model step.
+    pub limits: Limits,
     /// Risk guards for video prompts.
     pub guards: GuardCatalog,
     /// Anti-slop and video-prompt lint rules.
@@ -107,6 +129,8 @@ pub struct Pack {
     /// Expanders: the text code adds around a compact scene, and the brief.
     pub expand: Expander,
     scenario_prompt: String,
+    review_prompt: String,
+    verify_prompt: String,
     veo_prompt: String,
     min_scenes: usize,
     min_steps: usize,
@@ -138,6 +162,8 @@ impl Pack {
         };
         let scene_schema = json(&m.scene_schema, read(&m.scene_schema)?)?;
         let scenario_schema = json(&m.scenario_schema, read(&m.scenario_schema)?)?;
+        let review_schema = json(&m.review_schema, read(&m.review_schema)?)?;
+        let verify_schema = json(&m.verify_schema, read(&m.verify_schema)?)?;
         let guards = GuardCatalog::from_toml(&read(&m.risk_guards)?)?;
         let lint = Lint::from_toml(&read(&m.slop)?, &read(&m.veo_lint)?)?;
         let casting = Casting::from_toml(&read(&m.casting)?)?;
@@ -151,17 +177,24 @@ impl Pack {
         };
         let scenario_prompt = join(&m.prompts.scenario)?;
         let veo_prompt = join(&m.prompts.veo)?;
+        let review_prompt = join(&m.prompts.review)?;
+        let verify_prompt = join(&m.prompts.verify)?;
         let cta = Regex::new(&format!("(?i){}", m.scenario.cta_pattern))?;
         Ok(Self {
             id: m.id,
             version: m.version,
             scene_schema,
             scenario_schema,
+            review_schema,
+            verify_schema,
+            limits: m.limits,
             guards,
             lint,
             casting,
             expand,
             scenario_prompt,
+            review_prompt,
+            verify_prompt,
             veo_prompt,
             min_scenes: m.scenario.min_scenes,
             min_steps: m.scenario.min_steps,
@@ -173,6 +206,16 @@ impl Pack {
     /// The rules the writer follows for a scenario (the legacy `SCENARIO_GUIDE`).
     pub fn scenario_prompt(&self) -> &str {
         &self.scenario_prompt
+    }
+
+    /// The reviewer's instructions (head, accuracy and voice rules).
+    pub fn review_prompt(&self) -> &str {
+        &self.review_prompt
+    }
+
+    /// The accuracy checker's instructions.
+    pub fn verify_prompt(&self) -> &str {
+        &self.verify_prompt
     }
 
     /// The video-prompt guide (the legacy `VEO_PROMPT_GUIDE`).
@@ -277,7 +320,7 @@ mod tests {
         let after = Pack::load(&tmp).unwrap().cache_version();
         std::fs::remove_dir_all(&tmp).unwrap();
         assert_ne!(before, after);
-        assert!(before.starts_with("youtube-short-howto@0.5.0:"));
+        assert!(before.starts_with("youtube-short-howto@0.6.0:"));
     }
 
     fn walk(dir: &Path) -> Vec<PathBuf> {
