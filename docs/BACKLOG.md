@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00073** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00075** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
@@ -242,6 +242,7 @@ Rules for every M2 item:
 | TF-00057 | `providers`: Gemini adapter (`generateContent`, response schema, implicit caching; the free-tier data note shown where the key is set). | Same contract tests pass; released. |
 | TF-00058 | `providers`: manual hand-off adapter — `complete()` waits for the user's paste (the existing Copy / Paste flow, any step), validated against the step's schema. | A step runs through hand-off and rejects a reply that does not fit the schema; released. |
 | TF-00059 | `core`: cached, budgeted provider layer — response cache keyed by hash(model, pack version, inputs), ledger rows per call, per-step `max_tokens`, per-run budget that stops the run. | A repeated step costs 0 tokens; exceeding a budget stops with a plain message; released. |
+| TF-00074 | `providers` / `desktop`: close the M2 open checks — first live OpenAI, Anthropic and Gemini calls (needs the user's keys); confirm Gemini `responseJsonSchema` and `x-goog-api-key` header auth; wire the API-key Test button to `list_models`; exercise the Settings screens in the real app window. | Each check recorded as passed or filed as a `[release]` bug; released. |
 | TF-00060 | `packs`: rules, scenario schema and prompt builder ported (`prompts.py`, `models.py`) into `packs/youtube-short-howto` and the loader, with versioning that invalidates the cache. | The built prompt equals the legacy `scenario_prompt` on the golden fixtures; a pack change bumps the version; released. |
 | TF-00061 | `packs`: deterministic lint ported to Rust — AI-slop findings, hype sanitising, Veo realism and prompt lint (`slop.py`, `realism.py`, `script.lint_veo_prompt`). | Findings equal the legacy ones on the golden fixtures; released. |
 | TF-00062 | `packs`: casting ported — entities, cast list, status, questions (`casting.py`) and the channel's hands default. | Cast list and status equal the legacy ones; a person or animal is never decided silently (test); released. |
