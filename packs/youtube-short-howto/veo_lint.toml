@@ -1,0 +1,36 @@
+# Video-prompt realism lint (ported from `script.lint_veo_prompt` and `realism.lint_risks`).
+# Patterns are case-insensitive. The combination logic lives in code; wording and numbers live here.
+max_words = 70
+
+[patterns]
+simultaneous = '''\b(while|as (?:it|they|the)|at the same time|simultaneously)\b'''
+then = '''\bthen\b'''
+abstract_verb = '''\b(slid(?:e|es|ing)|fold(?:s|ing)? in|tuck(?:s|ing)?|work(?:s|ing)? (?:it|the)|morph\w*|transform\w*|turn(?:s|ing)? into|magically|holding back|hold(?:s|ing)? back)\b'''
+uncounted_hands = '''(?<!one )(?<!two )(?<!a )(?<!both )(?<!no )\bhands\b'''
+print_prop = '''\b(carton|bottle|box|package|packet|can|tin|bag|label|jar)\b'''
+plain = '''\b(plain|unlabeled|unlabelled|blank)\b'''
+utensil = '''\b(spoon|knife|fork|whisk|spatula|ladle|chopsticks?|tongs)\b'''
+pour = '''\bpour\w*\b'''
+pronoun_start = '''^\s*(it|they|this|that)\b'''
+no_hands = '''\bno hands\b'''
+one_hand = '''\bone hand\b'''
+other_hand = '''\b(other hand|second hand|free hand|both hands|two hands|out of frame|left hand|right hand)\b'''
+food_task = '''\b(slic\w*|cut\w*|chop\w*|scor\w*|peel\w*|crack\w*|hold\w*)\b'''
+static_subject = '''\b(sits?|stands?|rests?|lies?)\b'''
+any_hands = '''\bhands?\b'''
+end_state = '''\b(ends?|ending|by the end|stops?|finish\w*)\b'''
+
+[messages]
+empty = "empty veo_prompt"
+too_long = "over ~70 words; models drop details - keep one action, 2-3 sentences"
+simultaneous = "simultaneous actions ('while'/'as'); show one action per clip"
+many_then = "more than one 'then'; split the motion or show only the key moment"
+abstract_verb = "abstract/risky verb '{match}'; use a concrete physical verb"
+uncounted_hands = "'hands' without a count; say 'one hand' or 'two hands'"
+utensil_pour = "a utensil and a pour in the same clip; utensils tend to clip through glass"
+print_prop = "'{match}' without 'plain unlabeled'; risks garbled AI text"
+pronoun_start = "starts with a pronoun; name the subject explicitly"
+free_hand = "'one hand' does a hand task but the other hand is not described; say what it does (e.g. 'the other hand steadies the tomato') or 'the other hand stays out of frame' - otherwise the model invents a second person"
+static_no_hands = "static subject without 'No hands.'; add it so the model does not add a person"
+no_end_state = "no end state; say what the frame shows when the clip stops ('The clip ends with...')"
+no_setting = "visual_bible has no 'setting'; the channel default set (settings.json set_description) will be used - add one that matches this video's props."

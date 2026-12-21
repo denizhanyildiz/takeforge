@@ -9,7 +9,9 @@
 //! **Never:** calls a model or hard-codes a rule that belongs in a pack file.
 
 pub mod guards;
+pub mod lint;
 pub mod pack;
 
 pub use guards::{GuardCatalog, GuardError, RiskGuard};
+pub use lint::{Finding, Lint, LintError, Severity};
 pub use pack::{Pack, PackError};

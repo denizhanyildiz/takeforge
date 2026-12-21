@@ -17,6 +17,7 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 use crate::guards::{GuardCatalog, GuardError};
+use crate::lint::{Lint, LintError};
 
 /// Errors loading or using a pack.
 #[derive(Debug, Error)]
@@ -43,6 +44,9 @@ pub enum PackError {
     /// `risk_guards.toml` is invalid.
     #[error(transparent)]
     Guards(#[from] GuardError),
+    /// `slop.toml` or `veo_lint.toml` is invalid.
+    #[error(transparent)]
+    Lint(#[from] LintError),
     /// The call-to-action pattern is not a regex.
     #[error("invalid cta_pattern: {0}")]
     Pattern(#[from] regex::Error),
@@ -55,6 +59,8 @@ struct Manifest {
     scene_schema: String,
     scenario_schema: String,
     risk_guards: String,
+    slop: String,
+    veo_lint: String,
     prompts: Prompts,
     scenario: ScenarioRules,
 }
@@ -73,7 +79,6 @@ struct ScenarioRules {
 }
 
 /// A loaded pack.
-#[derive(Debug)]
 pub struct Pack {
     /// Pack id, e.g. `youtube-short-howto`.
     pub id: String,
@@ -85,6 +90,8 @@ pub struct Pack {
     pub scenario_schema: Value,
     /// Risk guards for video prompts.
     pub guards: GuardCatalog,
+    /// Anti-slop and video-prompt lint rules.
+    pub lint: Lint,
     scenario_prompt: String,
     veo_prompt: String,
     min_scenes: usize,
@@ -118,6 +125,7 @@ impl Pack {
         let scene_schema = json(&m.scene_schema, read(&m.scene_schema)?)?;
         let scenario_schema = json(&m.scenario_schema, read(&m.scenario_schema)?)?;
         let guards = GuardCatalog::from_toml(&read(&m.risk_guards)?)?;
+        let lint = Lint::from_toml(&read(&m.slop)?, &read(&m.veo_lint)?)?;
         let mut join = |files: &[String]| -> Result<String, PackError> {
             let parts = files
                 .iter()
@@ -134,6 +142,7 @@ impl Pack {
             scene_schema,
             scenario_schema,
             guards,
+            lint,
             scenario_prompt,
             veo_prompt,
             min_scenes: m.scenario.min_scenes,
@@ -250,7 +259,7 @@ mod tests {
         let after = Pack::load(&tmp).unwrap().cache_version();
         std::fs::remove_dir_all(&tmp).unwrap();
         assert_ne!(before, after);
-        assert!(before.starts_with("youtube-short-howto@0.2.0:"));
+        assert!(before.starts_with("youtube-short-howto@0.3.0:"));
     }
 
     fn walk(dir: &Path) -> Vec<PathBuf> {
@@ -268,6 +277,21 @@ mod tests {
 
     fn scenario(narrations: &[&str]) -> Value {
         json!({"scenes": narrations.iter().map(|n| json!({"narration": n})).collect::<Vec<_>>()})
+    }
+
+    #[test]
+    fn risk_guards_equal_the_legacy_sentences() {
+        let g: Value = serde_json::from_str(include_str!("../tests/golden/lint.json")).unwrap();
+        let pack = real_pack();
+        for pair in g["guards"].as_array().unwrap() {
+            let prompt = pair[0].as_str().unwrap();
+            let shows_hands = !prompt.to_lowercase().contains("no hands");
+            assert_eq!(
+                json!(pack.guards.sentences_for(prompt, shows_hands)),
+                pair[1],
+                "{prompt}"
+            );
+        }
     }
 
     #[test]

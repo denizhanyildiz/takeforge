@@ -9,7 +9,9 @@ Product knowledge as data (ADR-0004). One folder per content type.
 | `scenario.schema.json` | the whole scenario; counts and the call-to-action rule are `[scenario]` in `pack.toml` |
 | `scene.schema.json` | the compact JSON the model must return |
 | `risk_guards.toml` | trigger → guard sentences appended by code |
+| `slop.toml` | anti-slop rules: hype removal, banned AI-tell phrases, thresholds, messages |
+| `veo_lint.toml` | video-prompt realism lint: patterns, word limit, messages |
 
 Changing a pack bumps its `version`. The loader also hashes every file into `Pack::cache_version()`, so a forgotten bump still never reuses a reply built from older rules.
 
-`rules/voice.md` lists the banned AI-tell phrases as text copied from the legacy `slop.py` catalog; TF-00061 moves that catalog to code and must regenerate this list.
+`rules/voice.md` ends with the banned AI-tell list generated from `slop.toml`; a test fails when the two differ, so change `slop.toml` first and copy `Lint::banned_phrases_text()` into `voice.md`.
