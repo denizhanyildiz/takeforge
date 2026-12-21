@@ -81,7 +81,7 @@ impl Metered {
         step_id: &str,
         max_tokens: u32,
         mut req: ChatRequest,
-        usable: &dyn Fn(&str) -> bool,
+        usable: &(dyn Fn(&str) -> bool + Sync),
     ) -> Result<ChatResponse, StepError> {
         req.max_output_tokens = req.max_output_tokens.min(max_tokens);
         let key = self.cache_key(provider.id(), &req);
