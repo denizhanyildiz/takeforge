@@ -124,7 +124,7 @@ pub fn summarize(dir: &Path, clip_dir: &str) -> Option<JobSummary> {
     let written = !scenes.is_empty() && scenes.iter().all(|s| !text_of(s, "narration").is_empty());
     // The legacy gate is `if not data.get("casting_confirmed")`: mirror Python truthiness.
     // The "every visible entity described" half of that gate is kept true by the app itself:
-    // `shorts.save_scenario` clears the approval and `shorts.save_cast` sets it only when
+    // `save_scenario` clears the approval and `save_cast` sets it only when
     // nothing is undescribed. Re-implementing the entity lexicon here would drift from
     // `casting.py`; `prepare` re-checks the full gate before it runs.
     let cast_ok = scenario.get("casting_confirmed").is_some_and(truthy);

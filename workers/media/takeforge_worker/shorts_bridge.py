@@ -15,7 +15,6 @@ Cancelling a long step = the host terminates the worker; every legacy step is re
 
 from __future__ import annotations
 
-import difflib
 import importlib
 import itertools
 import json
@@ -31,30 +30,6 @@ from pathlib import Path
 from typing import Any
 
 from .rpc import Server
-
-#: Similarity (0..1) at or above which a new topic counts as a duplicate of a produced one.
-DUPLICATE_THRESHOLD = 0.8
-
-#: Legacy rule blocks (``shorts.prompts``) for the hand-off prompt, in reading order. Blocks that
-#: another block already embeds (SCENARIO_GUIDE contains ACCURACY/VOICE, VEO_PROMPT_GUIDE contains
-#: REALISM) are skipped so the chat model reads every rule exactly once.
-PROMPT_BLOCKS = (
-    "SCENARIO_GUIDE",
-    "ACCURACY_RULES",
-    "VOICE_RULES",
-    "VEO_PROMPT_GUIDE",
-    "REALISM_RULES",
-)
-
-#: Upper bound on pasted scenario text; a real scenario is a few kilobytes.
-MAX_SCENARIO_CHARS = 200_000
-
-#: Entity name ``casting.cast_list`` uses for the channel-wide presenter hands. An edited answer
-#: becomes a per-video ``visual_bible["hands"]`` override; the unchanged default is not copied.
-HANDS_DEFAULT_ENTITY = "hands (channel default)"
-
-#: Upper bound on one cast answer (a look is a sentence or two).
-MAX_ANSWER_CHARS = 2_000
 
 #: Sidecar written by ``prepare``: the lines that were read aloud, so ``narration`` can tell
 #: whether the words changed since (a re-saved cast changes the file, not the words).
@@ -95,7 +70,6 @@ IMPORT_JOURNAL = ".importing.json"
 #: Loudness samples returned for the narration waveform (the UI resamples them to its width).
 PEAK_COUNT = 600
 
-_FENCE = re.compile(r"```[ \t]*(?:json|JSON)?[ \t]*\r?\n(.*?)```", re.S)
 
 
 class BridgeError(RuntimeError):
@@ -105,79 +79,12 @@ class BridgeError(RuntimeError):
     public = True
 
 
-def similar_topics(topic: str, produced: list[dict[str, Any]], limit: int = 3) -> list[dict]:
-    """Rank produced videos by similarity to ``topic`` (case/space-insensitive, best first)."""
-
-    def norm(text: str) -> str:
-        words = text.lower().replace("how to", " ").split()
-        return " ".join(words)
-
-    wanted = norm(topic)
-    scored = []
-    for item in produced:
-        candidates = [item.get("topic") or "", item.get("title") or ""]
-        score = max(difflib.SequenceMatcher(None, wanted, norm(c)).ratio() for c in candidates)
-        scored.append({**item, "score": round(score, 3)})
-    scored.sort(key=lambda r: r["score"], reverse=True)
-    return scored[:limit]
 
 
-#: Below this similarity the pasted scenario is probably about another subject (warn only).
-TOPIC_MISMATCH_BELOW = 0.5
 
 
-def topic_mismatch(job_topic: str, pasted: dict[str, Any]) -> str | None:
-    """A warning when the pasted scenario's topic/title look unrelated to the job topic.
-
-    Never blocks: the job topic is kept either way, the user just gets a heads-up that the chat
-    may have answered a different question.
-    """
-    if not job_topic.strip():
-        return None
-    candidates = [str(pasted.get(k) or "") for k in ("topic", "title")]
-    candidates = [c for c in candidates if c.strip() and c.strip() != "How to ..."]
-    if not candidates:
-        return None
-    best = similar_topics(job_topic, [{"topic": c} for c in candidates], limit=1)[0]
-    if best["score"] >= TOPIC_MISMATCH_BELOW:
-        return None
-    return (
-        f"Heads-up: the pasted scenario looks like it is about “{best['topic']}”, but this video "
-        f"is “{job_topic}”. It was saved anyway — check it is the right reply."
-    )
 
 
-def extract_scenario_json(text: str) -> dict[str, Any]:
-    """Parse a scenario pasted from a chat reply.
-
-    Accepts bare JSON, a fenced ```json block (the first one that parses), or JSON surrounded by
-    a short chat preamble (first ``{`` to last ``}``). Raises :class:`BridgeError` in plain words.
-    """
-    text = (text or "").strip()
-    if not text:
-        raise BridgeError("Paste the JSON reply from your chat first.")
-    if len(text) > MAX_SCENARIO_CHARS:
-        raise BridgeError("That paste is far too long for a scenario; copy only the JSON reply.")
-    candidates = [m.group(1) for m in _FENCE.finditer(text)]
-    candidates.append(text)
-    start, end = text.find("{"), text.rfind("}")
-    if 0 <= start < end:
-        candidates.append(text[start : end + 1])
-    last_error: json.JSONDecodeError | None = None
-    for candidate in candidates:
-        try:
-            data = json.loads(candidate)
-        except json.JSONDecodeError as exc:
-            last_error = last_error or exc
-            continue
-        if isinstance(data, dict):
-            return data
-    if last_error is None:
-        raise BridgeError("The reply must be one JSON object ({ ... }), not a list or text.")
-    raise BridgeError(
-        f"The reply is not valid JSON (line {last_error.lineno}, column {last_error.colno}: "
-        f"{last_error.msg}). Ask the chat to reply with the JSON only, then paste it again."
-    )
 
 
 def scene_prompts(data: dict[str, Any]) -> list[tuple[str, str]]:
@@ -190,22 +97,8 @@ def scene_prompts(data: dict[str, Any]) -> list[tuple[str, str]]:
     return items
 
 
-def _entity_word(word: str) -> re.Pattern[str]:
-    """Whole-word match with a plural, the way ``casting`` recognises an entity in a prompt."""
-    return re.compile(rf"\b{re.escape(word)}(?:e?s)?\b", re.I)
 
 
-def describe_validation_error(exc: Exception) -> str:
-    """Turn a pydantic ``ValidationError`` (or plain ``ValueError``) into one readable line."""
-    errors = getattr(exc, "errors", None)
-    if not callable(errors):
-        return str(exc)
-    parts = []
-    for err in errors():
-        where = ".".join(str(p) for p in err.get("loc", ())) or "scenario"
-        msg = str(err.get("msg", "invalid")).removeprefix("Value error, ")
-        parts.append(f"{where}: {msg}")
-    return "; ".join(parts) or str(exc)
 
 
 def scene_durations(timing: Any) -> list[float]:
@@ -420,14 +313,7 @@ class ShortsBridge:
         for name in (
             "health",
             "topics",
-            "duplicates",
-            "new_job",
-            "scenario_prompt",
-            "save_scenario",
-            "saved_scenario",
             "check",
-            "cast",
-            "save_cast",
             "prepare",
             "narration",
             "brief",
@@ -509,17 +395,6 @@ class ShortsBridge:
         ]
         return findings, realism
 
-    @staticmethod
-    def _write_scenario(job: Path, scenario: dict[str, Any]) -> None:
-        """Keep the current file as ``scenario.prev.json``, then replace it atomically."""
-        current_file = job / "scenario.json"
-        shutil.copyfile(current_file, job / "scenario.prev.json")
-        tmp = job / "scenario.json.tmp"
-        try:
-            tmp.write_text(json.dumps(scenario, indent=2, ensure_ascii=False), encoding="utf-8")
-            os.replace(tmp, current_file)
-        finally:
-            tmp.unlink(missing_ok=True)  # never leave a half-written temp file behind
 
     def _run_stage(self, job: Path, stage: str, fn: Any, *args: Any, **kwargs: Any) -> Any:
         self.server.notify("progress", {"job": str(job), "stage": stage, "state": "started"})
@@ -576,109 +451,10 @@ class ShortsBridge:
         """Every produced video (topic, title, date)."""
         return self._module("topics").load_topics()
 
-    def duplicates(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Closest produced videos for a topic and whether it is blocked as a duplicate."""
-        if not str(params.get("topic") or "").strip():
-            raise BridgeError("Type a topic first.")
-        topic = str(params["topic"]).strip()
-        matches = similar_topics(topic, self._module("topics").load_topics())
-        blocked = bool(matches) and matches[0]["score"] >= DUPLICATE_THRESHOLD
-        return {"blocked": blocked, "threshold": DUPLICATE_THRESHOLD, "matches": matches}
 
-    def new_job(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Create a job folder with a scenario template; refuses blocked duplicates."""
-        dup = self.duplicates(params)
-        if dup["blocked"] and not params.get("force"):
-            best = dup["matches"][0]
-            raise BridgeError(
-                f"Too similar to an existing video: {best.get('title') or best.get('topic')}."
-            )
-        job = self._module("pipeline").new_job(str(params["topic"]).strip())
-        return {"job": str(job)}
 
-    def scenario_prompt(self, params: dict[str, Any]) -> dict[str, Any]:
-        """The full hand-off prompt for the user's own chat model (screen 2, manual writer)."""
-        job = self._job(params)
-        current = self._read_scenario_file(job)
-        topic = str(current.get("topic") or "").strip()
-        if not topic:
-            raise BridgeError(f"Job folder {job} has no topic in scenario.json.")
-        prompts = self._module("prompts")
-        blocks: list[str] = []
-        for name in PROMPT_BLOCKS:
-            block = getattr(prompts, name, None)
-            if isinstance(block, str) and block.strip() and not any(block in b for b in blocks):
-                blocks.append(block.strip())
-        shape = {
-            "topic": topic,
-            "title": "How to ...",
-            "title_hashtags": ["#shorts", "#..."],
-            "description": "...",
-            "hashtags": ["#shorts", "#howto", "#..."],
-            "thumbnail_hook": ["WORD", "WORD", "WORD"],
-            "verified_steps": {"method": "...", "steps": ["...", "..."], "tip": "..."},
-            "review_changes": ["what you corrected while fact-checking, or nothing"],
-            "visual_bible": {"setting": "...", "<object>": "one fixed description"},
-            "scenes": [
-                {"narration": "hook", "veo_prompt": "..."},
-                {"narration": "one verified step", "veo_prompt": "..."},
-                {"narration": "the useful tip", "veo_prompt": "..."},
-            ],
-            "outro": {"narration": "...", "veo_prompt": "..."},
-        }
-        prompt = "\n\n".join(
-            [
-                "You are writing the scenario for one vertical How-to YouTube Short.",
-                f"Topic: {topic}",
-                *blocks,
-                "Exact JSON shape (keys and types; at least 3 scenes and 2 verified steps; "
-                "every scene needs a non-empty narration; keep the topic exactly as given):",
-                json.dumps(shape, indent=2, ensure_ascii=False),
-                "Reply with the JSON object only: no explanations, no markdown, no comments.",
-            ]
-        )
-        return {"job": str(job), "topic": topic, "prompt": prompt}
 
-    def save_scenario(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Validate a pasted scenario and write it as the job's ``scenario.json``.
 
-        The previous file is kept as ``scenario.prev.json``. The job's topic is kept, and cast
-        approval is reset because a new scenario has a new cast to approve.
-        """
-        job = self._job(params)
-        raw = params.get("scenario")
-        data = raw if isinstance(raw, dict) else extract_scenario_json(str(raw or ""))
-        current = self._read_scenario_file(job)
-        warning = topic_mismatch(str(current.get("topic") or ""), data)
-        data = {**data, "topic": current.get("topic") or data.get("topic") or ""}
-        data.pop("casting_confirmed", None)
-        try:
-            scenario = self._module("script").validate_scenario(data)
-        except ValueError as exc:  # pydantic ValidationError subclasses ValueError
-            raise BridgeError(
-                f"The scenario does not fit the required shape: {describe_validation_error(exc)}"
-            ) from exc
-        self._write_scenario(job, scenario)
-        findings, realism = self._findings(scenario)
-        return {
-            "job": str(job),
-            "scenario": scenario,
-            "slop": findings,
-            "realism": realism,
-            "topic_warning": warning,
-        }
-
-    def saved_scenario(self, params: dict[str, Any]) -> dict[str, Any]:
-        """The scenario already saved for the job, in the shape ``save_scenario`` answers with,
-        so the screen can show it without a paste. ``scenario`` is ``None`` while the job still
-        has only the template (or a file that is not valid yet)."""
-        job = self._job(params)
-        try:
-            scenario = self._scenario(job)
-        except BridgeError:
-            return {"job": str(job), "scenario": None, "slop": [], "realism": []}
-        findings, realism = self._findings(scenario)
-        return {"job": str(job), "scenario": scenario, "slop": findings, "realism": realism}
 
     def check(self, params: dict[str, Any]) -> dict[str, Any]:
         """Quality report: cast status, AI-slop findings and Veo realism risks."""
@@ -695,118 +471,9 @@ class ShortsBridge:
             "realism": realism,
         }
 
-    def cast(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Entities the user must approve (for the cast form) and the current status."""
-        job = self._job(params)
-        data = self._scenario(job)
-        config, casting = self._module("config"), self._module("casting")
-        ok, problems = casting.casting_status(data, config.VEO_HANDS)
-        entities = self._cast_rows(casting, data, config.VEO_HANDS)
-        prompts = scene_prompts(data)
-        for row in entities:
-            row.setdefault("scenes", self._scenes_of(casting, row, prompts))
-        return {"ok": ok, "problems": problems, "entities": entities}
 
-    @staticmethod
-    def _cast_rows(casting: Any, data: dict[str, Any], hands_default: str) -> list[dict[str, Any]]:
-        """The legacy cast list with one hands card.
 
-        A per-video ``visual_bible["hands"]`` override would otherwise appear twice: as the
-        channel-default card and as a plain ``hands`` entry, both writing ``bible["hands"]``.
-        The default card is kept and shows the override as its current look.
-        """
-        rows = list(casting.cast_list(data, hands_default))
-        default = next((r for r in rows if r["entity"] == HANDS_DEFAULT_ENTITY), None)
-        override = next((r for r in rows if r["entity"].lower() == "hands"), None)
-        if default is None or override is None:
-            return rows
-        merged = {**default, "description": override.get("description") or default["description"]}
-        return [merged if r is default else r for r in rows if r is not override]
 
-    @staticmethod
-    def _scenes_of(casting: Any, row: dict[str, Any], prompts: list[tuple[str, str]]) -> list[str]:
-        """Scene labels whose video prompt shows this entity (every scene for the setting)."""
-        if row["category"] == "setting":
-            return [label for label, _ in prompts]
-        if row["entity"] == HANDS_DEFAULT_ENTITY:
-            return [
-                label
-                for label, prompt in prompts
-                if "hands" in casting.entities_in(prompt).values()
-            ]
-        words = list(casting.entities_in(row["entity"])) or [row["entity"]]
-        patterns = [_entity_word(w) for w in words]
-        return [label for label, prompt in prompts if any(p.search(prompt) for p in patterns)]
-
-    def save_cast(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Write the approved looks into ``visual_bible`` and approve the cast.
-
-        ``answers`` maps each entity of :meth:`cast` to its description. Living beings
-        (``ask_always``) must be answered explicitly; an empty answer for an object keeps its
-        current description. ``casting_confirmed`` is set only when the legacy
-        ``casting.uncovered`` reports nothing missing; otherwise nothing is written and the
-        error lists what is still missing.
-        """
-        job = self._job(params)
-        answers = params.get("answers")
-        if not isinstance(answers, dict):
-            raise BridgeError("Missing 'answers' (one description per cast entry).")
-        data = self._scenario(job)
-        config, casting = self._module("config"), self._module("casting")
-        rows = {row["entity"]: row for row in self._cast_rows(casting, data, config.VEO_HANDS)}
-        unknown = sorted(set(answers) - set(rows))
-        if unknown:
-            raise BridgeError(
-                "These are not in this video's cast (re-open the cast form): " + ", ".join(unknown)
-            )
-
-        bible = dict(data.get("visual_bible") or {})
-        must_decide: list[str] = []
-        for entity, row in rows.items():
-            answer = answers.get(entity)
-            if answer is not None and not isinstance(answer, str):
-                raise BridgeError(f"The description of '{entity}' must be text.")
-            text = (answer or "").strip()
-            if len(text) > MAX_ANSWER_CHARS:
-                raise BridgeError(f"The description of '{entity}' is too long; keep it short.")
-            if not text:
-                if row.get("ask_always") and entity != HANDS_DEFAULT_ENTITY:
-                    must_decide.append(entity)
-                continue
-            if entity == HANDS_DEFAULT_ENTITY:
-                if text != (row.get("description") or "").strip():
-                    bible["hands"] = text
-                continue
-            # The legacy cast list lowercases names ("Setting" → "setting"): write the look back
-            # under the key the scenario already uses instead of adding a second one.
-            key = next((k for k in bible if k.lower() == entity.lower()), entity)
-            bible[key] = text
-        if must_decide:
-            raise BridgeError(
-                "You must decide how these look (people and animals are never chosen for you): "
-                + ", ".join(must_decide)
-            )
-
-        updated = {**data, "visual_bible": bible}
-        missing = casting.uncovered(updated, config.VEO_HANDS)
-        if missing:
-            raise BridgeError(
-                "Still missing a description: "
-                + ", ".join(
-                    f"{word} ({info['category']}, {', '.join(info['scenes'])})"
-                    for word, info in missing.items()
-                )
-            )
-        updated["casting_confirmed"] = True
-        try:
-            scenario = self._module("script").validate_scenario(updated)
-        except ValueError as exc:
-            raise BridgeError(
-                f"The cast could not be saved: {describe_validation_error(exc)}"
-            ) from exc
-        self._write_scenario(job, scenario)
-        ok, problems = casting.casting_status(scenario, config.VEO_HANDS)
-        return {"job": str(job), "ok": ok, "problems": problems, "visual_bible": bible}
 
     # ---- heavy methods ---------------------------------------------------
     def prepare(self, params: dict[str, Any]) -> dict[str, Any]:

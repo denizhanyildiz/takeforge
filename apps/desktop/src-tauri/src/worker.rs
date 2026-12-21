@@ -32,14 +32,7 @@ const IDLE_TIMEOUT_SECS: u32 = 60;
 
 /// Methods with side effects (they create or write files, or run long media jobs). They are
 /// never resent automatically: if the worker dies after reading one, it may already have acted.
-const NON_IDEMPOTENT: &[&str] = &[
-    "shorts.new_job",
-    "shorts.save_scenario",
-    "shorts.save_cast",
-    "shorts.add_clip",
-    "shorts.prepare",
-    "shorts.assemble",
-];
+const NON_IDEMPOTENT: &[&str] = &["shorts.add_clip", "shorts.prepare", "shorts.assemble"];
 
 /// Long media steps that `Worker::cancel` may stop. Light calls are never cancelled.
 const CANCELLABLE: &[&str] = &[
@@ -420,7 +413,6 @@ mod tests {
         assert!(!safe_to_resend("shorts.save_anything_new"));
         assert!(safe_to_resend("ping"));
         assert!(safe_to_resend("shorts.check"));
-        assert!(safe_to_resend("shorts.duplicates"));
     }
 
     #[tokio::test]
