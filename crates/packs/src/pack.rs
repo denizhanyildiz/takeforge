@@ -208,6 +208,42 @@ impl Pack {
         &self.scenario_prompt
     }
 
+    /// The whole prompt a person pastes into their own chat app: the rules, the exact shape and
+    /// "JSON only". Same wording as the legacy bridge's `scenario_prompt`, but built from the pack.
+    pub fn handoff_prompt(&self, topic: &str) -> String {
+        let shape = serde_json::json!({
+            "topic": topic,
+            "title": "How to ...",
+            "title_hashtags": ["#shorts", "#..."],
+            "description": "...",
+            "hashtags": ["#shorts", "#howto", "#..."],
+            "thumbnail_hook": ["WORD", "WORD", "WORD"],
+            "verified_steps": {"method": "...", "steps": ["...", "..."], "tip": "..."},
+            "review_changes": ["what you corrected while fact-checking, or nothing"],
+            "visual_bible": {"setting": "...", "<object>": "one fixed description"},
+            "scenes": [
+                {"narration": "hook", "veo_prompt": "..."},
+                {"narration": "one verified step", "veo_prompt": "..."},
+                {"narration": "the useful tip", "veo_prompt": "..."},
+            ],
+            "outro": {"narration": "...", "veo_prompt": "..."},
+        });
+        let shape = serde_json::to_string_pretty(&shape).unwrap_or_default();
+        [
+            "You are writing the scenario for one vertical How-to YouTube Short.".to_owned(),
+            format!("Topic: {topic}"),
+            self.scenario_prompt.trim().to_owned(),
+            self.veo_prompt_guide().trim().to_owned(),
+            format!(
+                "Exact JSON shape (keys and types; at least {} scenes and {} verified steps; every scene needs a non-empty narration; keep the topic exactly as given):",
+                self.min_scenes, self.min_steps
+            ),
+            shape,
+            "Reply with the JSON object only: no explanations, no markdown, no comments.".to_owned(),
+        ]
+        .join("\n\n")
+    }
+
     /// The reviewer's instructions (head, accuracy and voice rules).
     pub fn review_prompt(&self) -> &str {
         &self.review_prompt
@@ -289,6 +325,16 @@ mod tests {
     }
 
     /// Texts produced by running the legacy `shorts.prompts` (tests/golden/*).
+    #[test]
+    fn the_handoff_prompt_has_the_rules_topic_shape_and_json_only() {
+        let p = real_pack().handoff_prompt("How to descale a kettle");
+        assert!(p.contains("Topic: How to descale a kettle"));
+        assert!(p.contains("\"topic\": \"How to descale a kettle\""));
+        assert!(p.contains(real_pack().scenario_prompt().trim()));
+        assert!(p.contains("at least 3 scenes and 2 verified steps"));
+        assert!(p.ends_with("no markdown, no comments."));
+    }
+
     #[test]
     fn prompts_equal_the_legacy_text_byte_for_byte() {
         let p = real_pack();

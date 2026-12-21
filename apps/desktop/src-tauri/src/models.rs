@@ -210,7 +210,7 @@ fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
     std::fs::rename(tmp, path)
 }
 
-fn pack_dir() -> PathBuf {
+pub(crate) fn pack_dir() -> PathBuf {
     // M1 runs from the repository (see `worker_package_dir`); M3 bundles packs as app resources.
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../packs/youtube-short-howto")
 }
