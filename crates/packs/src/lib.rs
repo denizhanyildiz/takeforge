@@ -8,10 +8,12 @@
 //! **Owns:** pack parsing/validation, guard matching, prompt expansion.
 //! **Never:** calls a model or hard-codes a rule that belongs in a pack file.
 
+pub mod casting;
 pub mod guards;
 pub mod lint;
 pub mod pack;
 
+pub use casting::{CastRow, Casting, CastingError, Uncovered};
 pub use guards::{GuardCatalog, GuardError, RiskGuard};
 pub use lint::{Finding, Lint, LintError, Severity};
 pub use pack::{Pack, PackError};

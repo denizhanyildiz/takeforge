@@ -1,0 +1,59 @@
+# Casting: every visible thing gets a fixed look the user approved (ported from shorts/casting.py).
+# A category lists the words that signal it in a prompt and the attributes the user must decide.
+# ask_always = living beings: never let the writer pick silently. Longer words are tried first, so 'paper towel' is not also 'towel'.
+
+# Channel presenter hands used when a video does not describe its own (user decision 2026-12-11).
+default_hands = "the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms"
+
+# Substances and effects that never need casting (the physics and style guards cover them).
+ignore = ["air", "bubbles", "foam", "frame", "juice", "light", "smoke", "steam", "water"]
+
+setting_attributes = ["room", "surfaces and materials", "backdrop", "light direction and time of day"]
+
+[[category]]
+name = "person"
+ask_always = true
+words = ["woman", "man", "person", "people", "child", "kid", "boy", "girl", "baby", "chef", "grandmother", "grandfather", "mother", "father", "teenager", "customer", "friend"]
+attributes = ["age", "gender", "skin tone", "hair colour / length / style", "build", "clothing (type and colour)", "jewellery / accessories", "expression and mood", "is the face shown or kept out of frame"]
+
+[[category]]
+name = "hands"
+ask_always = true
+words = ["hand", "fingers", "fingertips", "thumb", "palm"]
+attributes = ["whose hands (age, gender)", "skin tone", "nails (length, polish)", "rings / watch / jewellery", "sleeves (garment and colour)"]
+
+[[category]]
+name = "animal"
+ask_always = true
+words = ["dog", "puppy", "cat", "kitten", "bird", "parrot", "budgie", "rabbit", "hamster", "guinea pig", "fish", "goldfish", "turtle", "horse", "cow", "goat", "sheep", "duck", "hen", "rooster", "pet"]
+attributes = ["species and breed", "size", "coat / feather colour and pattern", "coat length and texture", "age (young / adult / old)", "collar, harness or accessories", "behaviour and mood"]
+
+[[category]]
+name = "produce"
+ask_always = false
+words = ["apple", "tomato", "pomegranate", "banana", "lemon", "lime", "orange", "avocado", "onion", "garlic", "potato", "carrot", "pepper", "cucumber", "strawberry", "blueberry", "berries", "grape", "pear", "peach", "mango", "pineapple", "watermelon", "melon", "parsley", "basil", "rosemary", "thyme", "mint", "cilantro", "chives", "lettuce", "spinach", "mushroom"]
+attributes = ["variety", "colour", "ripeness", "size", "count", "state (whole / cut / peeled)"]
+
+[[category]]
+name = "food"
+ask_always = false
+words = ["egg", "milk", "coffee", "tea leaves", "butter", "cheese", "bread", "toast", "pancake", "batter", "beef", "patty", "burger", "bun", "oats", "yogurt", "syrup", "flour", "sugar", "honey", "rice", "pasta", "chocolate", "cream", "meat", "chicken breast", "fish fillet", "latte", "seeds", "curds"]
+attributes = ["type / variety", "colour", "texture", "amount or count", "state (raw / cooked / melted...)"]
+
+[[category]]
+name = "vessel"
+ask_always = false
+words = ["jar", "mug", "cup", "teacup", "bowl", "ramekin", "plate", "drinking glass", "teapot", "kettle", "frying pan", "pan", "skillet", "saucepan", "pot", "french press", "pitcher", "bottle", "carton", "tray", "saucer", "container", "measuring cup"]
+attributes = ["material", "colour", "shape", "size", "plain / unlabeled", "state (empty / full / open / closed)"]
+
+[[category]]
+name = "tool"
+ask_always = false
+words = ["butter knife", "paring knife", "knife", "spoon", "fork", "whisk", "spatula", "scissors", "peeler", "ladle", "tongs", "honing rod", "whetstone", "strainer", "scoop", "towel", "paper towel", "cutting board", "board", "infuser", "lid", "plunger", "screwdriver", "rubber band", "brush", "rolling pin", "grater", "bag"]
+attributes = ["material", "colour", "size", "handle colour / finish"]
+
+[[category]]
+name = "appliance"
+ask_always = false
+words = ["microwave", "stove", "stovetop", "oven", "fridge", "refrigerator", "kitchen sink", "toaster", "blender", "burner"]
+attributes = ["colour / finish", "style", "no visible brand"]

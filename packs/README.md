@@ -10,6 +10,7 @@ Product knowledge as data (ADR-0004). One folder per content type.
 | `scene.schema.json` | the compact JSON the model must return |
 | `risk_guards.toml` | trigger → guard sentences appended by code |
 | `slop.toml` | anti-slop rules: hype removal, banned AI-tell phrases, thresholds, messages |
+| `casting.toml` | casting: categories (words, attributes to decide, `ask_always` for living beings), ignored words, the channel's default presenter hands |
 | `veo_lint.toml` | video-prompt realism lint: patterns, word limit, messages |
 
 Changing a pack bumps its `version`. The loader also hashes every file into `Pack::cache_version()`, so a forgotten bump still never reuses a reply built from older rules.
