@@ -1,10 +1,12 @@
 id = "youtube-short-howto"
 name = "YouTube Short — How to"
-version = "0.5.0"
+version = "0.6.0"
 description = "Vertical (9:16) how-to Shorts: verified steps, Kokoro narration, one generated clip per scene."
 language = "en"
 scene_schema = "scene.schema.json"
 scenario_schema = "scenario.schema.json"
+review_schema = "review.schema.json"
+verify_schema = "verify.schema.json"
 risk_guards = "risk_guards.toml"
 slop = "slop.toml"
 veo_lint = "veo_lint.toml"
@@ -15,9 +17,17 @@ expand = "expand.toml"
 # providers can cache it as a prefix (ARCHITECTURE §6).
 [prompts]
 scenario = ["rules/scenario_head.md", "rules/accuracy.md", "rules/voice.md", "rules/scenario_shape.md"]
+review = ["rules/review_head.md", "rules/accuracy.md", "rules/voice.md"]
+verify = ["rules/verify_head.md", "rules/accuracy.md"]
 veo = ["rules/veo_head.md", "rules/realism.md", "rules/shot_spec.md", "rules/veo_bible.md"]
 
 # Checks run on the model's scenario.json after the schema (ported from legacy models.py).
+# Hard output caps per model step (tokens).
+[limits]
+draft = 4000
+review = 1500
+verify = 800
+
 [scenario]
 min_scenes = 3
 min_steps = 2

@@ -29,6 +29,11 @@ impl TokenBudget {
         Self { limit, spent: 0 }
     }
 
+    /// A budget that already has `spent` tokens used (a resumed run).
+    pub fn with_spent(limit: u64, spent: u64) -> Self {
+        Self { limit, spent }
+    }
+
     /// Record a call's usage. The usage is still recorded when it exceeds the limit (the tokens
     /// were spent), and the error tells the caller to stop.
     pub fn charge(&mut self, usage: Usage) -> Result<(), BudgetExceeded> {

@@ -135,6 +135,10 @@ fn strip_fence(s: &str) -> String {
 /// `properties`, `required`, `additionalProperties: false`, `items`, `minItems`, `maxItems`.
 // shortcut: other keywords (oneOf, $ref, pattern, ...) are ignored, so they pass; switch to the
 // `jsonschema` crate when a pack schema needs them.
+pub fn validate_schema(schema: &Value, v: &Value) -> Result<(), String> {
+    check(schema, v, "reply")
+}
+
 fn check(schema: &Value, v: &Value, at: &str) -> Result<(), String> {
     if let Some(t) = schema.get("type") {
         let names: Vec<&str> = match t {

@@ -13,6 +13,7 @@ publish = false
 # Internal crates (add an entry when a second crate starts depending on it)
 takeforge-core = { path = "crates/core" }
 takeforge-mcp-host = { path = "crates/mcp-host" }
+takeforge-packs = { path = "crates/packs" }
 takeforge-providers = { path = "crates/providers" }
 takeforge-store = { path = "crates/store" }
 # External (keep features minimal: every feature costs binary size and compile time)

@@ -6,9 +6,13 @@
 //! **Never:** contains provider wire formats (see `takeforge-providers`) or UI code.
 
 pub mod budget;
+pub mod engine;
 pub mod metered;
+pub mod project;
 pub mod scheduler;
 
 pub use budget::{BudgetExceeded, TokenBudget};
+pub use engine::{EngineError, Finished, Outcome, ProviderSet, RunRequest, TextEngine};
 pub use metered::{Metered, StepError};
+pub use project::{Project, ProjectError, ReviewPolicy, Role, Route};
 pub use scheduler::{HeavyJobGuard, HeavyJobKind, HeavyJobLock};

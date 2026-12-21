@@ -6,7 +6,8 @@
 //! messages (the UI turns [`StepError`] into text).
 //! **Invariants:** a cache hit costs 0 tokens and is not charged to the budget; a reply that was
 //! paid for is cached and ledgered even when it pushes the run over budget, so resuming with a
-//! bigger budget is free; replies with tool calls are never cached (tools have side effects).
+//! bigger budget is free; replies with tool calls are never cached (tools have side effects);
+//! a reply the caller calls unusable is never cached (ADR-0011 §2) but is still ledgered.
 
 use std::sync::{Arc, Mutex};
 
@@ -36,7 +37,6 @@ pub enum StepError {
 
 /// One run's gateway to a provider.
 pub struct Metered {
-    provider: Arc<dyn LlmProvider>,
     store: Store,
     run_id: String,
     pack_version: String,
@@ -47,24 +47,25 @@ pub struct Metered {
 
 impl Metered {
     /// A gateway for `run_id`. `pack_version` is part of every cache key, so a changed pack never
-    /// reuses an old reply.
-    pub fn new(
-        provider: Arc<dyn LlmProvider>,
+    /// reuses an old reply. Tokens the run already spent (a resumed run) count against the budget.
+    pub async fn open(
         store: Store,
         run_id: impl Into<String>,
         pack_version: impl Into<String>,
         caps: CacheCaps,
         token_limit: u64,
-    ) -> Self {
-        Self {
-            provider,
+    ) -> Result<Self, StoreError> {
+        let run_id = run_id.into();
+        let t = store.ledger_totals(&run_id).await?;
+        let spent = t.input_tokens + t.cached_input_tokens + t.output_tokens;
+        Ok(Self {
             store,
-            run_id: run_id.into(),
+            run_id,
             pack_version: pack_version.into(),
             caps,
             limit: token_limit,
-            budget: Mutex::new(TokenBudget::new(token_limit)),
-        }
+            budget: Mutex::new(TokenBudget::with_spent(token_limit, spent)),
+        })
     }
 
     /// Tokens spent by this run so far.
@@ -73,22 +74,24 @@ impl Metered {
     }
 
     /// Run one step. `max_tokens` is this step's own output cap; it lowers, never raises,
-    /// `req.max_output_tokens`.
+    /// `req.max_output_tokens`. `usable` says whether a reply's text is fit to keep for next time.
     pub async fn run_step(
         &self,
+        provider: &Arc<dyn LlmProvider>,
         step_id: &str,
         max_tokens: u32,
         mut req: ChatRequest,
+        usable: &dyn Fn(&str) -> bool,
     ) -> Result<ChatResponse, StepError> {
         req.max_output_tokens = req.max_output_tokens.min(max_tokens);
-        let key = self.cache_key(&req);
+        let key = self.cache_key(provider.id(), &req);
         let cacheable = req.tools.is_empty();
 
         if cacheable {
             // A broken cache must not stop a run: a failed read is a miss.
             if let Ok(Some(hit)) = self.store.cache_get(&key).await {
                 if let Ok(reply) = serde_json::from_str::<ChatResponse>(&hit.response) {
-                    self.ledger(step_id, &req.model, Usage::default(), true)
+                    self.ledger(provider.id(), step_id, &req.model, Usage::default(), true)
                         .await?;
                     return Ok(ChatResponse {
                         usage: Usage::default(),
@@ -107,9 +110,10 @@ impl Metered {
         }
 
         let model = req.model.clone();
-        let reply = self.provider.complete(req).await?;
-        self.ledger(step_id, &model, reply.usage, false).await?;
-        if cacheable && reply.tool_calls.is_empty() {
+        let reply = provider.complete(req).await?;
+        self.ledger(provider.id(), step_id, &model, reply.usage, false)
+            .await?;
+        if cacheable && reply.tool_calls.is_empty() && usable(&reply.text) {
             let entry = CacheEntry {
                 step_id: step_id.to_owned(),
                 model: model.clone(),
@@ -130,6 +134,7 @@ impl Metered {
 
     async fn ledger(
         &self,
+        provider: &str,
         step_id: &str,
         model: &str,
         usage: Usage,
@@ -139,7 +144,7 @@ impl Metered {
             .ledger_record(LedgerRow {
                 run_id: self.run_id.clone(),
                 step_id: step_id.to_owned(),
-                provider: self.provider.id().to_owned(),
+                provider: provider.to_owned(),
                 model: model.to_owned(),
                 input_tokens: usage.input_tokens,
                 cached_input_tokens: usage.cached_input_tokens,
@@ -152,9 +157,9 @@ impl Metered {
 
     /// SHA-256 over everything that can change the reply: provider, model, pack version, the
     /// whole request (system, messages, schema, output cap).
-    fn cache_key(&self, req: &ChatRequest) -> String {
+    fn cache_key(&self, provider: &str, req: &ChatRequest) -> String {
         let mut h = Sha256::new();
-        h.update(self.provider.id().as_bytes());
+        h.update(provider.as_bytes());
         h.update([0]);
         h.update(self.pack_version.as_bytes());
         h.update([0]);
@@ -214,8 +219,14 @@ mod tests {
         }
     }
 
-    async fn gateway(pack: &str, limit: u64, store: Store, fake: Arc<Fake>) -> Metered {
-        Metered::new(fake, store, "run1", pack, CacheCaps::default(), limit)
+    async fn gateway(pack: &str, limit: u64, store: Store, _fake: Arc<Fake>) -> Metered {
+        Metered::open(store, "run1", pack, CacheCaps::default(), limit)
+            .await
+            .unwrap()
+    }
+
+    fn prov(f: &Arc<Fake>) -> Arc<dyn LlmProvider> {
+        f.clone()
     }
 
     fn fake() -> Arc<Fake> {
@@ -230,8 +241,14 @@ mod tests {
         let store = Store::open_in_memory().await.unwrap();
         let f = fake();
         let g = gateway("v1", 10_000, store.clone(), f.clone()).await;
-        let first = g.run_step("draft", 400, req("a")).await.unwrap();
-        let second = g.run_step("draft", 400, req("a")).await.unwrap();
+        let first = g
+            .run_step(&prov(&f), "draft", 400, req("a"), &|_| true)
+            .await
+            .unwrap();
+        let second = g
+            .run_step(&prov(&f), "draft", 400, req("a"), &|_| true)
+            .await
+            .unwrap();
         assert_eq!(first.text, second.text);
         assert_eq!(f.calls.load(Ordering::SeqCst), 1);
         assert_eq!(f.last_cap.load(Ordering::SeqCst), 400);
@@ -246,11 +263,15 @@ mod tests {
         let store = Store::open_in_memory().await.unwrap();
         let f = fake();
         let a = gateway("v1", 10_000, store.clone(), f.clone()).await;
-        a.run_step("s", 400, req("a")).await.unwrap();
-        a.run_step("s", 400, req("b")).await.unwrap();
+        a.run_step(&prov(&f), "s", 400, req("a"), &|_| true)
+            .await
+            .unwrap();
+        a.run_step(&prov(&f), "s", 400, req("b"), &|_| true)
+            .await
+            .unwrap();
         gateway("v2", 10_000, store, f.clone())
             .await
-            .run_step("s", 400, req("a"))
+            .run_step(&prov(&f), "s", 400, req("a"), &|_| true)
             .await
             .unwrap();
         assert_eq!(f.calls.load(Ordering::SeqCst), 3);
@@ -261,15 +282,55 @@ mod tests {
         let store = Store::open_in_memory().await.unwrap();
         let f = fake();
         let g = gateway("v1", 100, store.clone(), f.clone()).await;
-        let err = g.run_step("s1", 400, req("a")).await.unwrap_err();
+        let err = g
+            .run_step(&prov(&f), "s1", 400, req("a"), &|_| true)
+            .await
+            .unwrap_err();
         assert!(matches!(err, StepError::Budget(_)));
         assert!(err.to_string().contains("token budget (100 tokens)"));
-        let err = g.run_step("s2", 400, req("b")).await.unwrap_err();
+        let err = g
+            .run_step(&prov(&f), "s2", 400, req("b"), &|_| true)
+            .await
+            .unwrap_err();
         assert!(matches!(err, StepError::Budget(_)));
         assert_eq!(f.calls.load(Ordering::SeqCst), 1);
         // The paid reply was cached: resuming with a bigger budget costs nothing.
         let again = gateway("v1", 10_000, store, f.clone()).await;
-        again.run_step("s1", 400, req("a")).await.unwrap();
+        again
+            .run_step(&prov(&f), "s1", 400, req("a"), &|_| true)
+            .await
+            .unwrap();
         assert_eq!(f.calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn an_unusable_reply_is_ledgered_but_not_cached() {
+        let store = Store::open_in_memory().await.unwrap();
+        let f = fake();
+        let g = gateway("v1", 10_000, store.clone(), f.clone()).await;
+        g.run_step(&prov(&f), "s", 400, req("a"), &|_| false)
+            .await
+            .unwrap();
+        g.run_step(&prov(&f), "s", 400, req("a"), &|_| true)
+            .await
+            .unwrap();
+        assert_eq!(f.calls.load(Ordering::SeqCst), 2);
+        assert_eq!(
+            store.ledger_totals("run1").await.unwrap().output_tokens,
+            100
+        );
+    }
+
+    #[tokio::test]
+    async fn a_resumed_run_starts_with_what_it_already_spent() {
+        let store = Store::open_in_memory().await.unwrap();
+        let f = fake();
+        gateway("v1", 10_000, store.clone(), f.clone())
+            .await
+            .run_step(&prov(&f), "s", 400, req("a"), &|_| true)
+            .await
+            .unwrap();
+        let again = gateway("v1", 10_000, store, f.clone()).await;
+        assert_eq!(again.spent(), 150);
     }
 }

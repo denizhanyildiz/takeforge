@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "takeforge://packs/youtube-short-howto/verify",
+  "title": "Verdict of the accuracy checker",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ok", "problems"],
+  "properties": {
+    "ok": { "type": "boolean" },
+    "problems": { "type": "array", "items": { "type": "string" } }
+  }
+}

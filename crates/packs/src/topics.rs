@@ -43,6 +43,26 @@ pub fn summary(topics: &[Value]) -> String {
         .join("\n")
 }
 
+/// The title (or topic) of an already logged video with the same topic, if any.
+pub fn find_duplicate(topics: &[Value], topic: &str) -> Option<String> {
+    let key = topic.trim().to_lowercase();
+    if key.is_empty() {
+        return None;
+    }
+    topics
+        .iter()
+        .find(|t| text(t, "topic").trim().to_lowercase() == key)
+        .map(|t| {
+            let title = text(t, "title");
+            (if title.is_empty() {
+                text(t, "topic")
+            } else {
+                title
+            })
+            .to_owned()
+        })
+}
+
 /// Add a produced video's topic unless it is already logged. `date` is today as `YYYY-MM-DD`.
 pub fn append(topics: &mut Vec<Value>, topic: &str, title: Option<&str>, date: &str) {
     let key = topic.trim().to_lowercase();
@@ -85,6 +105,14 @@ mod tests {
         append(&mut list, "", None, "2026-12-22");
         append(&mut list, "", None, "2026-12-22");
         assert_eq!(list.len(), 3, "an empty topic is never a duplicate");
+    }
+
+    #[test]
+    fn find_duplicate_ignores_case_and_empty_topics() {
+        let list = parse(r#"[{"topic":"Boil an egg","title":"Egg"}]"#);
+        assert_eq!(find_duplicate(&list, " boil AN egg"), Some("Egg".into()));
+        assert_eq!(find_duplicate(&list, ""), None);
+        assert_eq!(find_duplicate(&list, "Peel it"), None);
     }
 
     #[test]

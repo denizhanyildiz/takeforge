@@ -45,6 +45,22 @@ for data, scenes, durs in scen:
         job = pathlib.Path(d) / "job one"; job.mkdir()
         clips = b.write_brief(job, data, scenes, durs)
         out["briefs"].append({"data": data, "scenes": scenes, "durations": durs, "fallback": "job one", "md": (job / "BRIEF.md").read_text(encoding="utf-8"), "clips": clips})
+# build_outro lives in render.py, which needs ffmpeg tools; its source is read from the file instead.
+import re as _re
+_src = (common.LEGACY / "shorts" / "render.py").read_text(encoding="utf-8")
+_fn = _src[_src.index("def build_outro"):_src.index("def cta_banner")]
+_ns = {"re": _re}
+exec(_fn, _ns)
+build_outro = _ns["build_outro"]
+_outro_cases = [
+    ({"outro": {"narration": "Thanks! Like and SUBSCRIBE for more.", "veo_prompt": " One hand waves. ", "clip_start": 1.5, "clip_speed": None}}, "How to peel a pomegranate"),
+    ({"outro": {"narration": "Bye now.", "image_prompt": "A wave."}, "scenes": [{"veo_prompt": "last prompt"}]}, "How to Boil Eggs"),
+    ({"scenes": [{"veo_prompt": "", "image_prompt": "old image prompt"}]}, "Peel a tomato"),
+    ({"scenes": [{"narration": "x"}], "outro": {}}, "How to"),
+    ({}, "Slice bread"),
+    ({"outro": {"narration": "  ", "veo_prompt": "   ", "clip_speed": 1.2}, "scenes": [{"veo_prompt": " p "}]}, "how to fold a shirt"),
+]
+out["outros"] = [[d, tp, build_outro(d, tp)] for d, tp in _outro_cases]
 import datetime
 class D(datetime.date):
     @classmethod
