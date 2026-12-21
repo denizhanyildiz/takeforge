@@ -97,20 +97,36 @@ pub async fn create_job(
     call_worker(&app, &state, "shorts.new_job", json!({ "topic": topic })).await
 }
 
-/// The hand-off prompt the user pastes into their own chat model.
+/// The hand-off prompt the user pastes into their own chat model. Built natively from the pack
+/// (TF-00066); only the job's topic is read from its `scenario.json`.
 #[tauri::command]
-pub async fn scenario_prompt(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    job: PathBuf,
-) -> Result<Value, String> {
-    call_worker(
-        &app,
-        &state,
-        "shorts.scenario_prompt",
-        json!({ "job": job }),
-    )
-    .await
+pub async fn scenario_prompt(job: PathBuf) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || handoff(&job))
+        .await
+        .map_err(|e| format!("The prompt task failed: {e}"))?
+}
+
+fn handoff(job: &Path) -> Result<Value, String> {
+    let file = job.join("scenario.json");
+    let text = std::fs::read_to_string(&file)
+        .map_err(|e| format!("Could not read {}: {e}", file.display()))?;
+    let current: Value = serde_json::from_str(&text)
+        .map_err(|e| format!("{} is not valid JSON: {e}", file.display()))?;
+    let topic = current
+        .get("topic")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_owned();
+    if topic.is_empty() {
+        return Err(format!(
+            "Job folder {} has no topic in scenario.json.",
+            job.display()
+        ));
+    }
+    let pack = takeforge_packs::Pack::load(&crate::models::pack_dir())
+        .map_err(|e| format!("The pack could not be loaded: {e}"))?;
+    Ok(json!({ "job": job, "topic": topic, "prompt": pack.handoff_prompt(&topic) }))
 }
 
 /// Validate the pasted chat reply and save it as the job's `scenario.json`.

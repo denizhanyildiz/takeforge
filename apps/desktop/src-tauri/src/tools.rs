@@ -566,7 +566,7 @@ async fn run(
         }
         "check_topic" => commands::check_topic(handle, state, text(args, "topic")?.into()).await,
         "create_video" => commands::create_job(handle, state, text(args, "topic")?.into()).await,
-        "writing_rules" => commands::scenario_prompt(handle, state, job()?).await,
+        "writing_rules" => commands::scenario_prompt(job()?).await,
         "save_scenario" => {
             let scenario = match &args["scenario"] {
                 Value::String(s) => s.clone(),
