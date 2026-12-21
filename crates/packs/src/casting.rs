@@ -118,7 +118,7 @@ fn prompts_of(data: &Value) -> Vec<(String, String)> {
     out
 }
 
-fn truthy(v: &Value) -> bool {
+pub(crate) fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,

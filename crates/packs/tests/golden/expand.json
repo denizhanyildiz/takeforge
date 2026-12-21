@@ -1,0 +1,1061 @@
+{
+ "headers": [
+  [
+   [
+    null,
+    null,
+    null
+   ],
+   "Generate ONE separate standalone video clip for one scene only: a single continuous shot, short, no cuts, no transitions, no other scenes."
+  ],
+  [
+   [
+    6,
+    2,
+    5
+   ],
+   "Generate ONE separate standalone video clip for scene 2 of 5 only: a single continuous shot, exactly 6 seconds long, no cuts, no transitions, no other scenes."
+  ],
+  [
+   [
+    7.9,
+    1,
+    1
+   ],
+   "Generate ONE separate standalone video clip for scene 1 of 1 only: a single continuous shot, exactly 7 seconds long, no cuts, no transitions, no other scenes."
+  ],
+  [
+   [
+    0,
+    0,
+    3
+   ],
+   "Generate ONE separate standalone video clip for one scene only: a single continuous shot, short, no cuts, no transitions, no other scenes."
+  ],
+  [
+   [
+    8,
+    null,
+    null
+   ],
+   "Generate ONE separate standalone video clip for one scene only: a single continuous shot, exactly 8 seconds long, no cuts, no transitions, no other scenes."
+  ],
+  [
+   [
+    4,
+    3,
+    null
+   ],
+   "Generate ONE separate standalone video clip for one scene only: a single continuous shot, exactly 4 seconds long, no cuts, no transitions, no other scenes."
+  ]
+ ],
+ "lines": [
+  {
+   "prompt": "one hand holds a ripe red tomato over the jar. The clip ends with the tomato in the jar.",
+   "hands": null,
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": " The hands are the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms; exactly these same hands in every scene.",
+   "cast": " Exact look: the Jar is a clear glass jar with a silver lid; identical in every scene.",
+   "camera": " Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame.",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "one hand holds a ripe red tomato over the jar. The clip ends with the tomato in the jar.",
+   "hands": "",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": " The hands are the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms; exactly these same hands in every scene.",
+   "cast": " Exact look: the Jar is a clear glass jar with a silver lid; identical in every scene.",
+   "camera": " Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame.",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "one hand holds a ripe red tomato over the jar. The clip ends with the tomato in the jar.",
+   "hands": "the hands of a chef.",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": " The hands are the hands of a chef; exactly these same hands in every scene.",
+   "cast": " Exact look: the Jar is a clear glass jar with a silver lid; identical in every scene.",
+   "camera": " Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame.",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "one hand holds a ripe red tomato over the jar. The clip ends with the tomato in the jar.",
+   "hands": "  a child's hands  ",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": " The hands are a child's hands; exactly these same hands in every scene.",
+   "cast": " Exact look: the Jar is a clear glass jar with a silver lid; identical in every scene.",
+   "camera": " Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame.",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "A close-up of the knife slicing the tomato on a board, no hands. Ends with two halves.",
+   "hands": null,
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": "",
+   "cast": " Exact look: the tomato is a ripe red tomato; the knife is the sharp chef's knife; identical in every scene.",
+   "camera": "",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "A close-up of the knife slicing the tomato on a board, no hands. Ends with two halves.",
+   "hands": "",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": "",
+   "cast": " Exact look: the tomato is a ripe red tomato; the knife is the sharp chef's knife; identical in every scene.",
+   "camera": "",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "A close-up of the knife slicing the tomato on a board, no hands. Ends with two halves.",
+   "hands": "the hands of a chef.",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": "",
+   "cast": " Exact look: the tomato is a ripe red tomato; the knife is the sharp chef's knife; identical in every scene.",
+   "camera": "",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "A close-up of the knife slicing the tomato on a board, no hands. Ends with two halves.",
+   "hands": "  a child's hands  ",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": "",
+   "cast": " Exact look: the tomato is a ripe red tomato; the knife is the sharp chef's knife; identical in every scene.",
+   "camera": "",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "Wide shot: two hands pour milk from a jar into a mug; the jars sit still.",
+   "hands": null,
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": " The hands are the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms; exactly these same hands in every scene.",
+   "cast": " Exact look: the Jar is a clear glass jar with a silver lid; identical in every scene.",
+   "camera": "",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "Wide shot: two hands pour milk from a jar into a mug; the jars sit still.",
+   "hands": "",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": " The hands are the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms; exactly these same hands in every scene.",
+   "cast": " Exact look: the Jar is a clear glass jar with a silver lid; identical in every scene.",
+   "camera": "",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "Wide shot: two hands pour milk from a jar into a mug; the jars sit still.",
+   "hands": "the hands of a chef.",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": " The hands are the hands of a chef; exactly these same hands in every scene.",
+   "cast": " Exact look: the Jar is a clear glass jar with a silver lid; identical in every scene.",
+   "camera": "",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "Wide shot: two hands pour milk from a jar into a mug; the jars sit still.",
+   "hands": "  a child's hands  ",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": " The hands are a child's hands; exactly these same hands in every scene.",
+   "cast": " Exact look: the Jar is a clear glass jar with a silver lid; identical in every scene.",
+   "camera": "",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "",
+   "hands": null,
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": "",
+   "cast": "",
+   "camera": " Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame.",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "",
+   "hands": "",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": "",
+   "cast": "",
+   "camera": " Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame.",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "",
+   "hands": "the hands of a chef.",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": "",
+   "cast": "",
+   "camera": " Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame.",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "",
+   "hands": "  a child's hands  ",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": "",
+   "cast": "",
+   "camera": " Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame.",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": null,
+   "hands": null,
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": "",
+   "cast": "",
+   "camera": " Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame.",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": null,
+   "hands": "",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": "",
+   "cast": "",
+   "camera": " Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame.",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": null,
+   "hands": "the hands of a chef.",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": "",
+   "cast": "",
+   "camera": " Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame.",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": null,
+   "hands": "  a child's hands  ",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": "",
+   "cast": "",
+   "camera": " Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame.",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "The tomatoes and jars rest. A hand points at the knife.....",
+   "hands": null,
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": " The hands are the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms; exactly these same hands in every scene.",
+   "cast": " Exact look: the tomato is a ripe red tomato; the Jar is a clear glass jar with a silver lid; the knife is the sharp chef's knife; identical in every scene.",
+   "camera": " Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame.",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "The tomatoes and jars rest. A hand points at the knife.....",
+   "hands": "",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": " The hands are the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms; exactly these same hands in every scene.",
+   "cast": " Exact look: the tomato is a ripe red tomato; the Jar is a clear glass jar with a silver lid; the knife is the sharp chef's knife; identical in every scene.",
+   "camera": " Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame.",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "The tomatoes and jars rest. A hand points at the knife.....",
+   "hands": "the hands of a chef.",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": " The hands are the hands of a chef; exactly these same hands in every scene.",
+   "cast": " Exact look: the tomato is a ripe red tomato; the Jar is a clear glass jar with a silver lid; the knife is the sharp chef's knife; identical in every scene.",
+   "camera": " Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame.",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "The tomatoes and jars rest. A hand points at the knife.....",
+   "hands": "  a child's hands  ",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": " The hands are a child's hands; exactly these same hands in every scene.",
+   "cast": " Exact look: the tomato is a ripe red tomato; the Jar is a clear glass jar with a silver lid; the knife is the sharp chef's knife; identical in every scene.",
+   "camera": " Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame.",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "An overhead view of the mug. It ends.",
+   "hands": null,
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": "",
+   "cast": "",
+   "camera": "",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "An overhead view of the mug. It ends.",
+   "hands": "",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": "",
+   "cast": "",
+   "camera": "",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "An overhead view of the mug. It ends.",
+   "hands": "the hands of a chef.",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": "",
+   "cast": "",
+   "camera": "",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "An overhead view of the mug. It ends.",
+   "hands": "  a child's hands  ",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": "",
+   "cast": "",
+   "camera": "",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "Eight degrees; 45 degrees above the counter, hand and fingertips on the lid.",
+   "hands": null,
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": " The hands are the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms; exactly these same hands in every scene.",
+   "cast": "",
+   "camera": "",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "Eight degrees; 45 degrees above the counter, hand and fingertips on the lid.",
+   "hands": "",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": " The hands are the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms; exactly these same hands in every scene.",
+   "cast": "",
+   "camera": "",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "Eight degrees; 45 degrees above the counter, hand and fingertips on the lid.",
+   "hands": "the hands of a chef.",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": " The hands are the hands of a chef; exactly these same hands in every scene.",
+   "cast": "",
+   "camera": "",
+   "no_bible_cast": ""
+  },
+  {
+   "prompt": "Eight degrees; 45 degrees above the counter, hand and fingertips on the lid.",
+   "hands": "  a child's hands  ",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "hands_line": " The hands are a child's hands; exactly these same hands in every scene.",
+   "cast": "",
+   "camera": "",
+   "no_bible_cast": ""
+  },
+  {
+   "setting": null,
+   "setting_line": " Setting: a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left; the same place and light in every scene."
+  },
+  {
+   "setting": "",
+   "setting_line": " Setting: a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left; the same place and light in every scene."
+  },
+  {
+   "setting": "a dim cellar.",
+   "setting_line": " Setting: a dim cellar; the same place and light in every scene."
+  },
+  {
+   "setting": "  a bright loft  ",
+   "setting_line": " Setting: a bright loft; the same place and light in every scene."
+  }
+ ],
+ "full": [
+  {
+   "prompt": "one hand holds a ripe red tomato over the jar. The clip ends with the tomato in the jar.",
+   "seconds": null,
+   "index": null,
+   "total": null,
+   "hands": null,
+   "setting": null,
+   "bible": null,
+   "text": "Generate ONE separate standalone video clip for one scene only: a single continuous shot, short, no cuts, no transitions, no other scenes. one hand holds a ripe red tomato over the jar. The clip ends with the tomato in the jar. The hands are the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms; exactly these same hands in every scene. Setting: a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left; the same place and light in every scene. Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16."
+  },
+  {
+   "prompt": "one hand holds a ripe red tomato over the jar. The clip ends with the tomato in the jar.",
+   "seconds": null,
+   "index": null,
+   "total": null,
+   "hands": "a man's hands.",
+   "setting": "a loft.",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "text": "Generate ONE separate standalone video clip for one scene only: a single continuous shot, short, no cuts, no transitions, no other scenes. one hand holds a ripe red tomato over the jar. The clip ends with the tomato in the jar. Exact look: the Jar is a clear glass jar with a silver lid; identical in every scene. The hands are a man's hands; exactly these same hands in every scene. Setting: a loft; the same place and light in every scene. Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16."
+  },
+  {
+   "prompt": "A close-up of the knife slicing the tomato on a board, no hands. Ends with two halves.",
+   "seconds": 4,
+   "index": 1,
+   "total": 5,
+   "hands": null,
+   "setting": null,
+   "bible": null,
+   "text": "Generate ONE separate standalone video clip for scene 1 of 5 only: a single continuous shot, exactly 4 seconds long, no cuts, no transitions, no other scenes. A close-up of the knife slicing the tomato on a board, no hands. Ends with two halves. Setting: a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left; the same place and light in every scene. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. There is exactly one knife in the scene; it stays in the same hand (or in the same place) for the whole clip and no second knife appears. The free hand only steadies the food with curled fingertips and never holds a second blade; the knife moves in one continuous stroke and the food separates only along that cut. The food separates only along existing cuts; the pieces keep their combined size and no extra pieces appear. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16."
+  },
+  {
+   "prompt": "A close-up of the knife slicing the tomato on a board, no hands. Ends with two halves.",
+   "seconds": 4,
+   "index": 1,
+   "total": 5,
+   "hands": "a man's hands.",
+   "setting": "a loft.",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "text": "Generate ONE separate standalone video clip for scene 1 of 5 only: a single continuous shot, exactly 4 seconds long, no cuts, no transitions, no other scenes. A close-up of the knife slicing the tomato on a board, no hands. Ends with two halves. Exact look: the tomato is a ripe red tomato; the knife is the sharp chef's knife; identical in every scene. Setting: a loft; the same place and light in every scene. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. There is exactly one knife in the scene; it stays in the same hand (or in the same place) for the whole clip and no second knife appears. The free hand only steadies the food with curled fingertips and never holds a second blade; the knife moves in one continuous stroke and the food separates only along that cut. The food separates only along existing cuts; the pieces keep their combined size and no extra pieces appear. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16."
+  },
+  {
+   "prompt": "Wide shot: two hands pour milk from a jar into a mug; the jars sit still.",
+   "seconds": 6.5,
+   "index": 3,
+   "total": 5,
+   "hands": null,
+   "setting": null,
+   "bible": null,
+   "text": "Generate ONE separate standalone video clip for scene 3 of 5 only: a single continuous shot, exactly 6 seconds long, no cuts, no transitions, no other scenes. Wide shot: two hands pour milk from a jar into a mug; the jars sit still. The hands are the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms; exactly these same hands in every scene. Setting: a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left; the same place and light in every scene. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side. Liquid leaves only through an open spout or rim in one thin continuous stream, lands inside the target and the level rises gradually without overflowing. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16."
+  },
+  {
+   "prompt": "Wide shot: two hands pour milk from a jar into a mug; the jars sit still.",
+   "seconds": 6.5,
+   "index": 3,
+   "total": 5,
+   "hands": "a man's hands.",
+   "setting": "a loft.",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "text": "Generate ONE separate standalone video clip for scene 3 of 5 only: a single continuous shot, exactly 6 seconds long, no cuts, no transitions, no other scenes. Wide shot: two hands pour milk from a jar into a mug; the jars sit still. Exact look: the Jar is a clear glass jar with a silver lid; identical in every scene. The hands are a man's hands; exactly these same hands in every scene. Setting: a loft; the same place and light in every scene. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side. Liquid leaves only through an open spout or rim in one thin continuous stream, lands inside the target and the level rises gradually without overflowing. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16."
+  },
+  {
+   "prompt": "",
+   "seconds": null,
+   "index": null,
+   "total": null,
+   "hands": null,
+   "setting": null,
+   "bible": null,
+   "text": "Generate ONE separate standalone video clip for one scene only: a single continuous shot, short, no cuts, no transitions, no other scenes. . Setting: a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left; the same place and light in every scene. Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16."
+  },
+  {
+   "prompt": "",
+   "seconds": null,
+   "index": null,
+   "total": null,
+   "hands": "a man's hands.",
+   "setting": "a loft.",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "text": "Generate ONE separate standalone video clip for one scene only: a single continuous shot, short, no cuts, no transitions, no other scenes. . Setting: a loft; the same place and light in every scene. Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16."
+  },
+  {
+   "prompt": null,
+   "seconds": 4,
+   "index": 1,
+   "total": 5,
+   "hands": null,
+   "setting": null,
+   "bible": null,
+   "text": "Generate ONE separate standalone video clip for scene 1 of 5 only: a single continuous shot, exactly 4 seconds long, no cuts, no transitions, no other scenes. . Setting: a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left; the same place and light in every scene. Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16."
+  },
+  {
+   "prompt": null,
+   "seconds": 4,
+   "index": 1,
+   "total": 5,
+   "hands": "a man's hands.",
+   "setting": "a loft.",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "text": "Generate ONE separate standalone video clip for scene 1 of 5 only: a single continuous shot, exactly 4 seconds long, no cuts, no transitions, no other scenes. . Setting: a loft; the same place and light in every scene. Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16."
+  },
+  {
+   "prompt": "The tomatoes and jars rest. A hand points at the knife.....",
+   "seconds": 6.5,
+   "index": 3,
+   "total": 5,
+   "hands": null,
+   "setting": null,
+   "bible": null,
+   "text": "Generate ONE separate standalone video clip for scene 3 of 5 only: a single continuous shot, exactly 6 seconds long, no cuts, no transitions, no other scenes. The tomatoes and jars rest. A hand points at the knife. The hands are the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms; exactly these same hands in every scene. Setting: a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left; the same place and light in every scene. Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side. There is exactly one knife in the scene; it stays in the same hand (or in the same place) for the whole clip and no second knife appears. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16."
+  },
+  {
+   "prompt": "The tomatoes and jars rest. A hand points at the knife.....",
+   "seconds": 6.5,
+   "index": 3,
+   "total": 5,
+   "hands": "a man's hands.",
+   "setting": "a loft.",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "text": "Generate ONE separate standalone video clip for scene 3 of 5 only: a single continuous shot, exactly 6 seconds long, no cuts, no transitions, no other scenes. The tomatoes and jars rest. A hand points at the knife. Exact look: the tomato is a ripe red tomato; the Jar is a clear glass jar with a silver lid; the knife is the sharp chef's knife; identical in every scene. The hands are a man's hands; exactly these same hands in every scene. Setting: a loft; the same place and light in every scene. Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side. There is exactly one knife in the scene; it stays in the same hand (or in the same place) for the whole clip and no second knife appears. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16."
+  },
+  {
+   "prompt": "An overhead view of the mug. It ends.",
+   "seconds": null,
+   "index": null,
+   "total": null,
+   "hands": null,
+   "setting": null,
+   "bible": null,
+   "text": "Generate ONE separate standalone video clip for one scene only: a single continuous shot, short, no cuts, no transitions, no other scenes. An overhead view of the mug. It ends. Setting: a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left; the same place and light in every scene. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16."
+  },
+  {
+   "prompt": "An overhead view of the mug. It ends.",
+   "seconds": null,
+   "index": null,
+   "total": null,
+   "hands": "a man's hands.",
+   "setting": "a loft.",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "text": "Generate ONE separate standalone video clip for one scene only: a single continuous shot, short, no cuts, no transitions, no other scenes. An overhead view of the mug. It ends. Setting: a loft; the same place and light in every scene. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16."
+  },
+  {
+   "prompt": "Eight degrees; 45 degrees above the counter, hand and fingertips on the lid.",
+   "seconds": 4,
+   "index": 1,
+   "total": 5,
+   "hands": null,
+   "setting": null,
+   "bible": null,
+   "text": "Generate ONE separate standalone video clip for scene 1 of 5 only: a single continuous shot, exactly 4 seconds long, no cuts, no transitions, no other scenes. Eight degrees; 45 degrees above the counter, hand and fingertips on the lid. The hands are the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms; exactly these same hands in every scene. Setting: a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left; the same place and light in every scene. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side. A lid only turns around the container's own axis and stays seated on its mouth. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16."
+  },
+  {
+   "prompt": "Eight degrees; 45 degrees above the counter, hand and fingertips on the lid.",
+   "seconds": 4,
+   "index": 1,
+   "total": 5,
+   "hands": "a man's hands.",
+   "setting": "a loft.",
+   "bible": {
+    "setting": "a sunny kitchen with a blue table.",
+    "hands": "a man's hands with a ring.",
+    "tomato": "a ripe red tomato",
+    "Jar": "a clear glass jar with a silver lid",
+    "knife": "the sharp chef's knife",
+    "mug": 5
+   },
+   "text": "Generate ONE separate standalone video clip for scene 1 of 5 only: a single continuous shot, exactly 4 seconds long, no cuts, no transitions, no other scenes. Eight degrees; 45 degrees above the counter, hand and fingertips on the lid. The hands are a man's hands; exactly these same hands in every scene. Setting: a loft; the same place and light in every scene. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side. A lid only turns around the container's own axis and stays seated on its mouth. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16."
+  }
+ ],
+ "lengths": [
+  [
+   0,
+   4
+  ],
+  [
+   3.9,
+   4
+  ],
+  [
+   4,
+   4
+  ],
+  [
+   4.01,
+   6
+  ],
+  [
+   6,
+   6
+  ],
+  [
+   7.99,
+   8
+  ],
+  [
+   8,
+   8
+  ],
+  [
+   8.5,
+   8
+  ],
+  [
+   12,
+   8
+  ]
+ ],
+ "briefs": [
+  {
+   "data": {
+    "title": " How to peel a pomegranate ",
+    "verified_steps": {
+     "method": "Score and soak",
+     "steps": [
+      "Cut the top",
+      "Score the skin"
+     ],
+     "tip": "Use cold water"
+    },
+    "visual_bible": {
+     "setting": "a sunny kitchen with a blue table.",
+     "hands": "a man's hands with a ring.",
+     "tomato": "a ripe red tomato",
+     "Jar": "a clear glass jar with a silver lid",
+     "knife": "the sharp chef's knife",
+     "mug": 5
+    }
+   },
+   "scenes": [
+    {
+     "narration": "Cut the top off.",
+     "veo_prompt": "one hand holds a ripe red tomato over the jar. The clip ends with the tomato in the jar."
+    },
+    {
+     "narration": "Score it.",
+     "veo_prompt": "A close-up of the knife slicing the tomato on a board, no hands. Ends with two halves."
+    },
+    {
+     "narration": "Soak.",
+     "image_prompt": "Wide shot: two hands pour milk from a jar into a mug; the jars sit still."
+    },
+    {
+     "narration": "Like and subscribe!",
+     "veo_prompt": "One hand waves. It ends.",
+     "_outro": true
+    }
+   ],
+   "durations": [
+    3.2,
+    2.25,
+    5.05,
+    9.0
+   ],
+   "fallback": "job one",
+   "md": "# Production brief — How to peel a pomegranate\n\nRun this brief in **Gemini** (gemini.google.com → Create video, Portrait 9:16) or\n**Google Flow** with Veo. For each scene, generate\na **9:16 vertical** clip using the prompt below, request the stated duration, and\nsave the resulting video into the `veo_clips/` folder under **exactly that filename**.\n\n> Rules: the clip must have **no speech and no on-screen text** (the narration is\n> read locally by Kokoro and captions are burned in later). Ambient/natural sound only.\n> Requesting a slightly longer clip is fine; assembly trims it to the narration length.\n> **Paste ONE scene per generation** - never several prompts at once - so each\n> scene comes back as its own separate video of the stated length.\n> **Gemini: open a NEW chat for EVERY scene.** In the same chat Gemini extends the\n> previous video (scene 4 came back as one 40 s video of scenes 1-4).\n> Import each download with `shorts add-clip <job> <file> <scene>`; it keeps only the new scene.\n\n**Before keeping a clip, watch it once and REGENERATE it if you see:**\n- an object passing through another (spoon/knife through a glass wall, hand through a lid)\n- extra or missing hands/fingers, a hand holding nothing that should hold something\n- an object changing shape, size, colour or count; things appearing/vanishing\n- liquid flowing upward, through the side of a container, or missing the target\n- any readable or garbled text, labels or logos\n\n**Method:** Score and soak\n- Cut the top\n- Score the skin\n- _tip:_ Use cold water\n\n---\n\n## Scene 1 — HOOK  →  `veo_clips/01.mp4`\n- **Narration (3.2 s):** Cut the top off.\n- **Request this clip length:** ~4 s\n- **Veo prompt:**\n\n  > Generate ONE separate standalone video clip for scene 1 of 4 only: a single continuous shot, exactly 4 seconds long, no cuts, no transitions, no other scenes. one hand holds a ripe red tomato over the jar. The clip ends with the tomato in the jar. Exact look: the Jar is a clear glass jar with a silver lid; identical in every scene. The hands are a man's hands with a ring; exactly these same hands in every scene. Setting: a sunny kitchen with a blue table; the same place and light in every scene. Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16.\n\n## Scene 2 — step/scene 2  →  `veo_clips/02.mp4`\n- **Narration (2.2 s):** Score it.\n- **Request this clip length:** ~4 s\n- **Veo prompt:**\n\n  > Generate ONE separate standalone video clip for scene 2 of 4 only: a single continuous shot, exactly 4 seconds long, no cuts, no transitions, no other scenes. A close-up of the knife slicing the tomato on a board, no hands. Ends with two halves. Exact look: the tomato is a ripe red tomato; the knife is the sharp chef's knife; identical in every scene. Setting: a sunny kitchen with a blue table; the same place and light in every scene. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. There is exactly one knife in the scene; it stays in the same hand (or in the same place) for the whole clip and no second knife appears. The free hand only steadies the food with curled fingertips and never holds a second blade; the knife moves in one continuous stroke and the food separates only along that cut. The food separates only along existing cuts; the pieces keep their combined size and no extra pieces appear. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16.\n\n## Scene 3 — step/scene 3  →  `veo_clips/03.mp4`\n- **Narration (5.0 s):** Soak.\n- **Request this clip length:** ~6 s\n- **Veo prompt:**\n\n  > Generate ONE separate standalone video clip for scene 3 of 4 only: a single continuous shot, exactly 6 seconds long, no cuts, no transitions, no other scenes. Wide shot: two hands pour milk from a jar into a mug; the jars sit still. Exact look: the Jar is a clear glass jar with a silver lid; identical in every scene. The hands are a man's hands with a ring; exactly these same hands in every scene. Setting: a sunny kitchen with a blue table; the same place and light in every scene. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side. Liquid leaves only through an open spout or rim in one thin continuous stream, lands inside the target and the level rises gradually without overflowing. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16.\n\n## Scene 4 — OUTRO (like & subscribe)  →  `veo_clips/04.mp4`\n- **Narration (9.0 s):** Like and subscribe!\n- **Request this clip length:** ~8 s\n- **Veo prompt:**\n\n  > Generate ONE separate standalone video clip for scene 4 of 4 only: a single continuous shot, exactly 8 seconds long, no cuts, no transitions, no other scenes. One hand waves. It ends. The hands are a man's hands with a ring; exactly these same hands in every scene. Setting: a sunny kitchen with a blue table; the same place and light in every scene. Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16.\n\n",
+   "clips": [
+    {
+     "index": 1,
+     "file": "01.mp4",
+     "narration_s": 3.2,
+     "target_veo_s": 4,
+     "outro": false
+    },
+    {
+     "index": 2,
+     "file": "02.mp4",
+     "narration_s": 2.25,
+     "target_veo_s": 4,
+     "outro": false
+    },
+    {
+     "index": 3,
+     "file": "03.mp4",
+     "narration_s": 5.05,
+     "target_veo_s": 6,
+     "outro": false
+    },
+    {
+     "index": 4,
+     "file": "04.mp4",
+     "narration_s": 9.0,
+     "target_veo_s": 8,
+     "outro": true
+    }
+   ]
+  },
+  {
+   "data": {
+    "title": "",
+    "visual_bible": {}
+   },
+   "scenes": [
+    {
+     "narration": "Only one.",
+     "veo_prompt": "The tomatoes and jars rest. A hand points at the knife....."
+    }
+   ],
+   "durations": [
+    0.125
+   ],
+   "fallback": "job one",
+   "md": "# Production brief — job one\n\nRun this brief in **Gemini** (gemini.google.com → Create video, Portrait 9:16) or\n**Google Flow** with Veo. For each scene, generate\na **9:16 vertical** clip using the prompt below, request the stated duration, and\nsave the resulting video into the `veo_clips/` folder under **exactly that filename**.\n\n> Rules: the clip must have **no speech and no on-screen text** (the narration is\n> read locally by Kokoro and captions are burned in later). Ambient/natural sound only.\n> Requesting a slightly longer clip is fine; assembly trims it to the narration length.\n> **Paste ONE scene per generation** - never several prompts at once - so each\n> scene comes back as its own separate video of the stated length.\n> **Gemini: open a NEW chat for EVERY scene.** In the same chat Gemini extends the\n> previous video (scene 4 came back as one 40 s video of scenes 1-4).\n> Import each download with `shorts add-clip <job> <file> <scene>`; it keeps only the new scene.\n\n**Before keeping a clip, watch it once and REGENERATE it if you see:**\n- an object passing through another (spoon/knife through a glass wall, hand through a lid)\n- extra or missing hands/fingers, a hand holding nothing that should hold something\n- an object changing shape, size, colour or count; things appearing/vanishing\n- liquid flowing upward, through the side of a container, or missing the target\n- any readable or garbled text, labels or logos\n\n---\n\n## Scene 1 — HOOK  →  `veo_clips/01.mp4`\n- **Narration (0.1 s):** Only one.\n- **Request this clip length:** ~4 s\n- **Veo prompt:**\n\n  > Generate ONE separate standalone video clip for scene 1 of 1 only: a single continuous shot, exactly 4 seconds long, no cuts, no transitions, no other scenes. The tomatoes and jars rest. A hand points at the knife. The hands are the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms; exactly these same hands in every scene. Setting: a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left; the same place and light in every scene. Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side. There is exactly one knife in the scene; it stays in the same hand (or in the same place) for the whole clip and no second knife appears. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16.\n\n",
+   "clips": [
+    {
+     "index": 1,
+     "file": "01.mp4",
+     "narration_s": 0.12,
+     "target_veo_s": 4,
+     "outro": false
+    }
+   ]
+  },
+  {
+   "data": {
+    "verified_steps": {
+     "steps": []
+    }
+   },
+   "scenes": [
+    {
+     "narration": "A",
+     "veo_prompt": ""
+    },
+    {
+     "narration": "B"
+    }
+   ],
+   "durations": [
+    4.0,
+    7.95
+   ],
+   "fallback": "job one",
+   "md": "# Production brief — job one\n\nRun this brief in **Gemini** (gemini.google.com → Create video, Portrait 9:16) or\n**Google Flow** with Veo. For each scene, generate\na **9:16 vertical** clip using the prompt below, request the stated duration, and\nsave the resulting video into the `veo_clips/` folder under **exactly that filename**.\n\n> Rules: the clip must have **no speech and no on-screen text** (the narration is\n> read locally by Kokoro and captions are burned in later). Ambient/natural sound only.\n> Requesting a slightly longer clip is fine; assembly trims it to the narration length.\n> **Paste ONE scene per generation** - never several prompts at once - so each\n> scene comes back as its own separate video of the stated length.\n> **Gemini: open a NEW chat for EVERY scene.** In the same chat Gemini extends the\n> previous video (scene 4 came back as one 40 s video of scenes 1-4).\n> Import each download with `shorts add-clip <job> <file> <scene>`; it keeps only the new scene.\n\n**Before keeping a clip, watch it once and REGENERATE it if you see:**\n- an object passing through another (spoon/knife through a glass wall, hand through a lid)\n- extra or missing hands/fingers, a hand holding nothing that should hold something\n- an object changing shape, size, colour or count; things appearing/vanishing\n- liquid flowing upward, through the side of a container, or missing the target\n- any readable or garbled text, labels or logos\n\n---\n\n## Scene 1 — HOOK  →  `veo_clips/01.mp4`\n- **Narration (4.0 s):** A\n- **Request this clip length:** ~4 s\n- **Veo prompt:**\n\n  > Generate ONE separate standalone video clip for scene 1 of 2 only: a single continuous shot, exactly 4 seconds long, no cuts, no transitions, no other scenes. . Setting: a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left; the same place and light in every scene. Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16.\n\n## Scene 2 — step/scene 2  →  `veo_clips/02.mp4`\n- **Narration (8.0 s):** B\n- **Request this clip length:** ~8 s\n- **Veo prompt:**\n\n  > Generate ONE separate standalone video clip for scene 2 of 2 only: a single continuous shot, exactly 8 seconds long, no cuts, no transitions, no other scenes. . Setting: a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left; the same place and light in every scene. Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16.\n\n",
+   "clips": [
+    {
+     "index": 1,
+     "file": "01.mp4",
+     "narration_s": 4.0,
+     "target_veo_s": 4,
+     "outro": false
+    },
+    {
+     "index": 2,
+     "file": "02.mp4",
+     "narration_s": 7.95,
+     "target_veo_s": 8,
+     "outro": false
+    }
+   ]
+  },
+  {
+   "data": {
+    "title": "T",
+    "verified_steps": {
+     "method": "m"
+    }
+   },
+   "scenes": [
+    {
+     "narration": "Z",
+     "veo_prompt": "x"
+    }
+   ],
+   "durations": [
+    6.0
+   ],
+   "fallback": "job one",
+   "md": "# Production brief — T\n\nRun this brief in **Gemini** (gemini.google.com → Create video, Portrait 9:16) or\n**Google Flow** with Veo. For each scene, generate\na **9:16 vertical** clip using the prompt below, request the stated duration, and\nsave the resulting video into the `veo_clips/` folder under **exactly that filename**.\n\n> Rules: the clip must have **no speech and no on-screen text** (the narration is\n> read locally by Kokoro and captions are burned in later). Ambient/natural sound only.\n> Requesting a slightly longer clip is fine; assembly trims it to the narration length.\n> **Paste ONE scene per generation** - never several prompts at once - so each\n> scene comes back as its own separate video of the stated length.\n> **Gemini: open a NEW chat for EVERY scene.** In the same chat Gemini extends the\n> previous video (scene 4 came back as one 40 s video of scenes 1-4).\n> Import each download with `shorts add-clip <job> <file> <scene>`; it keeps only the new scene.\n\n**Before keeping a clip, watch it once and REGENERATE it if you see:**\n- an object passing through another (spoon/knife through a glass wall, hand through a lid)\n- extra or missing hands/fingers, a hand holding nothing that should hold something\n- an object changing shape, size, colour or count; things appearing/vanishing\n- liquid flowing upward, through the side of a container, or missing the target\n- any readable or garbled text, labels or logos\n\n**Method:** m\n\n---\n\n## Scene 1 — HOOK  →  `veo_clips/01.mp4`\n- **Narration (6.0 s):** Z\n- **Request this clip length:** ~6 s\n- **Veo prompt:**\n\n  > Generate ONE separate standalone video clip for scene 1 of 1 only: a single continuous shot, exactly 6 seconds long, no cuts, no transitions, no other scenes. x. Setting: a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left; the same place and light in every scene. Camera: medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame. Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges. photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing. physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements. No spoken words, no on-screen text or letters, ambient/natural sound only, vertical 9:16.\n\n",
+   "clips": [
+    {
+     "index": 1,
+     "file": "01.mp4",
+     "narration_s": 6.0,
+     "target_veo_s": 6,
+     "outro": false
+    }
+   ]
+  }
+ ],
+ "topics": {
+  "seq": [
+   [
+    "How to peel",
+    "Peel it"
+   ],
+   [
+    " how TO peel ",
+    null
+   ],
+   [
+    "Boil an egg",
+    null
+   ],
+   [
+    "",
+    "x"
+   ],
+   [
+    "",
+    "y"
+   ]
+  ],
+  "final": [
+   {
+    "topic": "How to peel",
+    "title": "Peel it",
+    "date": "2026-12-21",
+    "source": "assemble"
+   },
+   {
+    "topic": "Boil an egg",
+    "title": "",
+    "date": "2026-12-21",
+    "source": "assemble"
+   },
+   {
+    "topic": "",
+    "title": "x",
+    "date": "2026-12-21",
+    "source": "assemble"
+   },
+   {
+    "topic": "",
+    "title": "y",
+    "date": "2026-12-21",
+    "source": "assemble"
+   }
+  ],
+  "summary": "- Peel it  (topic: How to peel)\n- Boil an egg\n- x\n- y"
+ }
+}
