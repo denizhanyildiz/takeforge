@@ -182,7 +182,12 @@ pub async fn check_job(
     state: State<'_, AppState>,
     job: PathBuf,
 ) -> Result<Value, String> {
-    call_worker(&app, &state, "shorts.check", json!({ "job": job })).await
+    let root = pipeline_root(&state).await?;
+    run_with_pack(move |pack| {
+        let hands = crate::models::channel_hands(&app, pack)?;
+        jobs::check_job(pack, &root, &job, &hands)
+    })
+    .await
 }
 
 /// Every visible entity the user must approve, for the cast form.
@@ -192,7 +197,12 @@ pub async fn cast_entities(
     state: State<'_, AppState>,
     job: PathBuf,
 ) -> Result<Value, String> {
-    call_worker(&app, &state, "shorts.cast", json!({ "job": job })).await
+    let root = pipeline_root(&state).await?;
+    run_with_pack(move |pack| {
+        let hands = crate::models::channel_hands(&app, pack)?;
+        jobs::cast_entities(pack, &root, &job, &hands)
+    })
+    .await
 }
 
 /// Write the approved looks into the scenario and approve the cast.
@@ -203,12 +213,12 @@ pub async fn save_cast(
     job: PathBuf,
     answers: HashMap<String, String>,
 ) -> Result<Value, String> {
-    call_worker(
-        &app,
-        &state,
-        "shorts.save_cast",
-        json!({ "job": job, "answers": answers }),
-    )
+    let root = pipeline_root(&state).await?;
+    let answers = json!(answers);
+    run_with_pack(move |pack| {
+        let hands = crate::models::channel_hands(&app, pack)?;
+        jobs::save_cast(pack, &root, &job, &hands, &answers)
+    })
     .await
 }
 
