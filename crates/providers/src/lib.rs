@@ -17,6 +17,7 @@ pub mod cli;
 mod error;
 pub mod gemini;
 pub mod local;
+pub mod manual;
 pub mod openai;
 mod types;
 
