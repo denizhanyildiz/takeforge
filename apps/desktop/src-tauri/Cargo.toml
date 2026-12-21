@@ -16,7 +16,6 @@ default = ["personal-cli"]
 personal-cli = [
   "dep:getrandom",
   "dep:takeforge-mcp-host",
-  "dep:takeforge-providers",
   "takeforge-providers/personal-cli",
 ]
 
@@ -27,7 +26,8 @@ serde_json.workspace = true
 takeforge-core.workspace = true
 takeforge-store.workspace = true
 takeforge-mcp-host = { workspace = true, optional = true }
-takeforge-providers = { workspace = true, optional = true }
+takeforge-providers.workspace = true
+takeforge-packs.workspace = true
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 trash = { version = "~5.2.3", default-features = false, features = ["coinit_apartmentthreaded"] }
