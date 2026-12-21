@@ -47,6 +47,48 @@ export const keyStatus = () => invoke<KeyStatus[]>("key_status");
 export const keySet = (provider: string, key: string) => invoke<void>("key_set", { provider, key });
 export const keyRemove = (provider: string) => invoke<void>("key_remove", { provider });
 
+/** Mirrors `RouteDto` in `src-tauri/src/models.rs`. */
+export interface RouteChoice {
+  provider: string;
+  model: string;
+}
+
+/** Mirrors `ProjectView`: the channel settings the Models screen edits. */
+export interface ProjectView {
+  voice: string;
+  hands: string;
+  set: string;
+  reviewPolicy: "always" | "when-lint-fails" | "never";
+  drafter: RouteChoice;
+  reviewer: RouteChoice | null;
+  verifier: RouteChoice;
+  tokensPerRun: number;
+}
+
+/** One thing a role can be set to. `available` false = shown but not choosable, with `note` why. */
+export interface RouteOption extends RouteChoice {
+  label: string;
+  available: boolean;
+  note: string | null;
+}
+
+export interface ModelsView {
+  project: ProjectView;
+  options: RouteOption[];
+  defaultHands: string;
+  defaultSet: string;
+}
+
+export interface TestResult {
+  kind: "ok" | "info" | "warning";
+  message: string;
+}
+
+export const modelsGet = () => invoke<ModelsView>("models_get");
+export const modelsSave = (project: ProjectView) => invoke<ProjectView>("models_save", { project });
+export const modelsTest = (provider: string, model: string) =>
+  invoke<TestResult>("models_test", { provider, model });
+
 export const appInfo = () => invoke<AppInfo>("app_info");
 export const getPipelineSettings = () => invoke<PipelineSettings>("get_pipeline_settings");
 export const savePipelineSettings = (settings: PipelineSettings) =>

@@ -56,6 +56,12 @@ fn keychain_error(e: impl std::fmt::Display) -> String {
     format!("The system keychain refused: {e}. Unlock it and try again.")
 }
 
+/// A saved key, for building a provider adapter. The caller must not log or return it.
+pub(crate) async fn read_key(provider: &str) -> Result<Option<String>, String> {
+    let name = secret_name(provider)?;
+    blocking(move |store| store.get(&name).map_err(keychain_error)).await
+}
+
 /// Which providers have a key saved.
 #[tauri::command]
 pub async fn key_status() -> Result<Vec<KeyStatus>, String> {

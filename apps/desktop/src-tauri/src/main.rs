@@ -13,6 +13,7 @@ mod chat;
 mod commands;
 mod jobs;
 mod keys;
+mod models;
 mod settings;
 #[cfg(feature = "personal-cli")]
 mod tools;
@@ -84,6 +85,9 @@ fn main() {
             keys::key_status,
             keys::key_set,
             keys::key_remove,
+            models::models_get,
+            models::models_save,
+            models::models_test,
             commands::get_pipeline_settings,
             commands::save_pipeline_settings,
             commands::suggest_python,

@@ -6,7 +6,7 @@
 //! the file itself (the caller passes the text).
 //! **Invariant:** a missing or empty file is valid: local drafter, no reviewer, hand-off verifier.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 /// What a model step is for. Steps ask for a role; the project says who plays it.
@@ -21,7 +21,7 @@ pub enum Role {
 }
 
 /// When the reviewer runs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ReviewPolicy {
     /// Every run.
@@ -34,7 +34,7 @@ pub enum ReviewPolicy {
 }
 
 /// Who plays a role.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Route {
     /// Provider id as in `LlmProvider::id`, e.g. `anthropic`, `local:ollama`, `manual`.
     pub provider: String,
@@ -43,11 +43,11 @@ pub struct Route {
     pub model: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Roles {
     #[serde(default = "local_drafter")]
     drafter: Route,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     reviewer: Option<Route>,
     #[serde(default = "manual_verifier")]
     verifier: Route,
@@ -65,7 +65,7 @@ impl Default for Roles {
 
 fn local_drafter() -> Route {
     Route {
-        provider: "local:ollama".into(),
+        provider: "local:Ollama".into(),
         model: String::new(),
     }
 }
@@ -77,7 +77,7 @@ fn manual_verifier() -> Route {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 struct Budget {
     #[serde(default = "default_tokens")]
     tokens_per_run: u64,
@@ -98,7 +98,7 @@ fn default_tokens() -> u64 {
 /// One channel's settings.
 // shortcut: no cost cap per run yet (ADR-0011 §1 lists one); tokens are the only budget until the
 // price table exists. Add `cost_cap_usd` with the ledger's cost column.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Project {
     /// Channel name shown in the app.
     #[serde(default = "default_name")]
@@ -167,6 +167,27 @@ impl Project {
         }
     }
 
+    /// Choose who plays `role`. A reviewer can be removed (`None`); the other two cannot, so
+    /// `None` for them is ignored.
+    pub fn set_route(&mut self, role: Role, route: Option<Route>) {
+        match (role, route) {
+            (Role::Reviewer, r) => self.roles.reviewer = r,
+            (Role::Drafter, Some(r)) => self.roles.drafter = r,
+            (Role::Verifier, Some(r)) => self.roles.verifier = r,
+            _ => {}
+        }
+    }
+
+    /// Set the token budget of one run.
+    pub fn set_tokens_per_run(&mut self, tokens: u64) {
+        self.budget.tokens_per_run = tokens;
+    }
+
+    /// The text of `project.toml`.
+    pub fn to_toml(&self) -> Result<String, toml::ser::Error> {
+        toml::to_string_pretty(self)
+    }
+
     /// Token budget of one run.
     pub fn tokens_per_run(&self) -> u64 {
         self.budget.tokens_per_run
@@ -181,7 +202,7 @@ mod tests {
     #[test]
     fn empty_file_is_the_default_project() {
         let p = Project::from_toml("").unwrap();
-        assert_eq!(p.route(Role::Drafter).unwrap().provider, "local:ollama");
+        assert_eq!(p.route(Role::Drafter).unwrap().provider, "local:Ollama");
         assert!(p.route(Role::Reviewer).is_none());
         assert_eq!(p.route(Role::Verifier).unwrap().provider, "manual");
         assert_eq!(p.review_policy, ReviewPolicy::WhenLintFails);
@@ -206,8 +227,34 @@ mod tests {
         assert_eq!(p.review_policy, ReviewPolicy::Always);
         assert_eq!(p.route(Role::Reviewer).unwrap().model, "claude-haiku-5-5");
         // A role that is not mentioned keeps its default.
-        assert_eq!(p.route(Role::Drafter).unwrap().provider, "local:ollama");
+        assert_eq!(p.route(Role::Drafter).unwrap().provider, "local:Ollama");
         assert_eq!(p.tokens_per_run(), 50_000);
+    }
+
+    #[test]
+    fn a_project_survives_a_round_trip_through_its_file() {
+        let mut p = Project::default();
+        p.set_route(
+            Role::Reviewer,
+            Some(Route {
+                provider: "anthropic".into(),
+                model: "m".into(),
+            }),
+        );
+        p.set_route(
+            Role::Drafter,
+            Some(Route {
+                provider: "gemini".into(),
+                model: "g".into(),
+            }),
+        );
+        p.set_tokens_per_run(1234);
+        p.hands = "gloved hands".into();
+        p.review_policy = ReviewPolicy::Never;
+        assert_eq!(Project::from_toml(&p.to_toml().unwrap()).unwrap(), p);
+        p.set_route(Role::Reviewer, None);
+        assert!(!p.to_toml().unwrap().contains("reviewer"));
+        assert_eq!(Project::from_toml(&p.to_toml().unwrap()).unwrap(), p);
     }
 
     #[test]
