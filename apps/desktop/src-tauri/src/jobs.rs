@@ -234,6 +234,93 @@ fn same_topic(entry: &Value, topic: &str) -> bool {
         .is_some_and(|t| t.trim().eq_ignore_ascii_case(topic.trim()))
 }
 
+/// Similarity (0..1) at or above which a new topic counts as a duplicate of a produced one.
+const DUPLICATE_THRESHOLD: f64 = 0.8;
+
+/// Closest produced videos for `topic` and whether it is blocked as a duplicate (the legacy
+/// bridge's `duplicates`, now from the pack's topic log code).
+pub fn check_topic(shorts_root: &Path, topic: &str) -> Result<Value, String> {
+    let topic = topic.trim();
+    if topic.is_empty() {
+        return Err("Type a topic first.".into());
+    }
+    let log = std::fs::read_to_string(shorts_root.join(TOPIC_LOG))
+        .map(|t| takeforge_packs::topics::parse(&t))
+        .unwrap_or_default();
+    let matches = takeforge_packs::topics::similar(topic, &log, 3);
+    let top = matches
+        .first()
+        .and_then(|m| m.get("score"))
+        .and_then(Value::as_f64);
+    Ok(serde_json::json!({
+        "blocked": top.is_some_and(|s| s >= DUPLICATE_THRESHOLD),
+        "threshold": DUPLICATE_THRESHOLD,
+        "matches": matches,
+    }))
+}
+
+/// The folder-name part of a topic: letters and digits, dashes between, at most 50 characters.
+fn slug(topic: &str) -> String {
+    let mut out = String::new();
+    for c in topic.to_lowercase().chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c);
+        } else if !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    let out: String = out.trim_matches('-').chars().take(50).collect();
+    if out.is_empty() {
+        "video".into()
+    } else {
+        out
+    }
+}
+
+/// Create `<shorts_root>/output/<stamp>_<slug>/scenario.json` holding the empty template, unless
+/// a scenario is already there. Refuses a blocked duplicate unless `force`. `stamp` is
+/// `YYYYMMDD-HHMM` in local time.
+pub fn create_job(
+    shorts_root: &Path,
+    topic: &str,
+    force: bool,
+    stamp: &str,
+) -> Result<PathBuf, String> {
+    let check = check_topic(shorts_root, topic)?;
+    if check["blocked"] == true && !force {
+        let best = &check["matches"][0];
+        let name = ["title", "topic"]
+            .iter()
+            .filter_map(|k| best[k].as_str())
+            .find(|s| !s.is_empty())
+            .unwrap_or("");
+        return Err(format!("Too similar to an existing video: {name}."));
+    }
+    let topic = topic.trim();
+    let job = shorts_root
+        .join("output")
+        .join(format!("{stamp}_{}", slug(topic)));
+    std::fs::create_dir_all(&job).map_err(|e| format!("Could not create the video folder: {e}"))?;
+    let file = job.join("scenario.json");
+    if !file.exists() {
+        let template = serde_json::json!({
+            "topic": topic,
+            "title": "How to ...",
+            "title_hashtags": ["#shorts", "#howto"],
+            "description": "",
+            "hashtags": ["#shorts", "#howto"],
+            "thumbnail_hook": ["", "", ""],
+            "verified_steps": {"method": "", "steps": [], "tip": ""},
+            "review_changes": [],
+            "scenes": [{"narration": "", "veo_prompt": ""}],
+            "outro": {"narration": "", "veo_prompt": ""},
+        });
+        let body = serde_json::to_string_pretty(&template).map_err(|e| e.to_string())?;
+        std::fs::write(&file, body).map_err(|e| format!("Could not write the scenario: {e}"))?;
+    }
+    Ok(job)
+}
+
 /// Whether the pipeline's topic log (`produced_topics.json`) lists `topic`.
 pub fn topic_logged(shorts_root: &Path, topic: &str) -> bool {
     std::fs::read_to_string(shorts_root.join(TOPIC_LOG))
@@ -300,6 +387,7 @@ fn text_of(v: &Value, key: &str) -> String {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)] // tests: a panic is the failure report
 mod tests {
     use super::*;
 
@@ -308,6 +396,56 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("output")).expect("temp dir");
         d
+    }
+
+    #[test]
+    fn a_new_job_gets_a_folder_named_by_time_and_topic_and_the_template() {
+        let root = temp("create");
+        let job = create_job(&root, "  How to Peel Garlic!  ", false, "20261221-0930").unwrap();
+        assert_eq!(job.file_name().unwrap(), "20261221-0930_how-to-peel-garlic");
+        let t: Value =
+            serde_json::from_str(&std::fs::read_to_string(job.join("scenario.json")).unwrap())
+                .unwrap();
+        assert_eq!(t["topic"], "How to Peel Garlic!");
+        assert_eq!(t["scenes"].as_array().unwrap().len(), 1);
+        // Creating again keeps what is already written.
+        std::fs::write(job.join("scenario.json"), r#"{"topic":"kept"}"#).unwrap();
+        create_job(&root, "How to Peel Garlic!", false, "20261221-0930").unwrap();
+        assert!(std::fs::read_to_string(job.join("scenario.json"))
+            .unwrap()
+            .contains("kept"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_duplicate_of_a_logged_topic_is_refused_unless_forced() {
+        let root = temp("dup");
+        std::fs::write(
+            root.join(TOPIC_LOG),
+            r#"[{"topic":"How to peel garlic","title":"Peel garlic"}]"#,
+        )
+        .unwrap();
+        let check = check_topic(&root, "how to peel garlic").unwrap();
+        assert_eq!(check["blocked"], true);
+        let err = create_job(&root, "how to peel garlic", false, "20261221-0930").unwrap_err();
+        assert!(
+            err.contains("Too similar") && err.contains("Peel garlic"),
+            "{err}"
+        );
+        assert!(create_job(&root, "how to peel garlic", true, "20261221-0930").is_ok());
+        assert_eq!(
+            check_topic(&root, "How to boil an egg").unwrap()["blocked"],
+            false
+        );
+        assert!(check_topic(&root, "   ").is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn slugs_are_ascii_dashed_and_at_most_fifty_characters() {
+        assert_eq!(slug("Çay: nasıl demlenir?"), "ay-nas-l-demlenir");
+        assert_eq!(slug("???"), "video");
+        assert_eq!(slug(&"a".repeat(80)).len(), 50);
     }
 
     fn job(root: &Path, id: &str, scenario: &str) -> PathBuf {
