@@ -71,20 +71,11 @@ IMPORT_JOURNAL = ".importing.json"
 PEAK_COUNT = 600
 
 
-
 class BridgeError(RuntimeError):
     """A user-facing error with a plain-language remedy (never a stack trace in the UI)."""
 
     #: Tells the RPC server to send the message as-is (code -32000) for the UI to show.
     public = True
-
-
-
-
-
-
-
-
 
 
 def scene_prompts(data: dict[str, Any]) -> list[tuple[str, str]]:
@@ -95,10 +86,6 @@ def scene_prompts(data: dict[str, Any]) -> list[tuple[str, str]]:
     if data.get("outro"):
         items.append(("outro", data["outro"].get("veo_prompt") or ""))
     return items
-
-
-
-
 
 
 def scene_durations(timing: Any) -> list[float]:
@@ -395,7 +382,6 @@ class ShortsBridge:
         ]
         return findings, realism
 
-
     def _run_stage(self, job: Path, stage: str, fn: Any, *args: Any, **kwargs: Any) -> Any:
         self.server.notify("progress", {"job": str(job), "stage": stage, "state": "started"})
         try:
@@ -451,11 +437,6 @@ class ShortsBridge:
         """Every produced video (topic, title, date)."""
         return self._module("topics").load_topics()
 
-
-
-
-
-
     def check(self, params: dict[str, Any]) -> dict[str, Any]:
         """Quality report: cast status, AI-slop findings and Veo realism risks."""
         job = self._job(params)
@@ -470,10 +451,6 @@ class ShortsBridge:
             "slop": findings,
             "realism": realism,
         }
-
-
-
-
 
     # ---- heavy methods ---------------------------------------------------
     def prepare(self, params: dict[str, Any]) -> dict[str, Any]:

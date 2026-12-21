@@ -31,8 +31,6 @@ needs_legacy = pytest.mark.skipif(
 )
 
 
-
-
 def test_missing_pipeline_gives_actionable_error(tmp_path):
     bridge = ShortsBridge(Server(), tmp_path)
     with pytest.raises(BridgeError, match="Settings → Pipeline"):
@@ -159,12 +157,6 @@ GOOD_SCENARIO = {
     "outro": {"narration": "thanks", "veo_prompt": ""},
     "casting_confirmed": True,
 }
-
-
-
-
-
-
 
 
 FAKE_LEGACY = {
@@ -350,14 +342,6 @@ def fake_bridge(tmp_path):
         sys.path.remove(str(root.resolve()))
 
 
-
-
-
-
-
-
-
-
 def _real_job(tmp_path: Path) -> Path:
     """A temp job holding a copy of a real legacy scenario (never writes into the pipeline)."""
     jobs = sorted((LEGACY / "output").glob("*/scenario.json"))
@@ -367,8 +351,6 @@ def _real_job(tmp_path: Path) -> Path:
     job.mkdir()
     shutil.copy(jobs[0], job / "scenario.json")
     return job
-
-
 
 
 # ---- cast approval (screen 4) --------------------------------------------------
@@ -385,26 +367,6 @@ CAST_SCENARIO = {
 }
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 @pytest.mark.parametrize("content", ["{not json", "[1, 2]", b"\xff\xfe\x00bad"])
 def test_damaged_scenario_file_gives_plain_message(fake_bridge, content):
     bridge, job = fake_bridge
@@ -419,8 +381,6 @@ def test_damaged_scenario_file_gives_plain_message(fake_bridge, content):
         message = str(info.value)
         assert "damaged" in message
         assert "Error" not in message.split(":")[0]  # no Python class prefix
-
-
 
 
 # ---- narration (TF-00011) -------------------------------------------------------------------
