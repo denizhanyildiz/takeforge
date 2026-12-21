@@ -143,7 +143,7 @@ export const deleteJob = (job: string, forgetTopic: boolean) =>
 /** URL the webview can load for a file in the videos folder (Tauri asset protocol). */
 export const fileUrl = (path: string) => convertFileSrc(path);
 
-/** One produced video close to a typed topic (from the worker's `shorts.duplicates`). */
+/** One produced video close to a typed topic (from `check_topic`). */
 export interface TopicMatch {
   topic?: string;
   title?: string;

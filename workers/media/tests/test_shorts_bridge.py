@@ -7,7 +7,6 @@ and are skipped elsewhere (e.g. CI).
 
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -19,10 +18,6 @@ from takeforge_worker.rpc import Server
 from takeforge_worker.shorts_bridge import (
     BridgeError,
     ShortsBridge,
-    describe_validation_error,
-    extract_scenario_json,
-    similar_topics,
-    topic_mismatch,
 )
 
 PRODUCED = [
@@ -34,13 +29,6 @@ LEGACY = Path(os.environ.get("TAKEFORGE_SHORTS_ROOT", "~/Documents/shorts")).exp
 needs_legacy = pytest.mark.skipif(
     not (LEGACY / "shorts" / "__init__.py").exists(), reason="legacy shorts pipeline not present"
 )
-
-
-def test_similar_topics_ranks_near_duplicates_first():
-    ranked = similar_topics("how to peel pomegranate", PRODUCED)
-    assert ranked[0]["topic"] == "How to peel a pomegranate"
-    assert ranked[0]["score"] >= 0.8
-    assert ranked[1]["score"] < 0.8
 
 
 def test_missing_pipeline_gives_actionable_error(tmp_path):
@@ -60,7 +48,6 @@ def test_bridge_errors_reach_the_ui_verbatim(tmp_path):
 @pytest.mark.parametrize(
     ("method", "params", "expected"),
     [
-        ("shorts.new_job", {}, "Type a topic first."),
         ("shorts.check", {}, "Missing 'job'."),
         ("shorts.add_clip", {"job": "/nonexistent"}, "has no scenario.json"),
     ],
@@ -147,23 +134,17 @@ def test_health_and_topics_against_real_pipeline():
 
 
 @needs_legacy
-def test_check_and_cast_return_structured_report(tmp_path):
+def test_check_returns_a_structured_report(tmp_path):
     jobs = sorted((LEGACY / "output").glob("*/scenario.json"))
     if not jobs:
         pytest.skip("no legacy job with a scenario.json")
     job = tmp_path / "job"
     job.mkdir()
     shutil.copy(jobs[0], job / "scenario.json")
-    check, cast = _rpc(
-        [
-            {"id": 1, "method": "shorts.check", "params": {"job": str(job)}},
-            {"id": 2, "method": "shorts.cast", "params": {"job": str(job)}},
-        ]
-    )
+    (check,) = _rpc([{"id": 1, "method": "shorts.check", "params": {"job": str(job)}}])
     report = check["result"]
     assert set(report) == {"ready", "cast", "slop", "realism"}
     assert all({"severity", "where", "message"} <= set(f) for f in report["slop"])
-    assert isinstance(cast["result"]["entities"], list)
 
 
 # ---- scenario hand-off (screen 2) --------------------------------------------
@@ -176,47 +157,6 @@ GOOD_SCENARIO = {
     "outro": {"narration": "thanks", "veo_prompt": ""},
     "casting_confirmed": True,
 }
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        json.dumps(GOOD_SCENARIO),
-        "Here you go:\n```json\n" + json.dumps(GOOD_SCENARIO, indent=2) + "\n```\nEnjoy!",
-        "```\n" + json.dumps(GOOD_SCENARIO) + "\n```",
-        "Sure! " + json.dumps(GOOD_SCENARIO) + " Let me know.",
-    ],
-)
-def test_extract_scenario_json_accepts_chat_replies(text):
-    assert extract_scenario_json(text)["title"] == "How to Poach an Egg"
-
-
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ("", "Paste the JSON"),
-        ('{"title": "x",}', "not valid JSON (line 1"),
-        ("[1, 2]", "one JSON object"),
-        ("x" * 200_001, "far too long"),
-    ],
-)
-def test_extract_scenario_json_explains_problems(text, expected):
-    with pytest.raises(BridgeError, match=re.escape(expected)):
-        extract_scenario_json(text)
-
-
-def test_describe_validation_error_is_one_plain_line():
-    class FakeValidationError(ValueError):
-        def errors(self):
-            return [
-                {"loc": ("scenes",), "msg": "Value error, Not enough scenes (>=3)"},
-                {"loc": ("scenes", 0, "narration"), "msg": "Field required"},
-            ]
-
-    assert describe_validation_error(FakeValidationError()) == (
-        "scenes: Not enough scenes (>=3); scenes.0.narration: Field required"
-    )
-    assert describe_validation_error(ValueError("plain")) == "plain"
 
 
 FAKE_LEGACY = {
@@ -402,51 +342,6 @@ def fake_bridge(tmp_path):
         sys.path.remove(str(root.resolve()))
 
 
-def test_scenario_prompt_has_rules_once_topic_shape_and_json_only(fake_bridge):
-    bridge, job = fake_bridge
-    prompt = bridge.scenario_prompt({"job": str(job)})["prompt"]
-    assert "Topic: How to poach an egg" in prompt
-    for rule in ("GUIDE", "ACCURACY", "VOICE", "VEO", "REALISM"):
-        assert prompt.count(rule) == 1, rule
-    assert '"veo_prompt"' in prompt and '"verified_steps"' in prompt
-    assert prompt.rstrip().endswith("no comments.")
-
-
-def test_save_scenario_writes_backup_keeps_topic_and_resets_cast(fake_bridge):
-    bridge, job = fake_bridge
-    before = (job / "scenario.json").read_text()
-    reply = "```json\n" + json.dumps(GOOD_SCENARIO) + "\n```"
-    result = bridge.save_scenario({"job": str(job), "scenario": reply})
-    saved = json.loads((job / "scenario.json").read_text())
-    assert (job / "scenario.prev.json").read_text() == before
-    assert saved["topic"] == "How to poach an egg"
-    assert "casting_confirmed" not in saved
-    assert result["scenario"] == saved
-    assert result["slop"] == [{"severity": "warn", "where": "scene 1", "message": "stiff"}]
-    assert {"where": "scene 1", "message": "empty veo_prompt"} in result["realism"]
-    assert not (job / "scenario.json.tmp").exists()
-
-
-def test_a_saved_scenario_can_be_read_back_without_a_paste(fake_bridge):
-    bridge, job = fake_bridge
-    (job / "scenario.json").write_text("{}")  # only a template so far
-    assert bridge.saved_scenario({"job": str(job)})["scenario"] is None
-    saved = bridge.save_scenario({"job": str(job), "scenario": json.dumps(GOOD_SCENARIO)})
-    again = bridge.saved_scenario({"job": str(job)})
-    assert again["scenario"] == saved["scenario"]
-    assert again["slop"] == saved["slop"] and again["realism"] == saved["realism"]
-
-
-def test_invalid_scenario_is_explained_and_nothing_is_written(fake_bridge):
-    bridge, job = fake_bridge
-    before = (job / "scenario.json").read_text()
-    bad = {**GOOD_SCENARIO, "scenes": [{"narration": "a"}]}
-    with pytest.raises(BridgeError, match=r"required shape: Not enough scenes"):
-        bridge.save_scenario({"job": str(job), "scenario": json.dumps(bad)})
-    assert (job / "scenario.json").read_text() == before
-    assert not (job / "scenario.prev.json").exists()
-
-
 def _real_job(tmp_path: Path) -> Path:
     """A temp job holding a copy of a real legacy scenario (never writes into the pipeline)."""
     jobs = sorted((LEGACY / "output").glob("*/scenario.json"))
@@ -456,39 +351,6 @@ def _real_job(tmp_path: Path) -> Path:
     job.mkdir()
     shutil.copy(jobs[0], job / "scenario.json")
     return job
-
-
-@needs_legacy
-def test_scenario_prompt_and_save_against_real_pipeline(tmp_path):
-    job = _real_job(tmp_path)
-    scenario = json.loads((job / "scenario.json").read_text(encoding="utf-8"))
-    bad = {**scenario, "scenes": scenario["scenes"][:1]}
-    prompt, saved, invalid = _rpc(
-        [
-            {"id": 1, "method": "shorts.scenario_prompt", "params": {"job": str(job)}},
-            {
-                "id": 2,
-                "method": "shorts.save_scenario",
-                "params": {"job": str(job), "scenario": "```json\n" + json.dumps(scenario) + "```"},
-            },
-            {
-                "id": 3,
-                "method": "shorts.save_scenario",
-                "params": {"job": str(job), "scenario": json.dumps(bad)},
-            },
-        ]
-    )
-    text = prompt["result"]["prompt"]
-    assert scenario["topic"] in text and "Reply with the JSON object only" in text
-    assert "Accuracy rules" in text and "Physical realism rules" in text
-    assert text.count("Accuracy rules") == 1
-    result = saved["result"]
-    assert result["scenario"]["title"]
-    assert set(result) == {"job", "scenario", "slop", "realism", "topic_warning"}
-    assert result["topic_warning"] is None  # same subject: no heads-up
-    assert (job / "scenario.prev.json").is_file()
-    assert invalid["error"]["code"] == -32000
-    assert "Not enough scenes" in invalid["error"]["message"]
 
 
 # ---- cast approval (screen 4) --------------------------------------------------
@@ -505,151 +367,6 @@ CAST_SCENARIO = {
 }
 
 
-def _cast_job(fake_bridge):
-    bridge, job = fake_bridge
-    (job / "scenario.json").write_text(json.dumps(CAST_SCENARIO))
-    return bridge, job
-
-
-def test_cast_lists_scenes_for_every_entity(fake_bridge):
-    bridge, job = _cast_job(fake_bridge)
-    rows = {r["entity"]: r for r in bridge.cast({"job": str(job)})["entities"]}
-    assert rows["setting"]["scenes"] == ["scene 1", "scene 2", "scene 3"]
-    assert rows["mug"]["scenes"] == ["scene 1", "scene 3"]
-    assert rows["hands (channel default)"]["scenes"] == ["scene 1"]
-    assert rows["dog"]["scenes"] == ["scene 2"] and rows["dog"]["description"] is None
-
-
-def test_save_cast_requires_living_beings_and_writes_nothing(fake_bridge):
-    bridge, job = _cast_job(fake_bridge)
-    before = (job / "scenario.json").read_text()
-    with pytest.raises(BridgeError, match=r"You must decide.*dog"):
-        bridge.save_cast({"job": str(job), "answers": {"jar": "a clear jar", "dog": "  "}})
-    with pytest.raises(BridgeError, match=r"Still missing a description: jar \(vessel, scene 2\)"):
-        bridge.save_cast({"job": str(job), "answers": {"dog": "a small brown terrier"}})
-    with pytest.raises(
-        BridgeError, match=r"not in this video's cast \(re-open the cast form\): cat"
-    ):
-        bridge.save_cast({"job": str(job), "answers": {"cat": "grey"}})
-    with pytest.raises(BridgeError, match=r"'dog' must be text"):
-        bridge.save_cast({"job": str(job), "answers": {"dog": 3, "jar": "a clear jar"}})
-    assert (job / "scenario.json").read_text() == before
-    assert not (job / "scenario.prev.json").exists()
-
-
-def test_save_cast_writes_bible_backup_and_confirms(fake_bridge):
-    bridge, job = _cast_job(fake_bridge)
-    before = (job / "scenario.json").read_text()
-    result = bridge.save_cast(
-        {
-            "job": str(job),
-            "answers": {
-                "hands (channel default)": "default hands",
-                "setting": "a sunny wooden kitchen",
-                "mug": "",
-                "dog": "a small brown terrier",
-                "jar": "a clear glass jar",
-            },
-        }
-    )
-    saved = json.loads((job / "scenario.json").read_text())
-    assert saved["casting_confirmed"] is True
-    assert saved["visual_bible"] == {
-        "setting": "a sunny wooden kitchen",
-        "mug": "a black mug",
-        "dog": "a small brown terrier",
-        "jar": "a clear glass jar",
-    }, "unchanged default hands are not copied; an empty object answer keeps its look"
-    assert (job / "scenario.prev.json").read_text() == before
-    assert result["ok"] is True and result["problems"] == []
-
-
-def test_save_cast_edited_hands_become_a_video_override(fake_bridge):
-    bridge, job = _cast_job(fake_bridge)
-    answers = {"hands (channel default)": "an older man's hands", "dog": "a pug", "jar": "a jar"}
-    bridge.save_cast({"job": str(job), "answers": answers})
-    saved = json.loads((job / "scenario.json").read_text())
-    assert saved["visual_bible"]["hands"] == "an older man's hands"
-
-
-def test_hands_override_shows_one_hands_card(fake_bridge):
-    bridge, job = fake_bridge
-    scenario = {**CAST_SCENARIO, "visual_bible": {**CAST_SCENARIO["visual_bible"], "hands": "old"}}
-    (job / "scenario.json").write_text(json.dumps(scenario))
-    rows = bridge.cast({"job": str(job)})["entities"]
-    hands = [r for r in rows if "hands" in r["entity"]]
-    assert [(r["entity"], r["description"]) for r in hands] == [("hands (channel default)", "old")]
-    answers = {"hands (channel default)": "young hands", "dog": "a pug", "jar": "a jar"}
-    bridge.save_cast({"job": str(job), "answers": answers})
-    bible = json.loads((job / "scenario.json").read_text())["visual_bible"]
-    assert bible["hands"] == "young hands" and "hands (channel default)" not in bible
-
-
-def test_save_cast_keeps_the_scenarios_key_spelling(fake_bridge, monkeypatch):
-    bridge, job = fake_bridge
-    scenario = {**CAST_SCENARIO, "visual_bible": {"Setting": "a kitchen", "mug": "a black mug"}}
-    (job / "scenario.json").write_text(json.dumps(scenario))
-    casting = bridge._module("casting")
-    original = casting.cast_list
-
-    def lowercased(data, hands_default=""):  # like the legacy module
-        return [{**r, "entity": r["entity"].lower()} for r in original(data, hands_default)]
-
-    monkeypatch.setattr(casting, "cast_list", lowercased)
-    answers = {"setting": "a sunny kitchen", "dog": "a pug", "jar": "a jar"}
-    bridge.save_cast({"job": str(job), "answers": answers})
-    bible = json.loads((job / "scenario.json").read_text())["visual_bible"]
-    assert bible["Setting"] == "a sunny kitchen" and "setting" not in bible
-
-
-@needs_legacy
-def test_cast_and_save_cast_against_real_pipeline(tmp_path):
-    job = _real_job(tmp_path)
-    scenario = json.loads((job / "scenario.json").read_text(encoding="utf-8"))
-    scenario.pop("casting_confirmed", None)
-    first = scenario["scenes"][0]
-    first["veo_prompt"] = (first.get("veo_prompt") or "") + " A small dog sits by the counter."
-    (job / "scenario.json").write_text(json.dumps(scenario), encoding="utf-8")
-    (cast,) = _rpc([{"id": 1, "method": "shorts.cast", "params": {"job": str(job)}}])
-    rows = cast["result"]["entities"]
-    dog = next(r for r in rows if r["entity"] == "dog")
-    assert dog["ask_always"] and dog["description"] is None and dog["scenes"] == ["scene 1"]
-    assert all(isinstance(r["scenes"], list) for r in rows)
-    full = {r["entity"]: r["description"] or f"a plain test {r['entity']}" for r in rows}
-    no_dog = {k: v for k, v in full.items() if k != "dog"}
-    refused, saved, check = _rpc(
-        [
-            {"id": 1, "method": "shorts.save_cast", "params": {"job": str(job), "answers": no_dog}},
-            {"id": 2, "method": "shorts.save_cast", "params": {"job": str(job), "answers": full}},
-            {"id": 3, "method": "shorts.check", "params": {"job": str(job)}},
-        ]
-    )
-    assert "You must decide" in refused["error"]["message"] and "dog" in refused["error"]["message"]
-    assert saved["result"]["ok"] is True
-    written = json.loads((job / "scenario.json").read_text(encoding="utf-8"))
-    assert written["casting_confirmed"] is True and written["visual_bible"]["dog"]
-    assert (job / "scenario.prev.json").is_file()
-    assert check["result"]["cast"]["ok"] is True
-
-
-def test_topic_mismatch_warns_only_for_unrelated_subjects():
-    job = "How to poach an egg"
-    same = {"topic": "how to poach eggs", "title": "How to Poach an Egg"}
-    assert topic_mismatch(job, same) is None
-    assert topic_mismatch(job, {"title": "How to ..."}) is None
-    assert topic_mismatch("", {"topic": "How to tie a tie"}) is None
-    warning = topic_mismatch(job, {"topic": "How to tie a tie", "title": "How to Tie a Tie"})
-    assert warning and "How to tie a tie" in warning and job in warning
-
-
-def test_save_scenario_returns_topic_warning_but_still_saves(fake_bridge):
-    bridge, job = fake_bridge
-    pasted = {**GOOD_SCENARIO, "topic": "How to tie a tie", "title": "How to Tie a Tie"}
-    result = bridge.save_scenario({"job": str(job), "scenario": json.dumps(pasted)})
-    assert result["topic_warning"]
-    assert json.loads((job / "scenario.json").read_text())["topic"] == "How to poach an egg"
-
-
 @pytest.mark.parametrize("content", ["{not json", "[1, 2]", b"\xff\xfe\x00bad"])
 def test_damaged_scenario_file_gives_plain_message(fake_bridge, content):
     bridge, job = fake_bridge
@@ -658,26 +375,12 @@ def test_damaged_scenario_file_gives_plain_message(fake_bridge, content):
         target.write_bytes(content)
     else:
         target.write_text(content)
-    for call in (bridge.scenario_prompt, bridge.check):
+    for call in (bridge.check,):
         with pytest.raises(BridgeError) as info:
             call({"job": str(job)})
         message = str(info.value)
         assert "damaged" in message
         assert "Error" not in message.split(":")[0]  # no Python class prefix
-
-
-def test_failed_scenario_write_leaves_no_temp_file(fake_bridge, monkeypatch):
-    bridge, job = fake_bridge
-    before = (job / "scenario.json").read_text()
-
-    def boom(*_args, **_kwargs):
-        raise OSError("disk full")
-
-    monkeypatch.setattr("takeforge_worker.shorts_bridge.os.replace", boom)
-    with pytest.raises(OSError):
-        bridge._write_scenario(job, {"topic": "x"})
-    assert not (job / "scenario.json.tmp").exists()
-    assert (job / "scenario.json").read_text() == before
 
 
 # ---- narration (TF-00011) -------------------------------------------------------------------
