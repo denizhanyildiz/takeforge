@@ -78,23 +78,37 @@ pub async fn pipeline_health(app: AppHandle, state: State<'_, AppState>) -> Resu
 }
 
 /// Duplicate check for a typed topic (closest produced videos, and whether it is blocked).
+/// Native since TF-00066: reads the pipeline's topic log, no worker.
 #[tauri::command]
-pub async fn check_topic(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    topic: String,
-) -> Result<Value, String> {
-    call_worker(&app, &state, "shorts.duplicates", json!({ "topic": topic })).await
+pub async fn check_topic(state: State<'_, AppState>, topic: String) -> Result<Value, String> {
+    let root = pipeline_root(&state).await?;
+    tauri::async_runtime::spawn_blocking(move || jobs::check_topic(&root, &topic))
+        .await
+        .map_err(|e| format!("The check failed: {e}"))?
 }
 
-/// Create a job folder with a scenario template; the worker refuses blocked duplicates.
+/// Create a job folder with a scenario template; a blocked duplicate is refused.
 #[tauri::command]
-pub async fn create_job(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    topic: String,
-) -> Result<Value, String> {
-    call_worker(&app, &state, "shorts.new_job", json!({ "topic": topic })).await
+pub async fn create_job(state: State<'_, AppState>, topic: String) -> Result<Value, String> {
+    let root = pipeline_root(&state).await?;
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M").to_string();
+    let job = tauri::async_runtime::spawn_blocking(move || {
+        jobs::create_job(&root, &topic, false, &stamp)
+    })
+    .await
+    .map_err(|e| format!("Creating the video failed: {e}"))??;
+    Ok(json!({ "job": job }))
+}
+
+/// The configured pipeline folder, or a plain-words error when none is set.
+async fn pipeline_root(state: &AppState) -> Result<PathBuf, String> {
+    state
+        .settings
+        .lock()
+        .await
+        .shorts_root
+        .clone()
+        .ok_or_else(|| "Choose the video engine folder in Settings first.".to_string())
 }
 
 /// The hand-off prompt the user pastes into their own chat model. Built natively from the pack

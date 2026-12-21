@@ -564,8 +564,8 @@ async fn run(
             let list = commands::list_jobs(state).await?;
             serde_json::to_value(list).map_err(|e| e.to_string())
         }
-        "check_topic" => commands::check_topic(handle, state, text(args, "topic")?.into()).await,
-        "create_video" => commands::create_job(handle, state, text(args, "topic")?.into()).await,
+        "check_topic" => commands::check_topic(state, text(args, "topic")?.into()).await,
+        "create_video" => commands::create_job(state, text(args, "topic")?.into()).await,
         "writing_rules" => commands::scenario_prompt(job()?).await,
         "save_scenario" => {
             let scenario = match &args["scenario"] {
