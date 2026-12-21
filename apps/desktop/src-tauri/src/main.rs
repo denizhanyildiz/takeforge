@@ -10,6 +10,8 @@
 mod bridge;
 #[cfg(feature = "personal-cli")]
 mod chat;
+#[cfg(feature = "personal-cli")]
+mod cli_provider;
 mod commands;
 mod jobs;
 mod keys;

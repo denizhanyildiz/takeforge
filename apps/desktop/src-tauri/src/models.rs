@@ -129,6 +129,7 @@ fn view_of(p: &Project) -> ProjectView {
 /// A provider id the app knows: a key provider, a local server, or the manual hand-off.
 fn known_provider(id: &str) -> bool {
     id == "manual"
+        || ["cli:claude", "cli:codex", "cli:agy"].contains(&id)
         || KEY_PROVIDERS.iter().any(|(p, _)| *p == id)
         || id
             .strip_prefix("local:")
@@ -248,6 +249,95 @@ async fn list_cloud_with_deadline(provider: &str, key: String) -> Result<Vec<Str
     }
 }
 
+/// The user's own signed-in tools (personal builds). Listed only when "Use my own plan" is on and
+/// the tool is installed; whether it is signed in is checked by "Test", not on every page open.
+#[cfg(feature = "personal-cli")]
+fn cli_options(app: &tauri::AppHandle) -> Vec<RouteOption> {
+    use takeforge_providers::cli::CliTool;
+    let chat = app.state::<crate::chat::ChatState>();
+    let on = chat.enabled();
+    let mut out = Vec::new();
+    for tool in [CliTool::Claude, CliTool::Codex, CliTool::Antigravity] {
+        let id = format!("cli:{}", tool.program());
+        let name = match tool {
+            CliTool::Claude => "Claude (your plan)",
+            CliTool::Codex => "Codex (your plan)",
+            _ => "Gemini via Antigravity (your plan)",
+        };
+        if !on {
+            out.push(unavailable(
+                &id,
+                name.into(),
+                "switch on \"Use my own plan\" in the chat first".into(),
+            ));
+        } else if crate::chat::find_program(tool).is_none() {
+            out.push(unavailable(
+                &id,
+                name.into(),
+                "not installed on this computer".into(),
+            ));
+        } else {
+            for (model, label, _) in tool.models() {
+                out.push(RouteOption {
+                    provider: id.clone(),
+                    model: (*model).into(),
+                    label: format!("{name} · {label}"),
+                    available: true,
+                    note: None,
+                });
+            }
+        }
+    }
+    out
+}
+
+#[cfg(not(feature = "personal-cli"))]
+fn cli_options(_app: &tauri::AppHandle) -> Vec<RouteOption> {
+    Vec::new()
+}
+
+/// Ask the tool whether it is signed in (free: no model call, nothing of its output is kept).
+#[cfg(feature = "personal-cli")]
+async fn test_cli(app: &tauri::AppHandle, provider: &str) -> TestResult {
+    use takeforge_providers::cli::SignIn;
+    let warn = |message: &str| TestResult {
+        kind: "warning",
+        message: message.into(),
+    };
+    let Some(tool) = crate::cli_provider::tool_of(provider) else {
+        return warn("Unknown tool.");
+    };
+    let chat = app.state::<crate::chat::ChatState>();
+    if !chat.enabled() {
+        return warn("Switch on \"Use my own plan\" in the chat first.");
+    }
+    let Some(program) = crate::chat::find_program(tool) else {
+        return warn("This tool is not installed on this computer.");
+    };
+    let Ok(cwd) = chat.workspace() else {
+        return warn("Could not prepare the working folder.");
+    };
+    let args: Vec<String> = tool.status_args().iter().map(|a| (*a).to_owned()).collect();
+    let never = tokio::sync::Notify::new();
+    let ran = crate::chat::run_to_end(
+        crate::chat::command(&program, &args, &cwd),
+        &never,
+        Duration::from_secs(10),
+    )
+    .await;
+    match ran {
+        Ok(Some((ok, out, err))) => match tool.parse_status(ok, &out, &err) {
+            SignIn::SignedIn => TestResult {
+                kind: "ok",
+                message: "Signed in. Steps use your own plan.".into(),
+            },
+            SignIn::SignedOut => warn("Not signed in. Sign in from the chat screen first."),
+            SignIn::Unknown => warn("Could not tell whether it is signed in."),
+        },
+        _ => warn("The tool did not answer in time."),
+    }
+}
+
 fn unavailable(provider: &str, label: String, note: String) -> RouteOption {
     RouteOption {
         provider: provider.into(),
@@ -258,8 +348,9 @@ fn unavailable(provider: &str, label: String, note: String) -> RouteOption {
     }
 }
 
-async fn route_options() -> Vec<RouteOption> {
+async fn route_options(app: &tauri::AppHandle) -> Vec<RouteOption> {
     let mut out = Vec::new();
+    out.extend(cli_options(app));
     let servers = local::detect().await;
     if servers.is_empty() {
         out.push(unavailable(
@@ -335,7 +426,7 @@ pub async fn models_get(app: tauri::AppHandle) -> Result<ModelsView, String> {
         .map_err(|e| format!("The pack could not be loaded: {e}"))?;
     Ok(ModelsView {
         project: view_of(&project),
-        options: route_options().await,
+        options: route_options(&app).await,
         default_hands: pack.casting.default_hands.clone(),
         default_set: pack.expand.channel.set.clone(),
     })
@@ -362,7 +453,11 @@ pub async fn models_save(
 
 /// Test one route with the cheapest real request: listing the provider's models.
 #[tauri::command]
-pub async fn models_test(provider: String, model: String) -> Result<TestResult, String> {
+pub async fn models_test(
+    app: tauri::AppHandle,
+    provider: String,
+    model: String,
+) -> Result<TestResult, String> {
     if !known_provider(&provider) {
         return Err("Unknown provider.".into());
     }
@@ -371,6 +466,15 @@ pub async fn models_test(provider: String, model: String) -> Result<TestResult, 
             kind: "info",
             message: "Takeforge will show a copy-and-paste window when this is used.".into(),
         });
+    }
+    #[cfg(feature = "personal-cli")]
+    if provider.starts_with("cli:") {
+        return Ok(test_cli(&app, &provider).await);
+    }
+    #[cfg(not(feature = "personal-cli"))]
+    if provider.starts_with("cli:") {
+        let _ = &app;
+        return Err("This build does not include the personal-plan route.".into());
     }
     let models = if let Some(name) = provider.strip_prefix("local:") {
         let found = local::detect().await;
@@ -480,10 +584,18 @@ mod tests {
 
     #[test]
     fn only_known_providers_are_accepted() {
-        for id in ["manual", "anthropic", "openai", "gemini", "local:Ollama"] {
+        for id in [
+            "manual",
+            "anthropic",
+            "openai",
+            "gemini",
+            "local:Ollama",
+            "cli:claude",
+            "cli:agy",
+        ] {
             assert!(known_provider(id), "{id}");
         }
-        for id in ["", "local:", "claude", "local"] {
+        for id in ["", "local:", "claude", "local", "cli:", "cli:bash"] {
             assert!(!known_provider(id), "{id}");
         }
     }
