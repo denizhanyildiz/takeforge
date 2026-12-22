@@ -268,6 +268,7 @@ function StudioView({ view, onScreen, onOpen, onBack, onChanged, revision }: Stu
         onBack={onBack}
         onFixScenario={() => onScreen("scenario")}
         onOpenCast={() => onScreen("cast")}
+        onNext={() => onScreen("voice")}
       />
     );
   } else if (screen === "cast") {

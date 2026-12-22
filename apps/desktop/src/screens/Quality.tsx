@@ -17,6 +17,8 @@ interface Props {
   onBack: () => void;
   onFixScenario: () => void;
   onOpenCast: () => void;
+  /** Go on to the narration; offered only when the report says ready. */
+  onNext: () => void;
 }
 
 /** One finding row: severity badge, where it is, what is wrong. */
@@ -34,7 +36,7 @@ function Finding({ badge, where, children }: { badge: ReactNode; where?: string;
   );
 }
 
-export function Quality({ job, title, onBack, onFixScenario, onOpenCast }: Props) {
+export function Quality({ job, title, onBack, onFixScenario, onOpenCast, onNext }: Props) {
   const [report, setReport] = useState<QualityReport | null>(null);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,7 +102,12 @@ export function Quality({ job, title, onBack, onFixScenario, onOpenCast }: Props
           >
             {report.ready ? (
               <>
-                <strong>Ready</strong> — the cast is approved and nothing blocks the narration.
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span>
+                    <strong>Ready</strong> — the cast is approved and nothing blocks the narration.
+                  </span>
+                  <Button onClick={onNext}>Next: voice</Button>
+                </div>
               </>
             ) : (
               <>
