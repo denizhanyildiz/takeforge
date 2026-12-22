@@ -1,6 +1,6 @@
 id = "youtube-short-howto"
 name = "YouTube Short — How to"
-version = "0.6.0"
+version = "0.6.1"
 description = "Vertical (9:16) how-to Shorts: verified steps, Kokoro narration, one generated clip per scene."
 language = "en"
 scene_schema = "scene.schema.json"
