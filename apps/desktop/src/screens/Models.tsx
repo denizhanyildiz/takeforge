@@ -102,14 +102,14 @@ function RoleRow({
   const current = value ? routeKey(value) : NONE;
   return (
     <Frame.Row className="flex-wrap">
-      <Frame.Content className="whitespace-normal">
+      <Frame.Content className="min-w-48 flex-1 whitespace-normal">
         <Frame.Title>
           {title}
           {optional && <span className="font-normal text-muted-foreground"> · optional</span>}
         </Frame.Title>
         <Frame.Description className={WRAP}>{text}</Frame.Description>
       </Frame.Content>
-      <Frame.Actions className="flex-wrap">
+      <Frame.Actions className="w-[26rem] max-w-full flex-wrap">
         <Select
           items={items.map((i) => ({ value: i.value, label: i.label }))}
           value={current}
@@ -131,7 +131,7 @@ function RoleRow({
           <Badge
             variant={test.result.kind === "ok" ? "success" : test.result.kind === "info" ? "info" : "warning"}
             role="status"
-            className="h-auto max-w-full whitespace-normal break-words py-1 text-left leading-snug"
+            className="order-last h-auto max-w-full basis-full justify-start whitespace-normal break-words py-1 text-left leading-snug"
           >
             {test.result.message}
           </Badge>
