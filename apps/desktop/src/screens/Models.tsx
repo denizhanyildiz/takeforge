@@ -131,6 +131,7 @@ function RoleRow({
           <Badge
             variant={test.result.kind === "ok" ? "success" : test.result.kind === "info" ? "info" : "warning"}
             role="status"
+            className="h-auto max-w-full whitespace-normal break-words py-1 text-left leading-snug"
           >
             {test.result.message}
           </Badge>
@@ -463,7 +464,10 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
       </Frame>
 
       <div className="sticky bottom-0 -mx-8 -mb-6 flex flex-wrap items-center justify-end gap-3 border-t bg-background px-8 py-3">
-        <span aria-live="polite" className="mr-auto text-sm text-muted-foreground">
+        <span
+          aria-live="polite"
+          className="mr-auto max-h-24 min-w-0 flex-1 basis-64 overflow-y-auto break-words text-sm text-muted-foreground"
+        >
           {error ? (
             <ErrorText>{error}</ErrorText>
           ) : dirty ? (
