@@ -137,3 +137,5 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-22 | TF-00081 | in review | (this PR) | First real run (user, own-plan `claude` CLI, TF-00069 attempt): topic check → draft → lint → review → verify all ran, but the verifier rejected the scenario for visual mismatches it itself called non-factual. `rules/verify_head.md` now says only factual errors are problems; visuals are other checks' job. Pack 0.6.1 (the pack hash is part of every cache key, so the next click runs every model step again).
 - 2026-12-22 | TF-00081 | merged, untested | #110 | Verifier facts-only rule merged. The user's next real run passed verify; the cast was approved.
 - 2026-12-22 | TF-00082 | in review | (this PR) | Quality report: a "Next: voice" button when the report is ready (it was a dead end; found in the user's TF-00069 run).
+- 2026-12-22 | TF-00082 | merged, untested | #111 | Quality report Next: voice merged.
+- 2026-12-22 | TF-00083 | in review | (this PR) | The studio's step bar now opens a stop the job has reached (it was display-only; the user could not click Voice). Found in the user's TF-00069 run.
