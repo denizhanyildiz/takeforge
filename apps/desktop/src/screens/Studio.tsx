@@ -50,9 +50,22 @@ export function Studio({ job, title, badge, stage, reached = 0, onOpenStep, chil
 
       <section aria-label="Stage" className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-20 shrink-0 items-center border-b px-6">
-          <Steps value={stage} className="w-full max-w-2xl" aria-label="Progress">
+          <Steps
+            value={stage}
+            onValueChange={(v) => {
+              const screen = STAGE_SCREENS[v];
+              if (screen) onOpenStep?.(screen);
+            }}
+            className="w-full max-w-2xl"
+            aria-label="Progress"
+          >
             {STAGE_STEPS.map((name, i) => (
-              <Steps.Item key={name} step={i} completed={i < Math.max(stage, reached)}>
+              <Steps.Item
+                key={name}
+                step={i}
+                completed={i < Math.max(stage, reached)}
+                reachable={!!onOpenStep && i <= reached}
+              >
                 <Steps.Trigger>
                   <Steps.Indicator />
                   <Steps.Title>{name}</Steps.Title>
