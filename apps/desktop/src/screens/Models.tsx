@@ -24,6 +24,8 @@ import {
   type RouteChoice,
   type RouteOption,
   type TestResult,
+  type UsageView,
+  usageGet,
 } from "@/lib/ipc";
 
 /** Descriptions in a row are single-line by default; these ones are sentences and must wrap. */
@@ -156,6 +158,11 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
+  const [usage, setUsage] = useState<UsageView | null>(null);
+
+  useEffect(() => {
+    usageGet().then(setUsage).catch(() => setUsage(null));
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -334,6 +341,54 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
               />
             </Frame.Actions>
           </Frame.Row>
+        </Frame.Panel>
+      </Frame>
+
+      <Frame>
+        <Frame.Header>
+          <Frame.Title>Usage</Frame.Title>
+        </Frame.Header>
+        <Frame.Panel>
+          {!usage || (usage.models.length === 0 && usage.runs.length === 0) ? (
+            <Frame.Row>
+              <Frame.Content className="whitespace-normal">
+                <Frame.Description className={WRAP}>Nothing used yet. Tokens appear here after the first run.</Frame.Description>
+              </Frame.Content>
+            </Frame.Row>
+          ) : (
+            <>
+              {usage.models.map((m) => (
+                <Frame.Row key={`${m.provider}|${m.model}`}>
+                  <Frame.Content className="whitespace-normal">
+                    <Frame.Title>{m.model}</Frame.Title>
+                    <Frame.Description className={WRAP}>
+                      {m.provider} · {m.calls} calls
+                    </Frame.Description>
+                  </Frame.Content>
+                  <Frame.Actions>
+                    <span className="text-sm tabular-nums">
+                      {m.tokens.toLocaleString()} tokens
+                      {m.costUsd !== null ? ` · $${m.costUsd.toFixed(4)}` : ""}
+                    </span>
+                  </Frame.Actions>
+                </Frame.Row>
+              ))}
+              {usage.runs.map((r) => (
+                <Frame.Row key={r.run}>
+                  <Frame.Content className="whitespace-normal">
+                    <Frame.Title>{r.run}</Frame.Title>
+                    <Frame.Description className={WRAP}>
+                      {new Date(r.at * 1000).toLocaleString()}
+                      {r.cacheHits > 0 ? ` · ${r.cacheHits} answered from the cache` : ""}
+                    </Frame.Description>
+                  </Frame.Content>
+                  <Frame.Actions>
+                    <span className="text-sm tabular-nums">{r.tokens.toLocaleString()} tokens</span>
+                  </Frame.Actions>
+                </Frame.Row>
+              ))}
+            </>
+          )}
         </Frame.Panel>
       </Frame>
 

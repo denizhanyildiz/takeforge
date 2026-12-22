@@ -12,7 +12,7 @@ mod migrations;
 mod runs;
 
 pub use cache::{CacheCaps, CacheEntry};
-pub use ledger::{LedgerRow, RunTotals};
+pub use ledger::{LedgerRow, ProviderUse, RunTotals, RunUse};
 pub use runs::{RunRecord, StepRecord};
 
 use std::path::Path;

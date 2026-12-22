@@ -42,7 +42,84 @@ pub struct RunTotals {
     pub cache_hits: u64,
 }
 
+/// Use of one provider and model, summed over the kept ledger.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProviderUse {
+    /// Provider id.
+    pub provider: String,
+    /// Model id.
+    pub model: String,
+    /// All tokens (input, cached input, output).
+    pub tokens: u64,
+    /// Known cost in millionths of a US dollar.
+    pub cost_micro_usd: u64,
+    /// Calls that reached the provider (cache hits are not counted).
+    pub calls: u64,
+}
+
+/// One run's totals with its last activity.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunUse {
+    /// Run id.
+    pub run_id: String,
+    /// All tokens.
+    pub tokens: u64,
+    /// Known cost in millionths of a US dollar.
+    pub cost_micro_usd: u64,
+    /// Calls answered from the cache.
+    pub cache_hits: u64,
+    /// Unix seconds of the run's last ledger row.
+    pub last_at: i64,
+}
+
 impl Store {
+    /// Use per provider and model, most tokens first.
+    pub async fn ledger_by_provider(&self) -> Result<Vec<ProviderUse>, StoreError> {
+        self.run(|c| {
+            let mut st = c.prepare(
+                "SELECT provider, model,
+                        SUM(input_tokens + cached_input_tokens + output_tokens) AS t,
+                        COALESCE(SUM(cost_micro_usd),0), SUM(1 - cache_hit)
+                 FROM ledger GROUP BY provider, model ORDER BY t DESC",
+            )?;
+            let rows = st.query_map([], |r| {
+                let n = |i| r.get::<_, i64>(i).map(|v| u64::try_from(v).unwrap_or(0));
+                Ok(ProviderUse {
+                    provider: r.get(0)?,
+                    model: r.get(1)?,
+                    tokens: n(2)?,
+                    cost_micro_usd: n(3)?,
+                    calls: n(4)?,
+                })
+            })?;
+            Ok(rows.collect::<Result<Vec<_>, _>>()?)
+        })
+        .await
+    }
+
+    /// The `limit` most recent runs.
+    pub async fn ledger_recent_runs(&self, limit: u32) -> Result<Vec<RunUse>, StoreError> {
+        self.run(move |c| {
+            let mut st = c.prepare(
+                "SELECT run_id, SUM(input_tokens + cached_input_tokens + output_tokens),
+                        COALESCE(SUM(cost_micro_usd),0), SUM(cache_hit), MAX(at) AS last
+                 FROM ledger GROUP BY run_id ORDER BY last DESC, MAX(id) DESC LIMIT ?1",
+            )?;
+            let rows = st.query_map([limit], |r| {
+                let n = |i| r.get::<_, i64>(i).map(|v| u64::try_from(v).unwrap_or(0));
+                Ok(RunUse {
+                    run_id: r.get(0)?,
+                    tokens: n(1)?,
+                    cost_micro_usd: n(2)?,
+                    cache_hits: n(3)?,
+                    last_at: r.get(4)?,
+                })
+            })?;
+            Ok(rows.collect::<Result<Vec<_>, _>>()?)
+        })
+        .await
+    }
+
     /// Append a ledger row.
     pub async fn ledger_record(&self, row: LedgerRow) -> Result<(), StoreError> {
         let now = now_secs();

@@ -19,6 +19,7 @@ mod models;
 mod settings;
 #[cfg(feature = "personal-cli")]
 mod tools;
+mod usage;
 mod worker;
 mod write;
 
@@ -92,6 +93,7 @@ fn main() {
             models::models_get,
             models::models_save,
             models::models_test,
+            usage::usage_get,
             write::write_scenario,
             write::write_stop,
             commands::get_pipeline_settings,
