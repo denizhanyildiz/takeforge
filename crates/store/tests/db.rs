@@ -175,3 +175,24 @@ fn tempdir(name: &str) -> std::path::PathBuf {
     std::fs::create_dir_all(&p).expect("mkdir");
     p
 }
+
+#[tokio::test]
+async fn ledger_meter_per_provider_and_recent_runs() {
+    let s = Store::open_in_memory().await.expect("open");
+    s.ledger_record(row("r1", 100, false)).await.expect("1");
+    s.ledger_record(row("r1", 0, true)).await.expect("2");
+    s.ledger_record(row("r2", 7, false)).await.expect("3");
+    let p = s.ledger_by_provider().await.expect("by provider");
+    assert_eq!(p.len(), 1);
+    assert_eq!(
+        (p[0].tokens, p[0].calls, p[0].cost_micro_usd),
+        (116, 2, 300)
+    );
+    let r = s.ledger_recent_runs(5).await.expect("runs");
+    assert_eq!(
+        r.iter().map(|x| x.run_id.as_str()).collect::<Vec<_>>(),
+        ["r2", "r1"]
+    );
+    assert_eq!((r[1].tokens, r[1].cache_hits), (106, 1));
+    assert_eq!(s.ledger_recent_runs(1).await.expect("one").len(), 1);
+}

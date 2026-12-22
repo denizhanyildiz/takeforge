@@ -89,6 +89,12 @@ export const modelsSave = (project: ProjectView) => invoke<ProjectView>("models_
 export const modelsTest = (provider: string, model: string) =>
   invoke<TestResult>("models_test", { provider, model });
 
+export interface UsageView {
+  models: { provider: string; model: string; tokens: number; calls: number; costUsd: number | null }[];
+  runs: { run: string; tokens: number; cacheHits: number; at: number }[];
+}
+export const usageGet = () => invoke<UsageView>("usage_get");
+
 export const appInfo = () => invoke<AppInfo>("app_info");
 export const getPipelineSettings = () => invoke<PipelineSettings>("get_pipeline_settings");
 export const savePipelineSettings = (settings: PipelineSettings) =>
