@@ -397,7 +397,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
             </Micro>
             <Menu>
               <Menu.Trigger render={<Button variant="outline" />}>
-                <ExternalLinkIcon />
+                {!claudeMode && <ExternalLinkIcon />}
                 {claudeMode ? "Video model: Claude (animation)" : `Open ${serviceName}`}
               </Menu.Trigger>
               <Menu.Content>
@@ -446,7 +446,8 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
         </p>
       </div>
 
-      <Alert tone="info">
+      {!claudeMode && (
+        <Alert tone="info">
         <Alert.Icon />
         <Alert.Title>A new chat or generation for every scene</Alert.Title>
         <Alert.Description>
@@ -454,7 +455,8 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
           scene. Keep
           each clip free of spoken words and on-screen text.
         </Alert.Description>
-      </Alert>
+        </Alert>
+      )}
 
       {notice && (
         <Alert tone={notice.tone} open onOpenChange={(open) => !open && setNotice(null)}>
@@ -877,6 +879,7 @@ function ClaudeMaker({
             variant={style === id ? "secondary" : "outline"}
             onClick={() => setStyle(id)}
           >
+            {style === id && <CheckIcon />}
             {label}
           </Button>
         ))}
@@ -885,14 +888,18 @@ function ClaudeMaker({
         <div className="flex flex-wrap items-end gap-3">
           <video
             key={made.at}
-            src={`${fileUrl(made.path)}?v=${made.at}`}
+            // #t=2: the first frame is the empty background; the text comes in after it.
+            src={`${fileUrl(made.path)}?v=${made.at}#t=2`}
             controls
             muted
             playsInline
             aria-label={`Animation made by Claude for scene ${card.index}`}
             className="aspect-[9/16] w-36 rounded-lg bg-black object-cover"
           />
-          <Button size="sm" disabled={busy} onClick={() => onKeep(made.path)}>
+          <Button size="sm" disabled={busy} onClick={() => {
+              onKeep(made.path);
+              setMade(null);
+            }}>
             <CheckIcon />
             Keep it
           </Button>
