@@ -71,6 +71,19 @@ IMPORT_JOURNAL = ".importing.json"
 PEAK_COUNT = 600
 
 
+_EXACT_LENGTH = re.compile(r"exactly (\d+) seconds long")
+
+
+def _action_first(prompt: str) -> str:
+    """The Gemini app ignores "exactly N seconds" and returns its own length; assembly keeps the
+    start, so ask for the action first (TF-00086; same text as the pack's ``length_exact``)."""
+    return _EXACT_LENGTH.sub(
+        r"with the key action at the very start and finished within the first \1 seconds, "
+        "then the same shot held calmly",
+        prompt,
+    )
+
+
 class BridgeError(RuntimeError):
     """A user-facing error with a plain-language remedy (never a stack trace in the UI)."""
 
@@ -669,14 +682,16 @@ class ShortsBridge:
                     "narration": str(scene.get("narration") or ""),
                     "seconds": _seconds(clip.get("narration_s")),
                     "target": target,
-                    "prompt": brief.veo_full_prompt(
-                        scene.get("veo_prompt") or scene.get("image_prompt"),
-                        target,
-                        i,
-                        len(scenes),
-                        bible.get("hands"),
-                        bible.get("setting"),
-                        bible,
+                    "prompt": _action_first(
+                        brief.veo_full_prompt(
+                            scene.get("veo_prompt") or scene.get("image_prompt"),
+                            target,
+                            i,
+                            len(scenes),
+                            bible.get("hands"),
+                            bible.get("setting"),
+                            bible,
+                        )
                     ),
                     "clip": str(path) if path.is_file() else None,
                     "modified": round(path.stat().st_mtime, 3) if path.is_file() else None,

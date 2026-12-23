@@ -337,7 +337,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold">Clips</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Copy each scene&apos;s prompt into a new Gemini chat, choose Portrait 9:16 and the length on the card.
+            Copy each scene&apos;s prompt into a new Gemini chat and choose Portrait 9:16. A longer clip is fine: the video keeps its start, as long as the narration.
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">

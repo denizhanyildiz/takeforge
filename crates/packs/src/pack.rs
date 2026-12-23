@@ -366,7 +366,7 @@ mod tests {
         let after = Pack::load(&tmp).unwrap().cache_version();
         std::fs::remove_dir_all(&tmp).unwrap();
         assert_ne!(before, after);
-        assert!(before.starts_with("youtube-short-howto@0.6.1:"));
+        assert!(before.starts_with("youtube-short-howto@0.6.2:"));
     }
 
     fn walk(dir: &Path) -> Vec<PathBuf> {

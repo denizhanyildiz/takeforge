@@ -503,8 +503,13 @@ mod tests {
         .unwrap()
     }
 
+    /// The legacy fixtures with the one intended change applied (TF-00086): the clip length
+    /// phrase now asks for the action first instead of an exact length.
     fn golden() -> Value {
-        serde_json::from_str(include_str!("../tests/golden/expand.json")).unwrap()
+        let raw = include_str!("../tests/golden/expand.json");
+        let re = regex::Regex::new(r"exactly (\d+) seconds long").unwrap();
+        let new = expander().text.length_exact.replace("{seconds}", "$1");
+        serde_json::from_str(&re.replace_all(raw, new.as_str())).unwrap()
     }
 
     fn opt(v: &Value) -> Option<&str> {
