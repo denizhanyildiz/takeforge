@@ -4,7 +4,7 @@ Every component must allow commercial use. Add a row in the same PR that introdu
 
 | Component | Used for | Licence | Shipped how |
 |---|---|---|---|
-| Tauri 2 | desktop shell | MIT / Apache-2.0 | compiled in |
+| Tauri 2 (+ @tauri-apps/api in the UI) | desktop shell | MIT / Apache-2.0 | compiled in |
 | http-range (via Tauri `protocol-asset`) | serving local videos to the player | MIT | compiled in |
 | tauri-plugin-dialog, @tauri-apps/plugin-dialog | native folder/file pickers | MIT / Apache-2.0 | compiled in |
 | React 19, React DOM, Vite | UI | MIT | compiled in |
