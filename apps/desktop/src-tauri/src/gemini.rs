@@ -69,15 +69,92 @@ fn now_ms() -> u128 {
         .map_or(0, |d| d.as_millis())
 }
 
-/// Open (or bring forward) the Gemini window. With `job` and `scene`, the next download from it
-/// is imported onto that scene's card.
+/// Where Gemini opens: Takeforge's own window (downloads come onto the scene by themselves),
+/// the default browser, or one of these browsers when it is installed (macOS).
+const BROWSERS: [&str; 8] = [
+    "Safari",
+    "Google Chrome",
+    "Arc",
+    "Firefox",
+    "Microsoft Edge",
+    "Brave Browser",
+    "Opera",
+    "Vivaldi",
+];
+
+/// One place Gemini can open in.
+#[derive(Serialize)]
+pub struct Browser {
+    id: String,
+    label: String,
+}
+
+/// The installed browsers, after "In Takeforge" and "Default browser". Elsewhere than macOS only
+/// the default browser can be named (shortcut: Windows/Linux browser detection when asked for).
+#[tauri::command]
+pub fn gemini_browsers() -> Vec<Browser> {
+    let mut out = vec![
+        Browser {
+            id: "takeforge".into(),
+            label: "In Takeforge".into(),
+        },
+        Browser {
+            id: "default".into(),
+            label: "Default browser".into(),
+        },
+    ];
+    if cfg!(target_os = "macos") {
+        let home = std::env::var_os("HOME").map(PathBuf::from);
+        for name in BROWSERS {
+            let app = format!("{name}.app");
+            let found = Path::new("/Applications").join(&app).exists()
+                || home
+                    .as_ref()
+                    .is_some_and(|h| h.join("Applications").join(&app).exists());
+            if found {
+                out.push(Browser {
+                    id: name.into(),
+                    label: name.into(),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// Open Gemini where the user chose (`browser`: an id from [`gemini_browsers`]; none means
+/// Takeforge's window). In Takeforge's window, with `job` and `scene`, the next download is
+/// imported onto that scene's card; another browser's downloads are dropped by hand.
 #[tauri::command]
 pub fn gemini_open(
     app: AppHandle,
     state: State<'_, GeminiState>,
     job: Option<String>,
     scene: Option<u32>,
+    browser: Option<String>,
 ) -> Result<(), String> {
+    match browser.as_deref() {
+        None | Some("takeforge") => {}
+        Some("default") => {
+            return crate::commands::open_url(URL)
+                .map_err(|e| format!("Could not open Gemini in your browser: {e}"));
+        }
+        // Only a name from the fixed list reaches `open -a`.
+        Some(name) => {
+            let name = BROWSERS
+                .iter()
+                .find(|b| **b == name)
+                .ok_or("That browser is not available. Choose another one under Open Gemini.")?;
+            let mut child = std::process::Command::new("open")
+                .args(["-a", name, URL])
+                .spawn()
+                .map_err(|e| format!("Could not open {name}: {e}"))?;
+            std::thread::spawn(move || {
+                let _ = child.wait();
+            });
+            return Ok(());
+        }
+    }
     if let Ok(mut armed) = state.0.lock() {
         armed.target = job.zip(scene).map(|(job, scene)| Target { job, scene });
     }
@@ -158,8 +235,14 @@ pub fn gemini_open(
 
 #[cfg(test)]
 mod tests {
-    use super::destination;
+    use super::{destination, gemini_browsers};
     use std::path::Path;
+
+    #[test]
+    fn takeforge_and_default_browser_are_always_offered_first() {
+        let ids: Vec<String> = gemini_browsers().into_iter().map(|b| b.id).collect();
+        assert_eq!(&ids[..2], ["takeforge", "default"]);
+    }
 
     #[test]
     fn downloads_get_a_plain_unique_name_in_the_folder() {

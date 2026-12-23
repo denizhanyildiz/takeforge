@@ -402,7 +402,14 @@ export const clipSegments = (job: string, src: string) =>
 export const addClip = (job: string, src: string, scene: number, segment?: number) =>
   invoke<ClipImported>("add_clip", { job, src, scene, segment: segment ?? null });
 /** Opens Gemini in a Takeforge window; with a job and scene, its next download is imported there. */
-export const geminiOpen = (job?: string, scene?: number) => invoke<void>("gemini_open", { job, scene });
+export const geminiOpen = (browser: string, job?: string, scene?: number) =>
+  invoke<void>("gemini_open", { browser, job, scene });
+export interface Browser {
+  id: string;
+  label: string;
+}
+/** "In Takeforge", "Default browser", then the browsers installed on this computer. */
+export const geminiBrowsers = () => invoke<Browser[]>("gemini_browsers");
 
 // ---- conversation with the user's own CLI (TF-00015), mirrors `src-tauri/src/chat.rs` ----
 

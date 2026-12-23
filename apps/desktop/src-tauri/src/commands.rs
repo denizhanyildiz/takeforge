@@ -414,7 +414,7 @@ pub fn open_youtube_studio() -> Result<(), String> {
         .map_err(|e| format!("Could not open YouTube Studio in your browser: {e}"))
 }
 
-fn open_url(url: &str) -> std::io::Result<()> {
+pub(crate) fn open_url(url: &str) -> std::io::Result<()> {
     use std::process::Command;
     let mut cmd = if cfg!(target_os = "macos") {
         let mut c = Command::new("open");

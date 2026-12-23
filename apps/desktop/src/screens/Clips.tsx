@@ -33,6 +33,7 @@ import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
 import { Dialog } from "@/components/panelui/dialog";
 import { Spinner } from "@/components/panelui/spinner";
+import { Menu } from "@/components/panelui/menu";
 import { Micro } from "@/components/panelui/micro";
 import { Textarea } from "@/components/panelui/textarea";
 import { ErrorText } from "@/components/ScreenHeader";
@@ -43,7 +44,9 @@ import {
   clips,
   clipSegments,
   fileUrl,
+  geminiBrowsers,
   geminiOpen,
+  type Browser,
   revealJob,
   type ClipCard,
   type ClipImported,
@@ -65,6 +68,9 @@ interface Props {
 
 /** Kind of the import runs in the `heavy` store. */
 const IMPORT = "clip-import";
+/** Where the Gemini choice is kept (localStorage). */
+const BROWSER_KEY = "takeforge.geminiBrowser";
+
 /** Files the picker offers; a drop of anything else is refused by the worker in plain words. */
 const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "webm"];
 /** A clip this much shorter than its narration is worth a word (a cut-off download?). */
@@ -101,6 +107,20 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
   const [pick, setPick] = useState<Pick | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [dropOver, setDropOver] = useState<number | null>(null);
+  // Where Gemini opens, chosen under Open Gemini and kept on this computer.
+  const [browsers, setBrowsers] = useState<Browser[]>([]);
+  const [browser, setBrowser] = useState(() => localStorage.getItem(BROWSER_KEY) ?? "takeforge");
+  useEffect(() => {
+    geminiBrowsers()
+      .then(setBrowsers)
+      .catch(() => setBrowsers([]));
+  }, []);
+  const inTakeforge = browser === "takeforge";
+  const openIn = (id: string) => {
+    localStorage.setItem(BROWSER_KEY, id);
+    setBrowser(id);
+    geminiOpen(id).catch((e) => setError(String(e)));
+  };
   const run = useHeavyRun();
   const importing = run?.job === job && run.kind === IMPORT ? run : null;
   const busy = run !== null;
@@ -348,33 +368,48 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-5">
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Clips</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Press Make in Gemini on a scene: the prompt is copied and Gemini opens here. Start a new chat, paste, choose Portrait 9:16, and download the video: it comes onto that scene by itself. A longer clip is fine: the video keeps its start, as long as the narration.
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Micro size="sm">
+              <Micro.Progress value={data.done} max={Math.max(data.total, 1)} label="Clips in" tone="success" />
+            </Micro>
+            <Menu>
+              <Menu.Trigger render={<Button variant="outline" />}>
+                <ExternalLinkIcon />
+                Open Gemini
+              </Menu.Trigger>
+              <Menu.Content>
+                <Menu.Group>
+                  <Menu.GroupLabel>Open Gemini in</Menu.GroupLabel>
+                  <Menu.RadioGroup value={browser}>
+                    {(browsers.length ? browsers : [{ id: "takeforge", label: "In Takeforge" }]).map((b) => (
+                      <Menu.RadioItem key={b.id} value={b.id} closeOnClick onClick={() => openIn(b.id)}>
+                        {b.label}
+                      </Menu.RadioItem>
+                    ))}
+                  </Menu.RadioGroup>
+                </Menu.Group>
+              </Menu.Content>
+            </Menu>
+          </div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Micro size="sm">
-            <Micro.Progress value={data.done} max={Math.max(data.total, 1)} label="Clips in" tone="success" />
-          </Micro>
-          <Button
-            variant="outline"
-            onClick={() => geminiOpen().catch((e) => setError(String(e)))}
-          >
-            <ExternalLinkIcon />
-            Open Gemini
-          </Button>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          {inTakeforge
+            ? "Press Make in Gemini on a scene: the prompt is copied and Gemini opens in a Takeforge window. Paste it, choose Portrait 9:16 and download the video: it comes onto that scene by itself."
+            : "Press Make in Gemini on a scene: the prompt is copied and Gemini opens in your browser. Paste it, choose Portrait 9:16, download the video and drop it onto the scene (or use Choose file)."}{" "}
+          A longer clip is fine: the video keeps its start, as long as the narration. Change where Gemini opens under
+          Open Gemini.
+        </p>
       </div>
 
       <Alert tone="info">
         <Alert.Icon />
         <Alert.Title>A new Gemini chat for every scene</Alert.Title>
         <Alert.Description>
-          Paste one prompt per chat, choose Portrait 9:16 and the length on the card. Reusing a chat extends the
-          previous video instead of making a new scene; save each clip with no spoken words and no on-screen text.
+          Paste one prompt per chat. Reusing a chat extends the previous video instead of making a new scene. Keep
+          each clip free of spoken words and on-screen text.
         </Alert.Description>
       </Alert>
 
@@ -407,8 +442,8 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
       {error && <ErrorText>{error}</ErrorText>}
 
       <p className="-mb-2 text-sm text-muted-foreground">
-        Drop each downloaded clip onto its scene, or use Choose file. A video where Gemini joined several scenes
-        is split, and you pick the shot that belongs to the scene.
+        You can also drop a downloaded clip onto its scene, or use Choose file. A video where Gemini joined several
+        scenes is split, and you pick the shot that belongs to the scene.
       </p>
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -421,7 +456,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
             working={importing !== null && importScene === card.index}
             stage={importing?.stage ?? null}
             onChoose={() => void chooseFile(card)}
-            onGemini={() => geminiOpen(job, card.index).catch((e) => setError(String(e)))}
+            onGemini={() => geminiOpen(browser, job, card.index).catch((e) => setError(String(e)))}
             onCancel={() => void cancelJob()}
           />
         ))}
@@ -612,7 +647,7 @@ function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, onGemin
   };
 
   const parts = [
-    card.target !== null ? `Ask for ~${card.target} s` : null,
+    card.target !== null ? `action within ~${card.target} s` : null,
     `save as ${card.file}`,
     card.seconds !== null ? `narration ${card.seconds.toFixed(1)} s` : null,
   ].filter(Boolean);
