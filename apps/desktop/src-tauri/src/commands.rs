@@ -239,7 +239,14 @@ pub async fn prepare_job(
         .try_acquire(HeavyJobKind::TextToSpeech)
         .ok_or_else(|| BUSY.to_owned())?;
     state.worker.begin_long_job();
-    call_worker(&app, &state, "shorts.prepare", json!({ "job": job })).await
+    let voice = chosen_voice(&app);
+    call_worker(
+        &app,
+        &state,
+        "shorts.prepare",
+        json!({ "job": job, "voice": voice }),
+    )
+    .await
 }
 
 /// Scenes, lengths and waveform of a job's narration (light; `ready` is false before
@@ -250,7 +257,23 @@ pub async fn narration(
     state: State<'_, AppState>,
     job: PathBuf,
 ) -> Result<Value, String> {
-    call_worker(&app, &state, "shorts.narration", json!({ "job": job })).await
+    let voice = chosen_voice(&app);
+    call_worker(
+        &app,
+        &state,
+        "shorts.narration",
+        json!({ "job": job, "voice": voice }),
+    )
+    .await
+}
+
+/// The narration voice from Settings → Models; "" (the legacy default) when none is saved or
+/// `project.toml` cannot be read, so a broken settings file never blocks the narration.
+fn chosen_voice(app: &AppHandle) -> String {
+    crate::models::project_path(app)
+        .and_then(|p| crate::models::load_project(&p))
+        .map(|p| p.voice)
+        .unwrap_or_default()
 }
 
 /// Clip cards for the Clips stage (`shorts.clips`): per-scene full Veo prompt, target length,
