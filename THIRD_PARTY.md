@@ -15,6 +15,9 @@ Every component must allow commercial use. Add a row in the same PR that introdu
 | Geist (`@fontsource-variable/geist`) | UI font | OFL-1.1 | compiled in |
 | serde, tokio, thiserror, async-trait | Rust core | MIT / Apache-2.0 | compiled in |
 | keyring (+ security-framework on macOS, windows-sys on Windows) | API keys in the OS keychain | MIT OR Apache-2.0 | compiled in |
+| rusqlite (+ bundled SQLite, libsqlite3-sys) | local database: run records, response cache, token ledger (`takeforge-store`) | MIT (rusqlite, libsqlite3-sys); SQLite: public domain | compiled in |
+| toml | `pack.toml`, `project.toml` and the pack data files (`takeforge-core`, `takeforge-packs`) | MIT / Apache-2.0 | compiled in |
+| serde_json | JSON for IPC, schemas and pack data (all crates) | MIT / Apache-2.0 | compiled in |
 | sha2 | SHA-256 for response-cache keys (`takeforge-core`) | MIT / Apache-2.0 | compiled in |
 | fancy-regex (+ bit-set, bit-vec) | Regex with look-around and back-references for the anti-slop lint (`takeforge-packs`), so the legacy patterns port unchanged | MIT (fancy-regex); MIT / Apache-2.0 (bit-set, bit-vec) | compiled in |
 | chrono (+ iana-time-zone, num-traits) | Local date and time for a new job's folder name (`takeforge-desktop`) | MIT / Apache-2.0 | compiled in |

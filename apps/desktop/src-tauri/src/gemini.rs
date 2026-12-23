@@ -120,29 +120,29 @@ pub fn gemini_open(
                 DownloadEvent::Finished { path, success, .. } => {
                     // macOS never reports the path; the one chosen above is where it went.
                     let file = path.or_else(|| armed.file.take());
-                    let target = armed.target.clone();
+                    // One download per press of "Make in Gemini": a later one must not replace this
+                    // scene. A failed download keeps the scene so the user can just download again.
+                    let target = if success { armed.target.take() } else { None };
                     drop(armed);
-                    let payload = match (success, file, target) {
-                        (true, Some(file), Some(t)) => Some(Downloaded {
-                            job: t.job,
-                            scene: t.scene,
-                            path: file.to_string_lossy().into_owned(),
-                        }),
-                        _ => None,
+                    let (event, payload) = match (file, target) {
+                        _ if !success => (
+                            "gemini-download-failed",
+                            serde_json::json!("The download from Gemini did not finish. Download it again."),
+                        ),
+                        (Some(file), Some(t)) => (
+                            "gemini-download",
+                            serde_json::json!(Downloaded {
+                                job: t.job,
+                                scene: t.scene,
+                                path: file.to_string_lossy().into_owned(),
+                            }),
+                        ),
+                        _ => (
+                            "gemini-download-failed",
+                            serde_json::json!("The download was saved but not added to a scene. Press Make in Gemini on the scene first, then download again."),
+                        ),
                     };
-                    match payload {
-                        Some(p) => {
-                            let _ = events.emit_to("main", "gemini-download", p);
-                        }
-                        None if !success => {
-                            let _ = events.emit_to(
-                                "main",
-                                "gemini-download-failed",
-                                "The download from Gemini did not finish. Download it again.",
-                            );
-                        }
-                        None => {}
-                    }
+                    let _ = events.emit_to("main", event, payload);
                     if let Some(main) = events.get_webview_window("main") {
                         let _ = main.set_focus();
                     }
