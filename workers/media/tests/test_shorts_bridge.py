@@ -18,6 +18,7 @@ from takeforge_worker.rpc import Server
 from takeforge_worker.shorts_bridge import (
     BridgeError,
     ShortsBridge,
+    _action_first,
 )
 
 PRODUCED = [
@@ -1367,3 +1368,12 @@ def test_prepare_refuses_a_voice_that_is_not_a_voice_name(fake_bridge):
     _approved(job)
     with pytest.raises(BridgeError):
         bridge.prepare({"job": str(job), "voice": "../../etc/passwd"})
+
+
+def test_clip_prompts_ask_for_the_action_first_not_an_exact_length():
+    legacy = "a single continuous shot, exactly 6 seconds long, no cuts"
+    assert _action_first(legacy) == (
+        "a single continuous shot, with the key action at the very start and finished within "
+        "the first 6 seconds, then the same shot held calmly, no cuts"
+    )
+    assert _action_first("a single continuous shot, short, no cuts").endswith("short, no cuts")

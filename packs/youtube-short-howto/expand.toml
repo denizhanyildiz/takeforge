@@ -22,7 +22,9 @@ camera_words = '''\b(close-?up|medium shot|wide shot|overhead|top-down|bird'?s-e
 [text]
 header_scene = "scene {index} of {total}"
 header_one = "one scene"
-length_exact = "exactly {seconds} seconds long"
+# The Gemini app ignores a requested length and returns its own (10 s seen); assembly keeps the
+# start, so the action goes first (TF-00086; legacy said "exactly {seconds} seconds long").
+length_exact = "with the key action at the very start and finished within the first {seconds} seconds, then the same shot held calmly"
 length_short = "short"
 header = "Generate ONE separate standalone video clip for {which} only: a single continuous shot, {length}, no cuts, no transitions, no other scenes."
 hands = " The hands are {desc}; exactly these same hands in every scene."
