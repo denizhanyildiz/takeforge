@@ -13,6 +13,7 @@ mod chat;
 #[cfg(feature = "personal-cli")]
 mod cli_provider;
 mod commands;
+mod gemini;
 mod jobs;
 mod keys;
 mod models;
@@ -61,6 +62,7 @@ fn main() {
         // One process-wide heavy-job lock shared by every command (PERFORMANCE.md rule 2).
         .manage(HeavyJobLock::new())
         .manage(write::WriteRuns::default())
+        .manage(gemini::GeminiState::default())
         .setup(|app| {
             let settings_path = app.path().app_config_dir()?.join("pipeline.json");
             let settings = PipelineSettings::load_or_detect(&settings_path);
@@ -149,7 +151,7 @@ fn main() {
             commands::upload_text,
             commands::save_published,
             commands::open_youtube_studio,
-            commands::open_gemini,
+            gemini::gemini_open,
             commands::cancel_job,
         ])
         .run(tauri::generate_context!())

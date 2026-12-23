@@ -24,6 +24,7 @@ import {
   UploadIcon,
   XIcon,
 } from "lucide-react";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { Alert } from "@/components/panelui/alert";
@@ -42,7 +43,7 @@ import {
   clips,
   clipSegments,
   fileUrl,
-  openGemini,
+  geminiOpen,
   revealJob,
   type ClipCard,
   type ClipImported,
@@ -307,6 +308,20 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
     };
   }, []);
 
+  // A clip downloaded in the Gemini window goes onto the scene it was made for.
+  useEffect(() => {
+    const done = listen<{ job: string; scene: number; path: string }>("gemini-download", ({ payload }) => {
+      if (payload.job !== job) return;
+      const card = cards.current.find((c) => c.index === payload.scene);
+      if (card) startRef.current(card, payload.path);
+    });
+    const failed = listen<string>("gemini-download-failed", ({ payload }) => setError(payload));
+    return () => {
+      void done.then((stop) => stop());
+      void failed.then((stop) => stop());
+    };
+  }, [job]);
+
   if (!data) return error ? <ErrorText>{error}</ErrorText> : <Loading />;
 
   if (!data.ready) {
@@ -337,7 +352,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold">Clips</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Copy each scene&apos;s prompt into a new Gemini chat and choose Portrait 9:16. A longer clip is fine: the video keeps its start, as long as the narration.
+            Press Make in Gemini on a scene: the prompt is copied and Gemini opens here. Start a new chat, paste, choose Portrait 9:16, and download the video: it comes onto that scene by itself. A longer clip is fine: the video keeps its start, as long as the narration.
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -346,7 +361,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
           </Micro>
           <Button
             variant="outline"
-            onClick={() => openGemini().catch((e) => setError(String(e)))}
+            onClick={() => geminiOpen().catch((e) => setError(String(e)))}
           >
             <ExternalLinkIcon />
             Open Gemini
@@ -406,6 +421,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
             working={importing !== null && importScene === card.index}
             stage={importing?.stage ?? null}
             onChoose={() => void chooseFile(card)}
+            onGemini={() => geminiOpen(job, card.index).catch((e) => setError(String(e)))}
             onCancel={() => void cancelJob()}
           />
         ))}
@@ -556,10 +572,12 @@ interface CardProps {
   /** The worker's latest stage of that import, if any. */
   stage: string | null;
   onChoose: () => void;
+  /** Opens the Gemini window; its next download is imported onto this scene. */
+  onGemini: () => void;
   onCancel: () => void;
 }
 
-function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, onCancel }: CardProps) {
+function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, onGemini, onCancel }: CardProps) {
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyBlocked, setCopyBlocked] = useState(false);
@@ -650,7 +668,18 @@ function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, onCance
                 {card.prompt}
               </p>
             )}
-            <div className="mt-2 flex items-center gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() => {
+                  void copyPrompt();
+                  onGemini();
+                }}
+              >
+                <ExternalLinkIcon />
+                Make in Gemini
+              </Button>
               <Button variant="outline" size="sm" onClick={copyPrompt}>
                 {copied ? <CheckIcon /> : <CopyIcon />}
                 {copied ? "Copied" : "Copy prompt"}

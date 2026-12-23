@@ -401,7 +401,8 @@ export const clipSegments = (job: string, src: string) =>
 /** Import `src` as scene `scene`'s clip, keeping shot `segment` (default: the last one). */
 export const addClip = (job: string, src: string, scene: number, segment?: number) =>
   invoke<ClipImported>("add_clip", { job, src, scene, segment: segment ?? null });
-export const openGemini = () => invoke<void>("open_gemini");
+/** Opens Gemini in a Takeforge window; with a job and scene, its next download is imported there. */
+export const geminiOpen = (job?: string, scene?: number) => invoke<void>("gemini_open", { job, scene });
 
 // ---- conversation with the user's own CLI (TF-00015), mirrors `src-tauri/src/chat.rs` ----
 

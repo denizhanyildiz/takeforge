@@ -414,15 +414,6 @@ pub fn open_youtube_studio() -> Result<(), String> {
         .map_err(|e| format!("Could not open YouTube Studio in your browser: {e}"))
 }
 
-/// Fixed Gemini web app URL opened by the Clips stage ("Open Gemini").
-const GEMINI_URL: &str = "https://gemini.google.com/app";
-
-/// Open Gemini in the user's default browser (the app never automates it).
-#[tauri::command]
-pub fn open_gemini() -> Result<(), String> {
-    open_url(GEMINI_URL).map_err(|e| format!("Could not open Gemini in your browser: {e}"))
-}
-
 fn open_url(url: &str) -> std::io::Result<()> {
     use std::process::Command;
     let mut cmd = if cfg!(target_os = "macos") {
