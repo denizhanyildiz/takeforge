@@ -68,7 +68,10 @@ async fn provider_for(
 }
 
 #[cfg(feature = "personal-cli")]
-fn cli_provider(app: &tauri::AppHandle, id: &str) -> Result<Arc<dyn LlmProvider>, String> {
+pub(crate) fn cli_provider(
+    app: &tauri::AppHandle,
+    id: &str,
+) -> Result<Arc<dyn LlmProvider>, String> {
     let tool = crate::cli_provider::tool_of(id)
         .ok_or_else(|| format!("The provider \"{id}\" is not known."))?;
     let chat = app.state::<crate::chat::ChatState>();
@@ -84,7 +87,10 @@ fn cli_provider(app: &tauri::AppHandle, id: &str) -> Result<Arc<dyn LlmProvider>
 }
 
 #[cfg(not(feature = "personal-cli"))]
-fn cli_provider(_app: &tauri::AppHandle, id: &str) -> Result<Arc<dyn LlmProvider>, String> {
+pub(crate) fn cli_provider(
+    _app: &tauri::AppHandle,
+    id: &str,
+) -> Result<Arc<dyn LlmProvider>, String> {
     Err(format!("The provider \"{id}\" is not part of this build."))
 }
 

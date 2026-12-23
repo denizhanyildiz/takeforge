@@ -24,6 +24,7 @@ Every component must allow commercial use. Add a row in the same PR that introdu
 | reqwest + hyper + rustls (ring crypto) + webpki-roots | HTTPS client for model providers | MIT / Apache-2.0 (reqwest, hyper, rustls); ring: ISC-style with OpenSSL/MIT parts (attribution); webpki-roots: CDLA-Permissive-2.0 | compiled in |
 | getrandom | token of the per-turn tool server | MIT OR Apache-2.0 | compiled in |
 | trash | move a deleted video to the OS Trash / Recycle Bin | MIT | compiled in |
+| Poppins Bold (the legacy folder's `fonts/`, read at run time) | text in scenes made by Claude (TF-00094) and the outro banner | OFL-1.1 | not shipped (legacy folder) |
 | Kokoro-82M (planned, M2) | TTS | Apache-2.0 | fetched on first use |
 | Whisper large-v3-turbo (planned, M2) | STT | MIT | fetched on first use |
 | FFmpeg LGPL build + libass (planned, M2) | media assembly | LGPL-2.1 / ISC | fetched on first use |

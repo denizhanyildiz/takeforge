@@ -10,6 +10,7 @@
 mod bridge;
 #[cfg(feature = "personal-cli")]
 mod chat;
+mod claude_scene;
 #[cfg(feature = "personal-cli")]
 mod cli_provider;
 mod commands;
@@ -154,6 +155,7 @@ fn main() {
             gemini::gemini_open,
             gemini::gemini_browsers,
             gemini::video_services,
+            claude_scene::claude_scene_make,
             commands::cancel_job,
         ])
         .run(tauri::generate_context!())

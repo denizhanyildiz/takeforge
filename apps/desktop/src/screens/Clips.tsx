@@ -45,6 +45,7 @@ import {
   clipSegments,
   fileUrl,
   geminiBrowsers,
+  claudeSceneMake,
   geminiOpen,
   videoServices,
   type Browser,
@@ -72,6 +73,8 @@ const IMPORT = "clip-import";
 /** Where the choices of video model and browser are kept (localStorage). */
 const BROWSER_KEY = "takeforge.geminiBrowser";
 const SERVICE_KEY = "takeforge.videoService";
+/** Not a web page: the user's own Claude writes an animation that is drawn on this computer (TF-00094). */
+const CLAUDE = { id: "claude", label: "Claude (animation)" };
 
 /** Files the picker offers; a drop of anything else is refused by the worker in plain words. */
 const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "webm"];
@@ -117,11 +120,13 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
       .then(setServices)
       .catch(() => setServices([]));
   }, []);
-  const serviceName = (services.find((x) => x.id === service)?.label ?? "Gemini (Veo)").replace(/ \(.*\)$/, "");
+  const models = [...(services.length ? services : [{ id: "gemini", label: "Gemini (Veo)" }]), CLAUDE];
+  const claudeMode = service === "claude";
+  const serviceName = (models.find((x) => x.id === service)?.label ?? "Gemini (Veo)").replace(/ \(.*\)$/, "");
   const pickService = (id: string) => {
     localStorage.setItem(SERVICE_KEY, id);
     setService(id);
-    geminiOpen(browser, undefined, undefined, id).catch((e) => setError(String(e)));
+    if (id !== "claude") geminiOpen(browser, undefined, undefined, id).catch((e) => setError(String(e)));
   };
   const [browsers, setBrowsers] = useState<Browser[]>([]);
   const [browser, setBrowser] = useState(() => localStorage.getItem(BROWSER_KEY) ?? "takeforge");
@@ -393,13 +398,13 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
             <Menu>
               <Menu.Trigger render={<Button variant="outline" />}>
                 <ExternalLinkIcon />
-                Open {serviceName}
+                {claudeMode ? "Video model: Claude (animation)" : `Open ${serviceName}`}
               </Menu.Trigger>
               <Menu.Content>
                 <Menu.Group>
                   <Menu.GroupLabel>Video model</Menu.GroupLabel>
                   <Menu.RadioGroup value={service}>
-                    {(services.length ? services : [{ id: "gemini", label: "Gemini (Veo)" }]).map((x) => (
+                    {models.map((x) => (
                       <Menu.RadioItem key={x.id} value={x.id} closeOnClick onClick={() => pickService(x.id)}>
                         {x.label}
                       </Menu.RadioItem>
@@ -422,12 +427,22 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
           </div>
         </div>
         <p className="text-sm text-muted-foreground">
-          Press Make in {serviceName} on a scene: the prompt is copied and {serviceName} opens{" "}
-          {inTakeforge
-            ? "in a Takeforge window. Paste it, choose portrait 9:16 and download the video: it comes onto that scene by itself."
-            : "in your browser. Paste it, choose portrait 9:16, download the video and drop it onto the scene (or use Choose file)."}{" "}
-          A longer clip is fine: the video keeps its start, as long as the narration. Choose the video model and where
-          it opens under Open {serviceName}.
+          {claudeMode ? (
+            <>
+              Press Make with Claude on a scene. Your own Claude plan writes a short animation for it (moving text,
+              or a simple diagram) and Takeforge draws it as a 9:16 clip on this computer. It is an animation, not
+              camera footage. You see it before it goes onto the scene.
+            </>
+          ) : (
+            <>
+              Press Make in {serviceName} on a scene: the prompt is copied and {serviceName} opens{" "}
+              {inTakeforge
+                ? "in a Takeforge window. Paste it, choose portrait 9:16 and download the video: it comes onto that scene by itself."
+                : "in your browser. Paste it, choose portrait 9:16, download the video and drop it onto the scene (or use Choose file)."}{" "}
+              A longer clip is fine: the video keeps its start, as long as the narration.
+            </>
+          )}{" "}
+          Choose the video model under the button above.
         </p>
       </div>
 
@@ -485,6 +500,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
             stage={importing?.stage ?? null}
             onChoose={() => void chooseFile(card)}
             serviceName={serviceName}
+            claude={claudeMode ? { job, onKeep: (path: string) => startImport(card, path) } : null}
             onGemini={() => geminiOpen(browser, job, card.index, service).catch((e) => setError(String(e)))}
             onCancel={() => void cancelJob()}
           />
@@ -636,6 +652,8 @@ interface CardProps {
   /** The worker's latest stage of that import, if any. */
   stage: string | null;
   onChoose: () => void;
+  /** Set when Claude (animation) is the video model: the scene is made here, then kept. */
+  claude: { job: string; onKeep: (path: string) => void } | null;
   /** The chosen video model's short name, for the button. */
   serviceName: string;
   /** Opens the video model; in Takeforge's window its next download is imported onto this scene. */
@@ -643,7 +661,7 @@ interface CardProps {
   onCancel: () => void;
 }
 
-function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, serviceName, onGemini, onCancel }: CardProps) {
+function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, claude, serviceName, onGemini, onCancel }: CardProps) {
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyBlocked, setCopyBlocked] = useState(false);
@@ -711,6 +729,9 @@ function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, service
       <Card.Content className="flex gap-4">
         <div className="min-w-0 flex-1 space-y-3">
           {card.narration && <p className="text-sm italic text-muted-foreground">“{card.narration}”</p>}
+          {claude ? (
+            <ClaudeMaker card={card} job={claude.job} busy={busy} onKeep={claude.onKeep} />
+          ) : (
           <div className="rounded-lg border bg-muted/30 p-3">
             {copyBlocked ? (
               <>
@@ -757,6 +778,7 @@ function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, service
               )}
             </div>
           </div>
+          )}
         </div>
         <div className="flex w-24 shrink-0 flex-col items-center gap-1.5">
           {card.clip ? (
@@ -795,5 +817,96 @@ function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, service
         </div>
       </Card.Content>
     </Card>
+  );
+}
+
+/** "Make with Claude" on one scene card (TF-00094): what it should show, a style, the preview. */
+function ClaudeMaker({
+  card,
+  job,
+  busy,
+  onKeep,
+}: {
+  card: ClipCard;
+  job: string;
+  busy: boolean;
+  onKeep: (path: string) => void;
+}) {
+  const [show, setShow] = useState(card.narration);
+  const [style, setStyle] = useState<"text" | "diagram">("text");
+  const [making, setMaking] = useState(false);
+  const [made, setMade] = useState<{ path: string; at: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const make = () => {
+    setMaking(true);
+    setError(null);
+    claudeSceneMake(job, card.index, show, style)
+      .then((r) => setMade({ path: r.path, at: Date.now() }))
+      .catch((e) => setError(String(e)))
+      .finally(() => setMaking(false));
+  };
+
+  return (
+    <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
+      <label className="block text-sm font-medium" htmlFor={`show-${card.index}`}>
+        What should it show?{" "}
+        <span className="font-normal text-muted-foreground">(from the narration; change it if you like)</span>
+      </label>
+      <Textarea
+        id={`show-${card.index}`}
+        size="sm"
+        value={show}
+        minRows={2}
+        maxRows={6}
+        maxLength={600}
+        onChange={(e) => setShow(e.target.value)}
+      />
+      <div role="radiogroup" aria-label="Style" className="flex flex-wrap gap-2">
+        {(
+          [
+            ["text", "Moving text"],
+            ["diagram", "Simple diagram"],
+          ] as const
+        ).map(([id, label]) => (
+          <Button
+            key={id}
+            size="sm"
+            role="radio"
+            aria-checked={style === id}
+            variant={style === id ? "secondary" : "outline"}
+            onClick={() => setStyle(id)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      {made && (
+        <div className="flex flex-wrap items-end gap-3">
+          <video
+            key={made.at}
+            src={`${fileUrl(made.path)}?v=${made.at}`}
+            controls
+            muted
+            playsInline
+            aria-label={`Animation made by Claude for scene ${card.index}`}
+            className="aspect-[9/16] w-36 rounded-lg bg-black object-cover"
+          />
+          <Button size="sm" disabled={busy} onClick={() => onKeep(made.path)}>
+            <CheckIcon />
+            Keep it
+          </Button>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant={made ? "outline" : "default"} loading={making} disabled={busy || !show.trim()} onClick={make}>
+          {made ? "Try again" : "Make with Claude"}
+        </Button>
+        <span className="text-xs text-muted-foreground">
+          {making ? "Claude is writing it, then it is drawn here…" : "Uses your Claude plan, about one message."}
+        </span>
+      </div>
+      {error && <ErrorText>{error}</ErrorText>}
+    </div>
   );
 }

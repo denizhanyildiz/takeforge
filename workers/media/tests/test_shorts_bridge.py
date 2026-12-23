@@ -1377,3 +1377,24 @@ def test_clip_prompts_ask_for_the_action_first_not_an_exact_length():
         "the first 6 seconds, then the same shot held calmly, no cuts"
     )
     assert _action_first("a single continuous shot, short, no cuts").endswith("short, no cuts")
+
+
+def test_claude_scene_is_drawn_into_its_own_folder(fake_bridge):
+    bridge, job = fake_bridge
+    spec = {
+        "seconds": 4,
+        "background": "#202020",
+        "accent": "#FFAA00",
+        "items": [{"kind": "text", "text": "Hello", "size": "l", "y": 0.4, "start": 0}],
+    }
+    result = bridge.claude_scene({"job": str(job), "scene": 2, "spec": spec})
+    assert result["path"] == str(job / "claude_scenes" / "scene-02.mp4")
+    assert Path(result["path"]).is_file()
+    assert not list((job / "claude_scenes").glob("*.txt"))
+
+
+def test_a_bad_claude_recipe_writes_nothing(fake_bridge):
+    bridge, job = fake_bridge
+    with pytest.raises(BridgeError, match="Ask Claude again"):
+        bridge.claude_scene({"job": str(job), "scene": 1, "spec": {"seconds": 99}})
+    assert not (job / "claude_scenes").exists()
