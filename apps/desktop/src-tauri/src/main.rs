@@ -153,6 +153,7 @@ fn main() {
             commands::open_youtube_studio,
             gemini::gemini_open,
             gemini::gemini_browsers,
+            gemini::video_services,
             commands::cancel_job,
         ])
         .run(tauri::generate_context!())

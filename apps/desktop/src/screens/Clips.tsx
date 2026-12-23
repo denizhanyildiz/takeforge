@@ -46,6 +46,7 @@ import {
   fileUrl,
   geminiBrowsers,
   geminiOpen,
+  videoServices,
   type Browser,
   revealJob,
   type ClipCard,
@@ -68,8 +69,9 @@ interface Props {
 
 /** Kind of the import runs in the `heavy` store. */
 const IMPORT = "clip-import";
-/** Where the Gemini choice is kept (localStorage). */
+/** Where the choices of video model and browser are kept (localStorage). */
 const BROWSER_KEY = "takeforge.geminiBrowser";
+const SERVICE_KEY = "takeforge.videoService";
 
 /** Files the picker offers; a drop of anything else is refused by the worker in plain words. */
 const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "webm"];
@@ -107,7 +109,20 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
   const [pick, setPick] = useState<Pick | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [dropOver, setDropOver] = useState<number | null>(null);
-  // Where Gemini opens, chosen under Open Gemini and kept on this computer.
+  // Which video model makes the clips and where it opens, chosen under Open and kept on this computer.
+  const [services, setServices] = useState<Browser[]>([]);
+  const [service, setService] = useState(() => localStorage.getItem(SERVICE_KEY) ?? "gemini");
+  useEffect(() => {
+    videoServices()
+      .then(setServices)
+      .catch(() => setServices([]));
+  }, []);
+  const serviceName = (services.find((x) => x.id === service)?.label ?? "Gemini (Veo)").replace(/ \(.*\)$/, "");
+  const pickService = (id: string) => {
+    localStorage.setItem(SERVICE_KEY, id);
+    setService(id);
+    geminiOpen(browser, undefined, undefined, id).catch((e) => setError(String(e)));
+  };
   const [browsers, setBrowsers] = useState<Browser[]>([]);
   const [browser, setBrowser] = useState(() => localStorage.getItem(BROWSER_KEY) ?? "takeforge");
   useEffect(() => {
@@ -119,7 +134,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
   const openIn = (id: string) => {
     localStorage.setItem(BROWSER_KEY, id);
     setBrowser(id);
-    geminiOpen(id).catch((e) => setError(String(e)));
+    geminiOpen(id, undefined, undefined, service).catch((e) => setError(String(e)));
   };
   const run = useHeavyRun();
   const importing = run?.job === job && run.kind === IMPORT ? run : null;
@@ -378,11 +393,22 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
             <Menu>
               <Menu.Trigger render={<Button variant="outline" />}>
                 <ExternalLinkIcon />
-                Open Gemini
+                Open {serviceName}
               </Menu.Trigger>
               <Menu.Content>
                 <Menu.Group>
-                  <Menu.GroupLabel>Open Gemini in</Menu.GroupLabel>
+                  <Menu.GroupLabel>Video model</Menu.GroupLabel>
+                  <Menu.RadioGroup value={service}>
+                    {(services.length ? services : [{ id: "gemini", label: "Gemini (Veo)" }]).map((x) => (
+                      <Menu.RadioItem key={x.id} value={x.id} closeOnClick onClick={() => pickService(x.id)}>
+                        {x.label}
+                      </Menu.RadioItem>
+                    ))}
+                  </Menu.RadioGroup>
+                </Menu.Group>
+                <Menu.Separator />
+                <Menu.Group>
+                  <Menu.GroupLabel>Open in</Menu.GroupLabel>
                   <Menu.RadioGroup value={browser}>
                     {(browsers.length ? browsers : [{ id: "takeforge", label: "In Takeforge" }]).map((b) => (
                       <Menu.RadioItem key={b.id} value={b.id} closeOnClick onClick={() => openIn(b.id)}>
@@ -396,19 +422,21 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
           </div>
         </div>
         <p className="text-sm text-muted-foreground">
+          Press Make in {serviceName} on a scene: the prompt is copied and {serviceName} opens{" "}
           {inTakeforge
-            ? "Press Make in Gemini on a scene: the prompt is copied and Gemini opens in a Takeforge window. Paste it, choose Portrait 9:16 and download the video: it comes onto that scene by itself."
-            : "Press Make in Gemini on a scene: the prompt is copied and Gemini opens in your browser. Paste it, choose Portrait 9:16, download the video and drop it onto the scene (or use Choose file)."}{" "}
-          A longer clip is fine: the video keeps its start, as long as the narration. Change where Gemini opens under
-          Open Gemini.
+            ? "in a Takeforge window. Paste it, choose portrait 9:16 and download the video: it comes onto that scene by itself."
+            : "in your browser. Paste it, choose portrait 9:16, download the video and drop it onto the scene (or use Choose file)."}{" "}
+          A longer clip is fine: the video keeps its start, as long as the narration. Choose the video model and where
+          it opens under Open {serviceName}.
         </p>
       </div>
 
       <Alert tone="info">
         <Alert.Icon />
-        <Alert.Title>A new Gemini chat for every scene</Alert.Title>
+        <Alert.Title>A new chat or generation for every scene</Alert.Title>
         <Alert.Description>
-          Paste one prompt per chat. Reusing a chat extends the previous video instead of making a new scene. Keep
+          Paste one prompt at a time. In Gemini, reusing a chat extends the previous video instead of making a new
+          scene. Keep
           each clip free of spoken words and on-screen text.
         </Alert.Description>
       </Alert>
@@ -442,7 +470,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
       {error && <ErrorText>{error}</ErrorText>}
 
       <p className="-mb-2 text-sm text-muted-foreground">
-        You can also drop a downloaded clip onto its scene, or use Choose file. A video where Gemini joined several
+        You can also drop a downloaded clip onto its scene, or use Choose file. A video where the model joined several
         scenes is split, and you pick the shot that belongs to the scene.
       </p>
 
@@ -456,7 +484,8 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
             working={importing !== null && importScene === card.index}
             stage={importing?.stage ?? null}
             onChoose={() => void chooseFile(card)}
-            onGemini={() => geminiOpen(browser, job, card.index).catch((e) => setError(String(e)))}
+            serviceName={serviceName}
+            onGemini={() => geminiOpen(browser, job, card.index, service).catch((e) => setError(String(e)))}
             onCancel={() => void cancelJob()}
           />
         ))}
@@ -472,7 +501,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
           <Dialog.Content size="lg">
             <Dialog.Header
               title={`Which shot is scene ${pick.label}?`}
-              description={`${fileName(pick.found.src)} holds ${pick.found.segments.length} scenes (${pick.found.duration.toFixed(1)} s): Gemini added this one to an earlier video. The last shot is usually the new scene.${pick.found.segments.some((shot) => shot.usable && shot.seconds < 1) ? " Shots under a second are often a camera move inside one shot." : ""}${pick.replaces ? " The scene's current clip moves to old_clips." : ""}`}
+              description={`${fileName(pick.found.src)} holds ${pick.found.segments.length} scenes (${pick.found.duration.toFixed(1)} s): the model added this one to an earlier video. The last shot is usually the new scene.${pick.found.segments.some((shot) => shot.usable && shot.seconds < 1) ? " Shots under a second are often a camera move inside one shot." : ""}${pick.replaces ? " The scene's current clip moves to old_clips." : ""}`}
             />
             <Dialog.Body>
               <div role="radiogroup" aria-label="Shots" className="grid grid-cols-3 gap-3 sm:grid-cols-4">
@@ -607,12 +636,14 @@ interface CardProps {
   /** The worker's latest stage of that import, if any. */
   stage: string | null;
   onChoose: () => void;
-  /** Opens the Gemini window; its next download is imported onto this scene. */
+  /** The chosen video model's short name, for the button. */
+  serviceName: string;
+  /** Opens the video model; in Takeforge's window its next download is imported onto this scene. */
   onGemini: () => void;
   onCancel: () => void;
 }
 
-function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, onGemini, onCancel }: CardProps) {
+function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, serviceName, onGemini, onCancel }: CardProps) {
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyBlocked, setCopyBlocked] = useState(false);
@@ -713,7 +744,7 @@ function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, onGemin
                 }}
               >
                 <ExternalLinkIcon />
-                Make in Gemini
+                Make in {serviceName}
               </Button>
               <Button variant="outline" size="sm" onClick={copyPrompt}>
                 {copied ? <CheckIcon /> : <CopyIcon />}
