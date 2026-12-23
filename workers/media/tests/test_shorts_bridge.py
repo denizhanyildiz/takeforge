@@ -1341,3 +1341,29 @@ def test_a_same_named_copy_written_since_is_not_counted_as_before(prepared):
     )
     bridge.clips({"job": str(job)})
     assert clip.read_text() == "OLD, overwritten within the same second"
+
+
+def test_prepare_reads_with_the_voice_chosen_in_settings(fake_bridge):
+    bridge, job = fake_bridge
+    _approved(job)
+    tts, cfg = bridge._module("tts"), bridge._module("config").CFG
+    used: list[str] = []
+    real = tts.make_voice
+
+    def spy(scenes, job_dir):
+        used.append(cfg["voice"])
+        return real(scenes, job_dir)
+
+    tts.make_voice = spy
+    result = bridge.prepare({"job": str(job), "voice": "am_michael"})
+    assert used == ["am_michael"]
+    assert result["voice"] == "am_michael"
+    # The legacy default is back for anything else that reads it.
+    assert cfg["voice"] == "af_bella"
+
+
+def test_prepare_refuses_a_voice_that_is_not_a_voice_name(fake_bridge):
+    bridge, job = fake_bridge
+    _approved(job)
+    with pytest.raises(BridgeError):
+        bridge.prepare({"job": str(job), "voice": "../../etc/passwd"})

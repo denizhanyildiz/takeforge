@@ -479,7 +479,17 @@ class ShortsBridge:
         scenes = pipeline._full_scenes(data, topic)
         # An old record of the words must never vouch for a new recording that is cut short.
         (job / NARRATION_LINES).unlink(missing_ok=True)
-        durations = self._run_stage(job, "narration", tts.make_voice, scenes, job)
+        # The voice chosen in Settings → Models wins over the legacy settings.json for this call.
+        cfg = getattr(self._module("config"), "CFG", None)
+        voice = self._voice(params)
+        previous = cfg.get("voice") if isinstance(cfg, dict) else None
+        if voice and isinstance(cfg, dict):
+            cfg["voice"] = voice
+        try:
+            durations = self._run_stage(job, "narration", tts.make_voice, scenes, job)
+        finally:
+            if voice and isinstance(cfg, dict):
+                cfg["voice"] = previous
         (job / "timing.json").write_text(
             json.dumps({"scene_durations": durations}, indent=2, ensure_ascii=False),
             encoding="utf-8",
@@ -490,7 +500,17 @@ class ShortsBridge:
         )
         self._run_stage(job, "brief", brief.write_brief, job, data, scenes, durations)
         (job / self._module("config").VEO_DIR).mkdir(exist_ok=True)
-        return self.narration({"job": str(job)})
+        return self.narration({"job": str(job), "voice": voice})
+
+    def _voice(self, params: dict[str, Any]) -> str:
+        """The chosen voice name, or "" for the legacy default. It names a file under ``voices/``,
+        so only a plain Kokoro voice id is accepted."""
+        voice = params.get("voice") or ""
+        if not isinstance(voice, str) or not voice:
+            return ""
+        if not re.fullmatch(r"[a-z]{2}_[a-z]+", voice):
+            raise BridgeError(f"'{voice}' is not a voice name. Pick a voice in Settings → Models.")
+        return voice
 
     def narration(self, params: dict[str, Any]) -> dict[str, Any]:
         """What the Voice stage shows: scenes with their lines and lengths, and the recording.
@@ -505,7 +525,7 @@ class ShortsBridge:
         audio, timing = job / "narration.wav", job / "timing.json"
         result: dict[str, Any] = {
             "job": str(job),
-            "voice": cfg.get("voice") or "",
+            "voice": self._voice(params) or cfg.get("voice") or "",
             "ready": False,
             "stale": False,
             "audio": None,
