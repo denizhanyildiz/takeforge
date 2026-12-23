@@ -625,7 +625,7 @@ pub fn allow_output(app: &AppHandle, settings: &PipelineSettings) {
 }
 
 /// Call a worker method, forwarding its notifications to the UI as `worker-progress` events.
-async fn call_worker(
+pub(crate) async fn call_worker(
     app: &AppHandle,
     state: &AppState,
     method: &str,

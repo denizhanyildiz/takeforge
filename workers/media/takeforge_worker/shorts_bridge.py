@@ -29,6 +29,7 @@ import wave
 from pathlib import Path
 from typing import Any
 
+from . import claude_scene
 from .rpc import Server
 
 #: Sidecar written by ``prepare``: the lines that were read aloud, so ``narration`` can tell
@@ -37,6 +38,8 @@ NARRATION_LINES = "narration_lines.json"
 
 #: Preview frames of a dropped clip's shots live here until the clip is imported.
 IMPORT_DIR = ".import"
+# Scenes drawn from Claude's animation recipes, before the user keeps one (TF-00094).
+CLAUDE_DIR = "claude_scenes"
 # A shot shorter than this is a detection sliver (a single frame after a false cut): FFmpeg
 # cannot cut it, and it is not a scene.
 MIN_SHOT_SECONDS = 0.25
@@ -311,6 +314,7 @@ class ShortsBridge:
         self.server = server
         self.root = legacy_root.expanduser().resolve()
         for name in (
+            "claude_scene",
             "health",
             "topics",
             "check",
@@ -775,6 +779,33 @@ class ShortsBridge:
                 }
             )
         return {"src": str(src), "duration": round(total, 3), "segments": segments}
+
+    def claude_scene(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Draw a scene from the animation recipe the user's Claude wrote (TF-00094) into
+        ``<job>/claude_scenes/scene-NN.mp4`` for the user to preview; keeping it imports it like
+        any downloaded clip. The recipe is checked first; a bad one writes nothing."""
+        job = self._job(params)
+        scene = params.get("scene")
+        if isinstance(scene, bool) or not isinstance(scene, int) or not 1 <= scene <= 99:
+            raise BridgeError("Pick the scene to make first.")
+        try:
+            spec = claude_scene.check(params.get("spec"))
+        except claude_scene.SceneError as exc:
+            raise BridgeError(f"{exc} Ask Claude again.") from exc
+        config = self._module("config")
+        font = Path(getattr(config, "FONTS", self.root / "fonts")) / "Poppins-Bold.ttf"
+        out_dir = job / CLAUDE_DIR
+        if out_dir.is_symlink():
+            raise BridgeError("The claude_scenes folder of this video is a link; remove it first.")
+        out_dir.mkdir(exist_ok=True)
+        name = f"scene-{scene:02d}.mp4"
+        args = claude_scene.render_args(spec, font, out_dir, name)
+        try:
+            self._module("ffmpeg_utils").ffmpeg(args, cwd=str(out_dir))
+        finally:
+            for tf in out_dir.glob(f"{name}.t*.txt"):
+                tf.unlink(missing_ok=True)
+        return {"path": str(out_dir / name), "seconds": spec["seconds"]}
 
     def add_clip(self, params: dict[str, Any]) -> dict[str, Any]:
         """Import a downloaded clip as one scene's video (legacy ``pipeline.add_clip``).
