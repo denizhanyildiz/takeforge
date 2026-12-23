@@ -402,8 +402,10 @@ export const clipSegments = (job: string, src: string) =>
 export const addClip = (job: string, src: string, scene: number, segment?: number) =>
   invoke<ClipImported>("add_clip", { job, src, scene, segment: segment ?? null });
 /** Opens Gemini in a Takeforge window; with a job and scene, its next download is imported there. */
-export const geminiOpen = (browser: string, job?: string, scene?: number) =>
-  invoke<void>("gemini_open", { browser, job, scene });
+export const geminiOpen = (browser: string, job?: string, scene?: number, service?: string) =>
+  invoke<void>("gemini_open", { browser, job, scene, service });
+/** The video models Takeforge can open (Gemini, Flow, Sora, Runway, Luma, Kling). */
+export const videoServices = () => invoke<{ id: string; label: string }[]>("video_services");
 export interface Browser {
   id: string;
   label: string;

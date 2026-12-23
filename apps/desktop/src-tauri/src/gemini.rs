@@ -1,5 +1,7 @@
-//! Gemini inside Takeforge (TF-00085): the Gemini web app in an app window, and its downloads
-//! handed to the Clips stage for the scene the user is making.
+//! Video models inside Takeforge (TF-00085, TF-00092): the chosen video service's web app
+//! (Gemini, Flow, Sora, Runway, Luma, Kling) in an app window or a browser, and the window's
+//! downloads handed to the Clips stage for the scene the user is making. (The module keeps its
+//! first name, `gemini`, as do its commands.)
 //!
 //! **Owns:** the `gemini` window, where its downloads go, and which scene a download is for.
 //! **Never:** types into, clicks or reads Gemini's page (its terms; it would break on every UI
@@ -15,7 +17,44 @@ use tauri::webview::DownloadEvent;
 use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewUrl, WebviewWindowBuilder};
 
 const LABEL: &str = "gemini";
-const URL: &str = "https://gemini.google.com/app";
+/// The video services offered: id, name shown, web app address. The user signs in to each with
+/// their own account; Takeforge only opens the page.
+const SERVICES: [(&str, &str, &str); 6] = [
+    ("gemini", "Gemini (Veo)", "https://gemini.google.com/app"),
+    (
+        "flow",
+        "Google Flow (Veo)",
+        "https://labs.google/fx/tools/flow",
+    ),
+    ("sora", "Sora (ChatGPT)", "https://sora.chatgpt.com"),
+    ("runway", "Runway", "https://app.runwayml.com"),
+    (
+        "luma",
+        "Luma Dream Machine",
+        "https://dream-machine.lumalabs.ai",
+    ),
+    ("kling", "Kling", "https://app.klingai.com"),
+];
+
+/// The service for `id`; an unknown or missing id is Gemini.
+fn service(id: Option<&str>) -> (&'static str, &'static str) {
+    SERVICES
+        .iter()
+        .find(|s| Some(s.0) == id)
+        .map_or((SERVICES[0].1, SERVICES[0].2), |s| (s.1, s.2))
+}
+
+/// The video services, in menu order.
+#[tauri::command]
+pub fn video_services() -> Vec<Browser> {
+    SERVICES
+        .iter()
+        .map(|s| Browser {
+            id: s.0.into(),
+            label: s.1.into(),
+        })
+        .collect()
+}
 /// Google refuses sign-in from pages that look like an embedded web view; the system Safari's
 /// user agent is what this WebKit view really is.
 const SAFARI_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
@@ -132,21 +171,23 @@ pub fn gemini_open(
     job: Option<String>,
     scene: Option<u32>,
     browser: Option<String>,
+    service: Option<String>,
 ) -> Result<(), String> {
+    let (name, url) = self::service(service.as_deref());
     match browser.as_deref() {
         None | Some("takeforge") => {}
         Some("default") => {
-            return crate::commands::open_url(URL)
-                .map_err(|e| format!("Could not open Gemini in your browser: {e}"));
+            return crate::commands::open_url(url)
+                .map_err(|e| format!("Could not open {name} in your browser: {e}"));
         }
         // Only a name from the fixed list reaches `open -a`.
         Some(name) => {
             let name = BROWSERS
                 .iter()
                 .find(|b| **b == name)
-                .ok_or("That browser is not available. Choose another one under Open Gemini.")?;
+                .ok_or("That browser is not available. Choose another one under Open.")?;
             let mut child = std::process::Command::new("open")
-                .args(["-a", name, URL])
+                .args(["-a", name, url])
                 .spawn()
                 .map_err(|e| format!("Could not open {name}: {e}"))?;
             std::thread::spawn(move || {
@@ -158,7 +199,19 @@ pub fn gemini_open(
     if let Ok(mut armed) = state.0.lock() {
         armed.target = job.zip(scene).map(|(job, scene)| Target { job, scene });
     }
+    let url = Url::parse(url).map_err(|e| e.to_string())?;
+    let title = format!("{name} — Takeforge");
     if let Some(window) = app.get_webview_window(LABEL) {
+        // Another service was chosen: the same window goes there.
+        if window
+            .url()
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_owned))
+            != url.host_str().map(str::to_owned)
+        {
+            window.navigate(url).map_err(|e| e.to_string())?;
+            let _ = window.set_title(&title);
+        }
         let _ = window.unminimize();
         return window.set_focus().map_err(|e| e.to_string());
     }
@@ -169,10 +222,9 @@ pub fn gemini_open(
         .join("gemini-downloads");
     std::fs::create_dir_all(&dir)
         .map_err(|e| format!("Could not prepare the downloads folder: {e}"))?;
-    let url = Url::parse(URL).map_err(|e| e.to_string())?;
     let events = app.clone();
     WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::External(url))
-        .title("Gemini — Takeforge")
+        .title(&title)
         .inner_size(1100.0, 900.0)
         .user_agent(SAFARI_UA)
         .on_download(move |_, event| {
@@ -204,7 +256,7 @@ pub fn gemini_open(
                     let (event, payload) = match (file, target) {
                         _ if !success => (
                             "gemini-download-failed",
-                            serde_json::json!("The download from Gemini did not finish. Download it again."),
+                            serde_json::json!("The download did not finish. Download it again."),
                         ),
                         (Some(file), Some(t)) => (
                             "gemini-download",
@@ -216,7 +268,7 @@ pub fn gemini_open(
                         ),
                         _ => (
                             "gemini-download-failed",
-                            serde_json::json!("The download was saved but not added to a scene. Press Make in Gemini on the scene first, then download again."),
+                            serde_json::json!("The download was saved but not added to a scene. Press Make on the scene first, then download again."),
                         ),
                     };
                     let _ = events.emit_to("main", event, payload);
@@ -229,14 +281,21 @@ pub fn gemini_open(
             }
         })
         .build()
-        .map_err(|e| format!("Could not open Gemini: {e}"))?;
+        .map_err(|e| format!("Could not open {name}: {e}"))?;
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{destination, gemini_browsers};
+    use super::{destination, gemini_browsers, service};
     use std::path::Path;
+
+    #[test]
+    fn an_unknown_service_falls_back_to_gemini() {
+        assert_eq!(service(Some("sora")).0, "Sora (ChatGPT)");
+        assert_eq!(service(Some("x")).1, "https://gemini.google.com/app");
+        assert_eq!(service(None).0, "Gemini (Veo)");
+    }
 
     #[test]
     fn takeforge_and_default_browser_are_always_offered_first() {
