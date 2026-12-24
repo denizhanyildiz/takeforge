@@ -106,6 +106,8 @@ export const pipelineHealth = () => invoke<PipelineHealth>("pipeline_health");
 export interface MediaEnv {
   python: string | null;
   base: string | null;
+  /** No Python was found, but the install can download a pinned one (TF-00116). */
+  canDownload: boolean;
 }
 export const mediaEnvStatus = () => invoke<MediaEnv>("media_env_status");
 /** Make the environment and install the media libraries; progress comes as `media-setup` events. */

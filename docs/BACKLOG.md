@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00118** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00119** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 **Resume here (2026-12-22):** TF-00052–00069 and TF-00075–00084 are merged (M2 accepted 2026-12-23) on `release` (see PROGRESS). Next: TF-00085 (Gemini inside Takeforge, prototype first) and TF-00086; earlier next item was **TF-00069** (M2 acceptance: one real Short; needs the user's own-plan CLI signed in, no API keys). **TF-00074** (live API-key checks) is parked: the user has no API keys and the app targets personal accounts. Not yet tried against a real model or in the real window: Settings → Models, "Write the scenario", the CLI route (TF-00065, 00067, 00076). Known gaps: reviewer edits have no accept/drop diff yet; the brief uses estimated narration lengths; no cost cap (only a token cap); the worker still reads the legacy `shorts` modules for media steps until M3.
@@ -264,6 +264,14 @@ Rules for every M2 item:
 Order and dependencies: 70 first (independent of the rest); then 52 → 53 → 54 (storage first); 55 → 56, 57, 58 (adapters share one contract suite); 59 needs 53 and 55; 60 → 61 → 62 → 63 (packs, each with its parity fixtures, can run next to the adapters); 64 needs 59 and 63; 65 needs 54 and 64; 66 needs 64 and the parity runs of 60–63; 67 needs 66; 68 needs 59; 69 last. Two items that can be skipped without blocking the rest if time is short: TF-00057 (Gemini) and TF-00068 (the usage UI beyond a simple meter).
 
 Open questions for the user are listed with the ADR (TF-00052): which cloud model is the default reviewer, and whether a monthly cap is wanted besides the per-run budget.
+
+## M5 — Windows parity + packaging (free parts, started 2026-12-24)
+| TF | Scope | Acceptance |
+|---|---|---|
+| TF-00116 | `desktop`: Install media tools downloads a pinned standalone Python when none is found. | Real download verified; released. |
+| TF-00118 | `desktop`: Install media tools downloads a pinned FFmpeg (with libass) when none is usable; the worker finds tools even when the app is opened from Finder. | Real download verified; released. |
+| next | `desktop`: unsigned .dmg build and a first-run note for opening an unsigned app. | Built and opened. |
+| later | Updater (needs a public host for update files — user decision); signing (paid); Windows checked on CI when free minutes reset. | — |
 
 ## CLI parity
 | TF | Scope | Acceptance |

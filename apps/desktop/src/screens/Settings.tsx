@@ -468,7 +468,7 @@ function MediaTools({ python, onInstalled }: { python: string | null; onInstalle
           </Frame.Content>
           <Frame.Actions>
             {!inUse && (
-              <Button size="sm" onClick={install} loading={busy} disabled={busy || env === null || !env.base}>
+              <Button size="sm" onClick={install} loading={busy} disabled={busy || env === null || (!env.base && !env.canDownload)}>
                 {own ? "Use and update" : "Install media tools"}
               </Button>
             )}
@@ -484,7 +484,14 @@ function MediaTools({ python, onInstalled }: { python: string | null; onInstalle
             </Frame.Content>
           </Frame.Row>
         )}
-        {env !== null && !env.base && !own && (
+        {env !== null && !env.base && !own && env.canDownload && (
+          <Frame.Row>
+            <Frame.Content className="whitespace-normal">
+              <Frame.Description>No Python 3.12 was found on this computer, so the install downloads one first (about 22 MB).</Frame.Description>
+            </Frame.Content>
+          </Frame.Row>
+        )}
+        {env !== null && !env.base && !own && !env.canDownload && (
           <Frame.Row>
             <Frame.Content className="whitespace-normal">
               <ErrorText>Takeforge needs Python 3.12 or newer on this computer. Install it from python.org, then open this page again.</ErrorText>
