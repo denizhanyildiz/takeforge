@@ -439,7 +439,7 @@ function MediaTools({ python, onInstalled }: { python: string | null; onInstalle
         <Frame.Row>
           <Frame.Content className="whitespace-normal">
             <Frame.Title as="p">{inUse ? "Takeforge's own media tools are in use" : own ? "Installed" : "Not installed"}</Frame.Title>
-            <Frame.Description className="whitespace-normal">
+            <Frame.Description className="in-data-[slot=frame-content]:overflow-visible in-data-[slot=frame-content]:text-clip in-data-[slot=frame-content]:whitespace-normal">
               {inUse
                 ? "Voice, subtitles and video run in Takeforge's own environment."
                 : "Takeforge can set up its own environment for voice, subtitles and video (about 1 GB, a few minutes). Your engine folder keeps its settings, music and videos."}
