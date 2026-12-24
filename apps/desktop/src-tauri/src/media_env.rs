@@ -51,6 +51,11 @@ fn env_dir(app: &AppHandle) -> Result<PathBuf, String> {
         .join("media-env"))
 }
 
+/// Where Takeforge's own environment's Python is (or would be).
+pub(crate) fn own_python(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(env_python(&env_dir(app)?))
+}
+
 fn env_python(dir: &Path) -> PathBuf {
     if cfg!(windows) {
         dir.join("Scripts").join("python.exe")

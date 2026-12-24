@@ -440,7 +440,12 @@ class ShortsBridge:
             "Select the pipeline's Python 3.12 environment.",
         )
         voices = sorted(p.stem for p in (self.root / "voices").glob("*.pt"))
-        add("narration voices", bool(voices), "Voice files are missing from the voices folder.")
+        # Local voice files are optional (TF-00098): Kokoro fetches a missing voice on first use.
+        add(
+            "fonts",
+            (self.root / "fonts" / "Poppins-Bold.ttf").is_file(),
+            "The Poppins font is missing from the fonts folder.",
+        )
         ffmpeg = shutil.which("ffmpeg")
         libass = False
         if ffmpeg:

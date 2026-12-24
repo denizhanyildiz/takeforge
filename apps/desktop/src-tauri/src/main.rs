@@ -14,6 +14,7 @@ mod claude_scene;
 #[cfg(feature = "personal-cli")]
 mod cli_provider;
 mod commands;
+mod engine;
 mod gemini;
 mod jobs;
 mod keys;
@@ -162,6 +163,7 @@ fn main() {
             claude_scene::claude_scene_make,
             media_env::media_env_status,
             media_env::media_env_install,
+            engine::engine_create,
             commands::cancel_job,
         ])
         .run(tauri::generate_context!())

@@ -110,6 +110,8 @@ export interface MediaEnv {
 export const mediaEnvStatus = () => invoke<MediaEnv>("media_env_status");
 /** Make the environment and install the media libraries; progress comes as `media-setup` events. */
 export const mediaEnvInstall = () => invoke<string>("media_env_install");
+/** Make (or reuse) ~/Documents/Takeforge as the engine folder (TF-00098); returns its path. */
+export const engineCreate = () => invoke<string>("engine_create");
 
 /** Mirrors `Step` in `src-tauri/src/jobs.rs`, in flow order. */
 export type JobStep = "scenario" | "quality" | "narration" | "clips" | "assemble" | "done";
