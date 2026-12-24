@@ -7,7 +7,7 @@
 use serde::Serialize;
 use takeforge_core::HeavyJobLock;
 use tauri::{AppHandle, State};
-use tauri_plugin_updater::UpdaterExt;
+use tauri_plugin_updater::{Update, UpdaterExt};
 
 /// A newer build the feed offers.
 #[derive(Debug, Serialize)]
@@ -21,15 +21,19 @@ fn failed(e: tauri_plugin_updater::Error) -> String {
     format!("Updates could not be checked ({e}). Check the internet connection and try again.")
 }
 
+/// The newer build on offer. The feed answering without a manifest (no release published yet)
+/// counts as "nothing newer"; only network and signature problems are errors.
+async fn available(app: &AppHandle) -> Result<Option<Update>, String> {
+    match app.updater().map_err(failed)?.check().await {
+        Err(tauri_plugin_updater::Error::ReleaseNotFound) => Ok(None),
+        other => other.map_err(failed),
+    }
+}
+
 /// The newer build on offer, or `None` when this one is current.
 #[tauri::command]
 pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
-    let update = app
-        .updater()
-        .map_err(failed)?
-        .check()
-        .await
-        .map_err(failed)?;
+    let update = available(&app).await?;
     Ok(update.map(|u| UpdateInfo {
         version: u.version,
         notes: u.body,
@@ -43,13 +47,7 @@ pub async fn update_install(app: AppHandle, lock: State<'_, HeavyJobLock>) -> Re
     if lock.is_busy() {
         return Err("A video is being made. Install the update when it is finished.".into());
     }
-    let update = app
-        .updater()
-        .map_err(failed)?
-        .check()
-        .await
-        .map_err(failed)?;
-    let Some(update) = update else {
+    let Some(update) = available(&app).await? else {
         return Err("This is already the newest version.".into());
     };
     update
