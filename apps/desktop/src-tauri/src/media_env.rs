@@ -86,6 +86,8 @@ fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 /// Download `url` and check it against its pinned SHA-256; errors are plain sentences.
+// shortcut: the whole archive is held in memory (≤ 200 MB, once per install); stream to disk if
+// a larger download is ever pinned.
 async fn fetch_verified(url: &str, digest: &str, what: &str) -> Result<Vec<u8>, String> {
     let fail = |e: String| {
         format!(
@@ -167,6 +169,13 @@ const FFMPEG: &[(&str, &str)] = &[(
 )))]
 const FFMPEG: &[(&str, &str)] = &[];
 
+/// The FFmpeg download step's label, with the size of this platform's pinned archives.
+const FFMPEG_LABEL: &str = if cfg!(windows) {
+    "Downloading FFmpeg (about 200 MB)"
+} else {
+    "Downloading FFmpeg (about 55 MB)"
+};
+
 fn exe(name: &str) -> String {
     if cfg!(windows) {
         format!("{name}.exe")
@@ -178,7 +187,8 @@ fn exe(name: &str) -> String {
 /// True when FFmpeg can burn subtitles: Takeforge's own copy in `bin`, or one in the usual
 /// folders whose build has the `subtitles` filter (libass).
 async fn ffmpeg_usable(bin: &Path) -> bool {
-    if bin.join(exe("ffmpeg")).is_file() {
+    // Takeforge's own copy counts only when both tools are there (a failed copy is repaired).
+    if bin.join(exe("ffmpeg")).is_file() && bin.join(exe("ffprobe")).is_file() {
         return true;
     }
     for dir in crate::worker::search_dirs() {
@@ -228,7 +238,17 @@ async fn download_ffmpeg(bin: &Path) -> Result<(), String> {
             let _ = std::fs::remove_dir_all(&tmp);
             return Err(format!("The downloaded FFmpeg has no {tool}. Try again."));
         };
-        std::fs::copy(&src, bin.join(&name)).map_err(|e| e.to_string())?;
+        // Copied under a temporary name and renamed, so a failed copy never leaves half a tool.
+        let part = bin.join(format!("{name}.partial"));
+        let copied =
+            std::fs::copy(&src, &part).and_then(|_| std::fs::rename(&part, bin.join(&name)));
+        if let Err(e) = copied {
+            let _ = std::fs::remove_file(&part);
+            let _ = std::fs::remove_dir_all(&tmp);
+            return Err(format!(
+                "FFmpeg could not be put in place ({e}). Check the free disk space and try again."
+            ));
+        }
     }
     let _ = std::fs::remove_dir_all(&tmp);
     Ok(())
@@ -444,7 +464,7 @@ pub async fn media_env_install(
         let (n, of) = next_step();
         let _ = app.emit(
             "media-setup",
-            json!({ "step": n, "of": of, "label": "Downloading FFmpeg (about 55 MB)", "line": "" }),
+            json!({ "step": n, "of": of, "label": FFMPEG_LABEL, "line": "" }),
         );
         download_ffmpeg(&bin).await?;
     }

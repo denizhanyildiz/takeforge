@@ -1425,3 +1425,46 @@ def test_the_pipeline_code_is_takeforges_own_and_reads_data_from_the_folder(tmp_
     utils = bridge._module("ffmpeg_utils")
     assert utils.__name__ == "takeforge_worker.shorts.ffmpeg_utils"
     assert utils.slugify("How to Poach an Egg!") == "how-to-poach-an-egg"
+
+
+def test_carousel_replaces_slides_only_when_every_slide_drew(fake_bridge, monkeypatch):
+    """TF-00115/00121: a failed draw keeps the earlier slides; leftovers of a killed draw go."""
+    import types
+
+    bridge, job = fake_bridge
+    (job / "scenario.json").write_text(
+        json.dumps({"title": "Eggs", "verified_steps": {"steps": ["simmer", "swirl"]}})
+    )
+    fonts = job.parent / "fonts"
+    fonts.mkdir()
+    (fonts / "Poppins-Bold.ttf").write_bytes(b"font")
+    out = job / "carousel"
+    out.mkdir()
+    (out / "slide-01.png").write_bytes(b"old")
+    (out / "new-slide-09.png").write_bytes(b"killed")
+    fail = {"on": 2}
+
+    def ffmpeg(args, cwd=None):
+        if fail["on"] and args[-1].endswith(f"{fail['on']:02d}.png"):
+            raise RuntimeError("FFmpeg error:\nboom")
+        (Path(cwd) / args[-1]).write_bytes(b"new")
+
+    modules = {
+        "config": types.SimpleNamespace(FONTS=fonts),
+        "ffmpeg_utils": types.SimpleNamespace(ffmpeg=ffmpeg),
+    }
+    monkeypatch.setattr(bridge, "_module", lambda name: modules[name])
+    with pytest.raises(BridgeError, match="earlier ones are kept"):
+        bridge.carousel({"job": str(job)})
+    assert sorted(p.name for p in out.iterdir()) == ["slide-01.png"]
+    assert (out / "slide-01.png").read_bytes() == b"old"
+
+    fail["on"] = 0
+    (out / "new-slide-09.png").write_bytes(b"killed")
+    result = bridge.carousel({"job": str(job)})
+    assert [Path(p).name for p in result["carousel"]] == [
+        "slide-01.png",
+        "slide-02.png",
+        "slide-03.png",
+    ]
+    assert sorted(p.name for p in out.iterdir()) == ["slide-01.png", "slide-02.png", "slide-03.png"]

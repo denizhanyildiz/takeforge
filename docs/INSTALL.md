@@ -14,6 +14,8 @@ unsigned test build. These are the steps a tester follows, all in macOS's own wi
 
 ## Building the .dmg (developers)
 
+Delete `__pycache__` folders under `workers/media/takeforge_worker` first (they would be copied
+into the app; harmless, but they bloat it), then
 `CI=true npm --prefix apps/desktop run tauri -- build --bundles dmg` writes
 `target/release/bundle/dmg/`. `CI=true` skips the Finder window-layout step, which needs Finder
 automation permission and otherwise times out. The worker package and the pack are bundled as

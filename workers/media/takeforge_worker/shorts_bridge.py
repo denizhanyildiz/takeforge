@@ -884,6 +884,9 @@ class ShortsBridge:
         font_s = "slide.font.ttf"
         shutil.copyfile(font, out_dir / font_s)
         # New slides are drawn as new-slide-NN.png; the old ones are replaced only when all drew.
+        # Leftovers of a draw that was killed go first, so they are never renamed in.
+        for stale in out_dir.glob("new-slide-*"):
+            stale.unlink(missing_ok=True)
         try:
             for i, page in enumerate(pages, 1):
                 name = f"new-slide-{i:02d}.png"

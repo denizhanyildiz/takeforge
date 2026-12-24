@@ -72,14 +72,15 @@ pub(crate) fn search_dirs() -> Vec<PathBuf> {
 }
 
 /// The worker's `PATH`: the folder of its Python first — Takeforge's own environment keeps the
-/// FFmpeg it downloaded there (TF-00117) — then the usual tool folders.
+/// FFmpeg it downloaded there (TF-00118) — then the usual tool folders.
 fn worker_path(python: &Path) -> std::ffi::OsString {
     let dirs = python
         .parent()
         .map(Path::to_path_buf)
         .into_iter()
         .chain(search_dirs());
-    std::env::join_paths(dirs).unwrap_or_default()
+    // A folder name that cannot be joined (it holds the separator) falls back to the inherited PATH.
+    std::env::join_paths(dirs).unwrap_or_else(|_| std::env::var_os("PATH").unwrap_or_default())
 }
 
 /// How to launch the worker.
