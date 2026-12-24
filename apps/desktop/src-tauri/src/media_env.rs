@@ -4,7 +4,9 @@
 //! **Owns:** finding a Python 3.12+ on this computer — or, when there is none, downloading a
 //! pinned, checksum-verified standalone Python into `<app data>/python-runtime` (TF-00116, M5) —
 //! the environment folder (`<app data>/media-env`) and the pinned list
-//! (`workers/media/requirements-media.txt`).
+//! (`workers/media/requirements-media.txt`). When no FFmpeg that can burn subtitles is found, a
+//! pinned, checksum-verified static FFmpeg + FFprobe goes into the environment's own `bin`
+//! folder (TF-00118), which the worker puts first on its `PATH`.
 //! **Never:** asks the user to type a command, touches a Python it did not create, or runs two
 //! installs at once.
 //! **Invariants:** a failed step leaves the old Python setting unchanged; the result is only
@@ -83,19 +85,14 @@ fn sha256_hex(bytes: &[u8]) -> String {
         .collect()
 }
 
-/// Download the pinned Python into `dir`, check its digest, unpack it with the system's `tar`
-/// (macOS and Windows 10+ have one) and return its interpreter. A bad download writes nothing.
-async fn download_runtime(dir: &Path, file: &str, digest: &str) -> Result<PathBuf, String> {
-    let url = format!(
-        "https://github.com/astral-sh/python-build-standalone/releases/download/{RUNTIME_TAG}/{}",
-        file.replace('+', "%2B")
-    );
+/// Download `url` and check it against its pinned SHA-256; errors are plain sentences.
+async fn fetch_verified(url: &str, digest: &str, what: &str) -> Result<Vec<u8>, String> {
     let fail = |e: String| {
         format!(
-            "Downloading Python did not finish. Check the internet connection and try again. ({e})"
+            "Downloading {what} did not finish. Check the internet connection and try again. ({e})"
         )
     };
-    let bytes = reqwest::get(&url)
+    let bytes = reqwest::get(url)
         .await
         .and_then(|r| r.error_for_status())
         .map_err(|e| fail(e.to_string()))?
@@ -105,20 +102,148 @@ async fn download_runtime(dir: &Path, file: &str, digest: &str) -> Result<PathBu
     if sha256_hex(&bytes) != digest {
         return Err(fail("the download was damaged".into()));
     }
-    let tmp = dir.with_extension("partial");
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-    let archive = tmp.join("python.tar.gz");
-    std::fs::write(&archive, &bytes).map_err(|e| e.to_string())?;
+    Ok(bytes.to_vec())
+}
+
+/// Unpack an archive (`.tar.gz` or `.zip`: the system `tar` reads both) into a fresh `into`.
+async fn unpack(bytes: &[u8], name: &str, into: &Path) -> bool {
+    let _ = std::fs::remove_dir_all(into);
+    if std::fs::create_dir_all(into).is_err() {
+        return false;
+    }
+    let archive = into.join(name);
+    if std::fs::write(&archive, bytes).is_err() {
+        return false;
+    }
     let ok = Command::new("tar")
-        .arg("-xzf")
+        .arg("-xf")
         .arg(&archive)
         .arg("-C")
-        .arg(&tmp)
+        .arg(into)
         .status()
         .await
         .is_ok_and(|s| s.success());
     let _ = std::fs::remove_file(&archive);
+    ok
+}
+
+/// Pinned static FFmpeg builds with libass and x264 (GPL builds; downloaded by the user's click,
+/// never shipped): archive URL and SHA-256. macOS: Martin Riedl's signed static builds (FFmpeg
+/// 8.1.2, one zip per tool); Windows: BtbN's build (both tools in one zip).
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+const FFMPEG: &[(&str, &str)] = &[
+    (
+        "https://ffmpeg.martin-riedl.de/download/macos/arm64/1783011502_8.1.2/ffmpeg.zip",
+        "ef1aa60006c7b77ce170c1608c08d8e4ba1c30c5746f2ac986ded932d0ac2c3c",
+    ),
+    (
+        "https://ffmpeg.martin-riedl.de/download/macos/arm64/1783011502_8.1.2/ffprobe.zip",
+        "c39787f4af7a3932502d2d48db6f6feaaa836b48a73ef78c32cc3285df61dfaf",
+    ),
+];
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+const FFMPEG: &[(&str, &str)] = &[
+    (
+        "https://ffmpeg.martin-riedl.de/download/macos/amd64/1783018342_8.1.2/ffmpeg.zip",
+        "a52ef43883f44c219766d4b3bdde4e635b35465d0b704c01c3a0566b59775df9",
+    ),
+    (
+        "https://ffmpeg.martin-riedl.de/download/macos/amd64/1783018342_8.1.2/ffprobe.zip",
+        "5408ca588c8c72b0dde3afe676d0a7acf25ef97e55ae6eba5c7bede1cda42695",
+    ),
+];
+// shortcut: BtbN deletes old autobuilds after a while; re-pin when the download returns 404.
+#[cfg(all(windows, target_arch = "x86_64"))]
+const FFMPEG: &[(&str, &str)] = &[(
+    "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-24-14-01/ffmpeg-n8.1.4-45-gf8dfad3613-win64-gpl-8.1.zip",
+    "9bf7d2ae22d288781bbd7482513df23b7b1dd95b4e0cece97d7bfd0185239945",
+)];
+#[cfg(not(any(
+    all(
+        target_os = "macos",
+        any(target_arch = "aarch64", target_arch = "x86_64")
+    ),
+    all(windows, target_arch = "x86_64")
+)))]
+const FFMPEG: &[(&str, &str)] = &[];
+
+fn exe(name: &str) -> String {
+    if cfg!(windows) {
+        format!("{name}.exe")
+    } else {
+        name.to_owned()
+    }
+}
+
+/// True when FFmpeg can burn subtitles: Takeforge's own copy in `bin`, or one in the usual
+/// folders whose build has the `subtitles` filter (libass).
+async fn ffmpeg_usable(bin: &Path) -> bool {
+    if bin.join(exe("ffmpeg")).is_file() {
+        return true;
+    }
+    for dir in crate::worker::search_dirs() {
+        let ff = dir.join(exe("ffmpeg"));
+        if ff.is_file() {
+            let out = Command::new(&ff)
+                .args(["-hide_banner", "-filters"])
+                .output()
+                .await;
+            return matches!(out, Ok(o) if String::from_utf8_lossy(&o.stdout).contains(" subtitles "));
+        }
+    }
+    false
+}
+
+/// Files named `name` anywhere under `dir` (archives put the binaries at different depths).
+fn find_file(dir: &Path, name: &str) -> Option<PathBuf> {
+    for entry in std::fs::read_dir(dir).ok()?.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if let Some(found) = find_file(&path, name) {
+                return Some(found);
+            }
+        } else if path.file_name().is_some_and(|n| n == name) {
+            return Some(path);
+        }
+    }
+    None
+}
+
+/// Download the pinned FFmpeg + FFprobe into `bin`. A bad download leaves `bin` as it was.
+async fn download_ffmpeg(bin: &Path) -> Result<(), String> {
+    let tmp = bin.with_file_name("ffmpeg.partial");
+    let mut got = Vec::new();
+    for (i, (url, digest)) in FFMPEG.iter().enumerate() {
+        let bytes = fetch_verified(url, digest, "FFmpeg").await?;
+        let into = tmp.join(i.to_string());
+        if !unpack(&bytes, "ffmpeg.zip", &into).await {
+            let _ = std::fs::remove_dir_all(&tmp);
+            return Err("The downloaded FFmpeg could not be unpacked. Try again.".into());
+        }
+        got.push(into);
+    }
+    for tool in ["ffmpeg", "ffprobe"] {
+        let name = exe(tool);
+        let Some(src) = got.iter().find_map(|d| find_file(d, &name)) else {
+            let _ = std::fs::remove_dir_all(&tmp);
+            return Err(format!("The downloaded FFmpeg has no {tool}. Try again."));
+        };
+        std::fs::copy(&src, bin.join(&name)).map_err(|e| e.to_string())?;
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+    Ok(())
+}
+
+/// Download the pinned Python into `dir`, check its digest, unpack it with the system's `tar`
+/// (macOS and Windows 10+ have one) and return its interpreter. A bad download writes nothing.
+async fn download_runtime(dir: &Path, file: &str, digest: &str) -> Result<PathBuf, String> {
+    let url = format!(
+        "https://github.com/astral-sh/python-build-standalone/releases/download/{RUNTIME_TAG}/{}",
+        file.replace('+', "%2B")
+    );
+    let bytes = fetch_verified(&url, digest, "Python").await?;
+    let tmp = dir.with_extension("partial");
+    let ok = unpack(&bytes, "python.tar.gz", &tmp).await;
     if !ok || !runtime_python(&tmp).is_file() {
         let _ = std::fs::remove_dir_all(&tmp);
         return Err("The downloaded Python could not be unpacked. Try again.".into());
@@ -273,7 +398,13 @@ pub async fn media_env_install(
         .try_lock()
         .map_err(|_| "The media tools are already being installed.".to_owned())?;
     let found = find_base(&app).await;
-    let of = if found.is_some() { 4 } else { 5 };
+    let dir = env_dir(&app)?;
+    let bin = env_python(&dir)
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| dir.clone());
+    let need_ffmpeg = !FFMPEG.is_empty() && !ffmpeg_usable(&bin).await;
+    let of = 4 + u32::from(found.is_none()) + u32::from(need_ffmpeg);
     let mut n = 0;
     let mut next_step = || {
         n += 1;
@@ -293,7 +424,6 @@ pub async fn media_env_install(
             return Err("Takeforge needs Python 3.12 or newer on this computer. Install it from python.org, then try again.".into())
         }
     };
-    let dir = env_dir(&app)?;
     let req = dir.with_file_name("media-requirements.txt");
     if let Some(parent) = dir.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -310,6 +440,14 @@ pub async fn media_env_install(
         &["-m", "venv", &dir_s],
     )
     .await?;
+    if need_ffmpeg {
+        let (n, of) = next_step();
+        let _ = app.emit(
+            "media-setup",
+            json!({ "step": n, "of": of, "label": "Downloading FFmpeg (about 55 MB)", "line": "" }),
+        );
+        download_ffmpeg(&bin).await?;
+    }
     step(
         &app,
         next_step(),
@@ -383,6 +521,39 @@ mod tests {
             .is_err());
         assert!(py.is_file(), "a bad download must not remove the good one");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Real download of the pinned FFmpeg (network, ~55 MB): `cargo test -- --ignored`.
+    #[tokio::test]
+    #[ignore]
+    async fn the_pinned_ffmpeg_downloads_and_burns_subtitles() {
+        if FFMPEG.is_empty() {
+            return;
+        }
+        let bin = std::env::temp_dir().join("tf-ffmpeg-test").join("bin");
+        let _ = std::fs::remove_dir_all(&bin);
+        std::fs::create_dir_all(&bin).expect("bin");
+        download_ffmpeg(&bin).await.expect("download");
+        let out = Command::new(bin.join(exe("ffmpeg")))
+            .args(["-hide_banner", "-filters"])
+            .output()
+            .await
+            .expect("run");
+        assert!(String::from_utf8_lossy(&out.stdout).contains(" subtitles "));
+        assert!(bin.join(exe("ffprobe")).is_file());
+        assert!(ffmpeg_usable(&bin).await);
+        let _ = std::fs::remove_dir_all(bin.parent().expect("parent"));
+    }
+
+    #[test]
+    fn find_file_looks_in_subfolders() {
+        let root = std::env::temp_dir().join("tf-find-file-test");
+        let deep = root.join("a").join("bin");
+        std::fs::create_dir_all(&deep).expect("dirs");
+        std::fs::write(deep.join("ffprobe"), b"x").expect("file");
+        assert_eq!(find_file(&root, "ffprobe"), Some(deep.join("ffprobe")));
+        assert_eq!(find_file(&root, "ffmpeg"), None);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

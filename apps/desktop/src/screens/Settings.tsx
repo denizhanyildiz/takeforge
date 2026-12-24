@@ -462,16 +462,15 @@ function MediaTools({ python, onInstalled }: { python: string | null; onInstalle
             <Frame.Title as="p">{inUse ? "Takeforge's own media tools are in use" : own ? "Installed" : "Not installed"}</Frame.Title>
             <Frame.Description className="in-data-[slot=frame-content]:overflow-visible in-data-[slot=frame-content]:text-clip in-data-[slot=frame-content]:whitespace-normal">
               {inUse
-                ? "Voice, subtitles and video run in Takeforge's own environment."
+                ? "Voice, subtitles and video run in Takeforge's own environment, with its own FFmpeg if this computer has none."
                 : "Takeforge can set up its own environment for voice, subtitles and video (about 1 GB, a few minutes). Your engine folder keeps its settings, music and videos."}
             </Frame.Description>
           </Frame.Content>
           <Frame.Actions>
-            {!inUse && (
-              <Button size="sm" onClick={install} loading={busy} disabled={busy || env === null || (!env.base && !env.canDownload)}>
-                {own ? "Use and update" : "Install media tools"}
-              </Button>
-            )}
+            {/* Shown in use too: Update fetches what is missing (e.g. FFmpeg, TF-00118). */}
+            <Button size="sm" variant={inUse ? "secondary" : undefined} onClick={install} loading={busy} disabled={busy || env === null || (!env.base && !env.canDownload)}>
+              {inUse ? "Update" : own ? "Use and update" : "Install media tools"}
+            </Button>
           </Frame.Actions>
         </Frame.Row>
         {busy && progress && (

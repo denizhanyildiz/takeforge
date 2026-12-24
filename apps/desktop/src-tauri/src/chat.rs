@@ -279,28 +279,7 @@ fn prompt_for(conversation: &Conversation, tool: CliTool, instructions: &str) ->
 
 // ---- processes -----------------------------------------------------------
 
-/// Folders a CLI is commonly installed in; a desktop app's own `PATH` is often too short.
-fn search_dirs() -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|p| std::env::split_paths(&p).collect())
-        .unwrap_or_default();
-    if let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
-        let home = PathBuf::from(home);
-        dirs.push(home.join(".local/bin"));
-        dirs.push(home.join(".npm-global/bin"));
-        if let Ok(versions) = std::fs::read_dir(home.join(".nvm/versions/node")) {
-            let mut bins: Vec<PathBuf> = versions.flatten().map(|v| v.path().join("bin")).collect();
-            bins.sort();
-            dirs.extend(bins.into_iter().rev());
-        }
-    }
-    if let Some(data) = std::env::var_os("APPDATA") {
-        dirs.push(PathBuf::from(data).join("npm"));
-    }
-    dirs.push("/opt/homebrew/bin".into());
-    dirs.push("/usr/local/bin".into());
-    dirs
-}
+use crate::worker::search_dirs;
 
 pub(crate) fn find_program(tool: CliTool) -> Option<PathBuf> {
     let names: &[&str] = if cfg!(windows) {

@@ -16,7 +16,7 @@
 //! When the app quits, the worker's stdin closes; the worker sees EOF and exits on its own, so no
 //! orphaned Python process is left behind.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
@@ -45,6 +45,41 @@ const CANCELLABLE: &[&str] = &[
 /// Whether `method` may be resent after the worker exited without answering.
 fn safe_to_resend(method: &str) -> bool {
     !NON_IDEMPOTENT.contains(&method) && !method.starts_with("shorts.save_")
+}
+
+/// Folders tools (CLIs, FFmpeg) are commonly installed in; a desktop app's own `PATH` is often
+/// too short (an app opened from Finder gets no Homebrew folder).
+pub(crate) fn search_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
+    if let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
+        let home = PathBuf::from(home);
+        dirs.push(home.join(".local/bin"));
+        dirs.push(home.join(".npm-global/bin"));
+        if let Ok(versions) = std::fs::read_dir(home.join(".nvm/versions/node")) {
+            let mut bins: Vec<PathBuf> = versions.flatten().map(|v| v.path().join("bin")).collect();
+            bins.sort();
+            dirs.extend(bins.into_iter().rev());
+        }
+    }
+    if let Some(data) = std::env::var_os("APPDATA") {
+        dirs.push(PathBuf::from(data).join("npm"));
+    }
+    dirs.push("/opt/homebrew/bin".into());
+    dirs.push("/usr/local/bin".into());
+    dirs
+}
+
+/// The worker's `PATH`: the folder of its Python first — Takeforge's own environment keeps the
+/// FFmpeg it downloaded there (TF-00117) — then the usual tool folders.
+fn worker_path(python: &Path) -> std::ffi::OsString {
+    let dirs = python
+        .parent()
+        .map(Path::to_path_buf)
+        .into_iter()
+        .chain(search_dirs());
+    std::env::join_paths(dirs).unwrap_or_default()
 }
 
 /// How to launch the worker.
@@ -307,6 +342,7 @@ impl Worker {
             .arg(IDLE_TIMEOUT_SECS.to_string())
             .env("PYTHONPATH", &spec.package_dir)
             .env("PYTHONUNBUFFERED", "1")
+            .env("PATH", worker_path(&spec.python))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -387,6 +423,13 @@ impl Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_workers_path_starts_with_its_pythons_folder() {
+        let path = worker_path(Path::new("/env/bin/python"));
+        let first = std::env::split_paths(&path).next();
+        assert_eq!(first, Some(PathBuf::from("/env/bin")));
+    }
 
     /// The worker package that lives in this repository.
     fn package_dir() -> PathBuf {
