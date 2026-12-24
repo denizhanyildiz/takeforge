@@ -1,14 +1,16 @@
-# CI for every PR and push to the long-lived branches (docs/GIT_WORKFLOW.md).
-# Windows (and the UI on Linux) run every time. macOS runs only towards main (PR into it, push to it)
-# or on a manual run: agents run the full suite on a Mac before every PR, and macOS minutes cost
-# ~10x Linux on a private repo. Every change goes into release (ADR-0010).
+# CI for every PR (docs/GIT_WORKFLOW.md). Kept cheap on purpose (TF-00101, the free 2,000 private-repo
+# minutes ran out in 2026-12): everything runs on Linux (1x minutes) for PRs into release; Windows
+# (2x) and macOS (10x) only towards main (PR into it, push to it) or on a manual run. There is no
+# second run after a merge into release (the squash merge is the PR's tested tree), and PRs that
+# only touch docs or Markdown skip CI. Agents run the full suite on a Mac before every PR.
 name: CI
 
 on:
   pull_request:
     branches: [release, main]
+    paths-ignore: ["docs/**", "**/*.md"]
   push:
-    branches: [release, main]
+    branches: [main]
   # Manual re-run from the Actions tab (e.g. after a runner outage).
   workflow_dispatch:
 
@@ -40,12 +42,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS only towards release/main (see header). macos-latest is Apple Silicon; pinned
+        # Linux for PRs into release; macOS + Windows only towards main (see header). macos-latest is Apple Silicon; pinned
         # macOS images get retired (macos-14 was, 2026-12).
-        os: ${{ fromJSON((github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["macos-latest","windows-latest"]' || '["windows-latest"]') }}
+        os: ${{ fromJSON((github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["macos-latest","windows-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      # Tauri's Linux build needs the WebKitGTK stack (Tauri 2 prerequisites).
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
       - uses: dtolnay/rust-toolchain@stable
         with: { components: "rustfmt, clippy" }
       - uses: Swatinem/rust-cache@v2
@@ -62,7 +69,7 @@ jobs:
       fail-fast: false
       matrix:
         # Same OS rule as the Rust job.
-        os: ${{ fromJSON((github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["macos-latest","windows-latest"]' || '["windows-latest"]') }}
+        os: ${{ fromJSON((github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["macos-latest","windows-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     defaults: { run: { working-directory: workers/media } }
     steps:
