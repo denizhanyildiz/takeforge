@@ -491,11 +491,12 @@ class ShortsBridge:
                 [ffmpeg, "-hide_banner", "-filters"], capture_output=True, text=True, timeout=20
             ).stdout
             libass = " ass " in out or " subtitles " in out
-        add("ffmpeg", ffmpeg is not None, "FFmpeg is not installed.")
+        fix = "Open Settings → Video engine and press Install media tools."
+        add("ffmpeg", ffmpeg is not None, f"FFmpeg is missing. {fix}")
         add(
             "ffmpeg subtitles (libass)",
             libass,
-            "This FFmpeg cannot burn subtitles; install the build with libass.",
+            f"This FFmpeg cannot burn subtitles. {fix}",
         )
         return {
             "ok": all(c["ok"] for c in checks),
