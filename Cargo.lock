@@ -3666,7 +3666,7 @@ dependencies = [
 
 [[package]]
 name = "takeforge-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "serde",
@@ -3682,7 +3682,7 @@ dependencies = [
 
 [[package]]
 name = "takeforge-desktop"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -3706,7 +3706,7 @@ dependencies = [
 
 [[package]]
 name = "takeforge-packs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "fancy-regex",
  "regex",
@@ -3719,7 +3719,7 @@ dependencies = [
 
 [[package]]
 name = "takeforge-providers"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "reqwest 0.12.28",
@@ -3731,7 +3731,7 @@ dependencies = [
 
 [[package]]
 name = "takeforge-store"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "keyring",
  "rusqlite",
