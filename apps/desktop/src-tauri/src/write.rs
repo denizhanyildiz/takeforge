@@ -26,6 +26,7 @@ use crate::{jobs, models, AppState};
 #[derive(Default)]
 pub struct WriteRuns(Mutex<Option<AbortHandle>>);
 
+#[cfg(feature = "personal-cli")]
 const SIGN_IN_FIRST: &str = "Switch on \"Use my own plan\" in the chat and sign in first.";
 
 /// The provider a route names, ready to call, or a plain-words reason it cannot be.

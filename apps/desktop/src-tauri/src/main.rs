@@ -146,6 +146,7 @@ fn main() {
             chat::chat_send,
             #[cfg(feature = "personal-cli")]
             chat::chat_stop,
+            #[cfg(feature = "personal-cli")]
             chat::chat_polish,
             #[cfg(feature = "personal-cli")]
             chat::chat_permission,
