@@ -246,7 +246,8 @@ async fn download_ffmpeg(bin: &Path) -> Result<(), String> {
             let _ = std::fs::remove_file(&part);
             let _ = std::fs::remove_dir_all(&tmp);
             return Err(format!(
-                "FFmpeg could not be put in place ({e}). Check the free disk space and try again."
+                "FFmpeg could not be put in place ({e}). Wait until no video is being made (Windows cannot \
+                 replace a running FFmpeg), check the free disk space and try again."
             ));
         }
     }
