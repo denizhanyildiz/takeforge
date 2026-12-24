@@ -1383,6 +1383,8 @@ def test_clip_prompts_ask_for_the_action_first_not_an_exact_length():
 
 def test_claude_scene_is_drawn_into_its_own_folder(fake_bridge):
     bridge, job = fake_bridge
+    (bridge.root / "fonts").mkdir()
+    (bridge.root / "fonts" / "Poppins-Bold.ttf").write_bytes(b"font")
     spec = {
         "seconds": 4,
         "background": "#202020",

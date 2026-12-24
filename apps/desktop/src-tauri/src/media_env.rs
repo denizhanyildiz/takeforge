@@ -130,19 +130,26 @@ async fn step(
         .kill_on_drop(true)
         .spawn()
         .map_err(|e| format!("{label}: could not start Python ({e})."))?;
-    let mut tail = String::new();
-    if let Some(out) = child.stdout.take() {
-        let mut lines = BufReader::new(out).lines();
-        while let Ok(Some(line)) = lines.next_line().await {
-            send(&line);
+    // Both pipes are read at the same time: a full stderr pipe would otherwise stall pip.
+    let out = async {
+        if let Some(out) = child.stdout.take() {
+            let mut lines = BufReader::new(out).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                send(&line);
+            }
         }
-    }
-    if let Some(err) = child.stderr.take() {
-        let mut lines = BufReader::new(err).lines();
-        while let Ok(Some(line)) = lines.next_line().await {
-            tail = line;
+    };
+    let err = async {
+        let mut tail = String::new();
+        if let Some(err) = child.stderr.take() {
+            let mut lines = BufReader::new(err).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                tail = line;
+            }
         }
-    }
+        tail
+    };
+    let ((), tail) = tokio::join!(out, err);
     let status = child.wait().await.map_err(|e| format!("{label}: {e}"))?;
     if status.success() {
         Ok(())
