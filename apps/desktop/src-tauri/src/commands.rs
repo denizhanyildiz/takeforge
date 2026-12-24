@@ -406,6 +406,17 @@ pub async fn save_published(
 /// Fixed YouTube Studio upload page opened by the Video stage ("Open YouTube Studio").
 const YOUTUBE_STUDIO_URL: &str = "https://studio.youtube.com/";
 
+/// Draw the video's scenario as carousel slides in the job folder (`shorts.carousel`, TF-00114:
+/// FFmpeg, a few seconds, no model call); returns the upload view with the slides.
+#[tauri::command]
+pub async fn carousel_make(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job: PathBuf,
+) -> Result<Value, String> {
+    call_worker(&app, &state, "shorts.carousel", json!({ "job": job })).await
+}
+
 /// Open YouTube Studio in the user's default browser, where they upload the video themselves
 /// (the app never signs in to or automates YouTube).
 #[tauri::command]

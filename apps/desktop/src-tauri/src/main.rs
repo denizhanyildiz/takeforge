@@ -158,6 +158,7 @@ fn main() {
             #[cfg(feature = "personal-cli")]
             chat::chat_load,
             commands::upload_text,
+            commands::carousel_make,
             commands::save_published,
             commands::open_youtube_studio,
             gemini::gemini_open,
