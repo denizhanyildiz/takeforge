@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00112** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00115** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 **Resume here (2026-12-22):** TF-00052–00069 and TF-00075–00084 are merged (M2 accepted 2026-12-23) on `release` (see PROGRESS). Next: TF-00085 (Gemini inside Takeforge, prototype first) and TF-00086; earlier next item was **TF-00069** (M2 acceptance: one real Short; needs the user's own-plan CLI signed in, no API keys). **TF-00074** (live API-key checks) is parked: the user has no API keys and the app targets personal accounts. Not yet tried against a real model or in the real window: Settings → Models, "Write the scenario", the CLI route (TF-00065, 00067, 00076). Known gaps: reviewer edits have no accept/drop diff yet; the brief uses estimated narration lengths; no cost cap (only a token cap); the worker still reads the legacy `shorts` modules for media steps until M3.
@@ -269,6 +269,13 @@ Open questions for the user are listed with the ADR (TF-00052): which cloud mode
 | TF | Scope | Acceptance |
 |---|---|---|
 | TF-00109 | `desktop`: every place that uses the user's own CLI takes the one chosen (claude, codex or agy), starting with "Make with Claude" scenes. | Each CLI makes a scene with one message; released. |
+
+## M6 — Extras (started 2026-12-24)
+| TF | Scope | Acceptance |
+|---|---|---|
+| TF-00112 | `worker` + `desktop`: TikTok and Instagram Reels captions on the Upload panel. | Captions within limits from a real job; released. |
+| TF-00114 | `worker` + `desktop`: carousel — the scenario's steps drawn as 4:5 image slides in the job folder, shown on the Upload panel. | Slides from a real job; released. |
+| later | Local video (Wan 2.2): needs a large download and a strong GPU; decided by the user. | — |
 
 ## M3 and later
 
