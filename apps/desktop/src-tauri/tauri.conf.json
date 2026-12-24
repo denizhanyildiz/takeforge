@@ -26,6 +26,7 @@
       "../../../workers/media/takeforge_worker/": "worker/takeforge_worker/",
       "../../../packs/youtube-short-howto/": "packs/youtube-short-howto/"
     },
+    "macOS": { "signingIdentity": "-" },
     "category": "Video",
     "shortDescription": "AI-native studio for short-form video"
   },
