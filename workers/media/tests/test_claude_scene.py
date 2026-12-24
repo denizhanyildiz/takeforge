@@ -1,6 +1,7 @@
 """Claude's animation recipe: checking and the FFmpeg arguments (TF-00094)."""
 
 import shutil
+import sys
 import subprocess
 from pathlib import Path
 
@@ -58,7 +59,8 @@ def test_text_reaches_ffmpeg_only_through_files(tmp_path: Path):
             "items": [{"kind": "text", "text": "a':b,c;d[e]", "size": "m", "y": 0.5, "start": 0}],
         }
     )
-    odd = tmp_path / "it's: fonts"
+    # ' in the folder name (":" too off Windows, where folder names cannot hold it).
+    odd = tmp_path / ("it's fonts" if sys.platform == "win32" else "it's: fonts")
     odd.mkdir()
     (odd / "Poppins-Bold.ttf").write_bytes(b"font")
     args = render_args(spec, odd / "Poppins-Bold.ttf", tmp_path, "s.mp4")
