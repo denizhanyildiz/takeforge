@@ -1,8 +1,8 @@
-# CI for every PR (docs/GIT_WORKFLOW.md). Kept cheap on purpose (TF-00101, the free 2,000 private-repo
-# minutes ran out in 2026-12): everything runs on Linux (1x minutes) for PRs into release; Windows
-# (2x) and macOS (10x) only towards main (PR into it, push to it) or on a manual run. There is no
-# second run after a merge into release (the squash merge is the PR's tested tree), and PRs that
-# only touch docs or Markdown skip CI. Agents run the full suite on a Mac before every PR.
+# CI for every PR (docs/GIT_WORKFLOW.md). The repository is public since 2026-12-24, so standard
+# GitHub runners cost nothing: every PR runs on Linux, macOS and Windows (TF-00123; TF-00101 had cut
+# it to Linux while the repo was private and its free minutes ran out). There is no second run after
+# a merge into release (the squash merge is the PR's tested tree), and PRs that only touch docs or
+# Markdown skip CI.
 name: CI
 
 on:
@@ -42,9 +42,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Linux for PRs into release; macOS + Windows only towards main (see header). macos-latest is Apple Silicon; pinned
-        # macOS images get retired (macos-14 was, 2026-12).
-        os: ${{ fromJSON((github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["macos-latest","windows-latest"]' || '["ubuntu-latest"]') }}
+        # macos-latest is Apple Silicon; pinned macOS images get retired (macos-14 was, 2026-12).
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -68,8 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Same OS rule as the Rust job.
-        os: ${{ fromJSON((github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["macos-latest","windows-latest"]' || '["ubuntu-latest"]') }}
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     defaults: { run: { working-directory: workers/media } }
     steps:

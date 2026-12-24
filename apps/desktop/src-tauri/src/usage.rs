@@ -40,7 +40,7 @@ pub struct UsageView {
 
 #[allow(clippy::cast_precision_loss)] // micro-dollars far below 2^53
 fn dollars(micro: u64) -> Option<f64> {
-    (micro > 0).then(|| micro as f64 / 1_000_000.0)
+    (micro > 0).then_some(micro as f64 / 1_000_000.0)
 }
 
 /// Totals per model and the latest runs, from the ledger.
