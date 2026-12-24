@@ -527,27 +527,3 @@ export const chatLoad = (id: string) => invoke<Conversation | null>("chat_load",
 export const chatPolish = (args: { text: string; mode: "spelling" | "clearer"; tool: CliTool; model: string }) =>
   invoke<string>("chat_polish", args);
 
-/** Settings → MCP servers (TF-00103). An `env` value never comes back; only its name. */
-export type McpDecision = "ask" | "allow" | "deny";
-export interface McpServer {
-  name: string;
-  kind: "local" | "internet";
-  target: string;
-  secrets: string[];
-  disabled: boolean;
-  decision: McpDecision;
-}
-export interface McpView {
-  servers: McpServer[];
-  tools: Record<string, McpDecision>;
-}
-export interface McpTool {
-  name: string;
-  description: string;
-}
-export const mcpList = () => invoke<McpView>("mcp_list");
-export const mcpImport = (json: string) => invoke<McpView>("mcp_import", { json });
-export const mcpRemove = (name: string) => invoke<McpView>("mcp_remove", { name });
-export const mcpSetPermission = (server: string, tool: string | null, decision: McpDecision) =>
-  invoke<McpView>("mcp_set_permission", { server, tool, decision });
-export const mcpTest = (name: string) => invoke<McpTool[]>("mcp_test", { name });

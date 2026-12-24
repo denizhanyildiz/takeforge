@@ -26,8 +26,6 @@ serde.workspace = true
 serde_json.workspace = true
 takeforge-core.workspace = true
 takeforge-store.workspace = true
-# M4 (TF-00103): user-added MCP servers are for every build, not only personal ones.
-takeforge-mcp-host.workspace = true
 takeforge-providers.workspace = true
 takeforge-packs.workspace = true
 tauri = { version = "2", features = ["protocol-asset"] }
