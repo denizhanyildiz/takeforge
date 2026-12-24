@@ -17,6 +17,7 @@ import { Input } from "@/components/panelui/input";
 import { Textarea } from "@/components/panelui/textarea";
 import { ApiKeys } from "@/screens/ApiKeys";
 import { ConnectedModels } from "@/screens/ConnectedModels";
+import { McpServers } from "@/screens/McpServers";
 import { Models } from "@/screens/Models";
 import { deleteTemplate, saveTemplate, savedTemplates } from "@/lib/slash";
 import { savedHelper, saveHelper, type Helper } from "@/lib/polish";
@@ -169,13 +170,14 @@ function WritingHelper() {
   );
 }
 
-type Page = "engine" | "roles" | "models" | "keys" | "templates";
+type Page = "engine" | "roles" | "models" | "keys" | "mcp" | "templates";
 
 const PAGES: { id: Page; label: string }[] = [
   { id: "engine", label: "Video engine" },
   { id: "roles", label: "Models" },
   { id: "models", label: "Connected models" },
   { id: "keys", label: "API keys" },
+  { id: "mcp", label: "MCP servers" },
   { id: "templates", label: "Prompt templates" },
 ];
 
@@ -318,6 +320,7 @@ export function Settings({ onPathsChanged }: Props) {
             <ApiKeys />
           </>
         )}
+        {page === "mcp" && <McpServers />}
         {page === "templates" && (
           <>
             <h1 className="text-2xl font-semibold tracking-tight">Prompt templates</h1>
