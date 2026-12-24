@@ -1,0 +1,59 @@
+"""FFmpeg / FFprobe wrappers and small helpers."""
+
+import re
+import subprocess
+
+
+def ffmpeg(args, cwd=None):
+    r = subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", *args], cwd=cwd, capture_output=True, text=True
+    )
+    if r.returncode != 0:
+        raise RuntimeError("FFmpeg error:\n" + r.stderr[-1500:])
+
+
+def dur(p):
+    """Media duration (s). 0.0 if it cannot be parsed."""
+    r = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)],
+        capture_output=True,
+        text=True,
+    )
+    try:
+        return float(r.stdout.strip())
+    except ValueError:
+        return 0.0
+
+
+def slugify(s):
+    s = re.sub(r"[^a-zA-Z0-9]+", "-", s.lower()).strip("-")
+    return s[:50] or "video"
+
+
+def scene_cuts(p, threshold=0.08):
+    """Times (s) of hard cuts inside a video (ffprobe scene-change detection)."""
+    src = str(p).replace("\\", "\\\\").replace(":", "\\:").replace(",", "\\,").replace("'", "\\'")
+    r = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            f"movie={src},select=gt(scene\\,{threshold})",
+            "-show_entries",
+            "frame=pts_time",
+            "-of",
+            "csv=p=0",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    out = []
+    for line in r.stdout.split():
+        try:
+            out.append(float(line.strip().strip(",")))
+        except ValueError:
+            pass
+    return out
