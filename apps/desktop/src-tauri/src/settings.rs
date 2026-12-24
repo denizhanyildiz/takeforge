@@ -48,11 +48,15 @@ impl PipelineSettings {
 
     /// Look for the pipeline in `<home>/Documents/shorts` and its virtual environment.
     pub fn detect_in(home: &Path) -> Self {
-        let root = home.join("Documents").join("shorts");
-        // The pipeline code lives in Takeforge since TF-00096; the folder holds its data.
-        if !root.join("settings.json").is_file() {
+        // The pipeline code lives in Takeforge since TF-00096; the folder holds its data: the
+        // legacy checkout, or the folder "Create a Takeforge folder" makes (TF-00098).
+        let Some(root) = ["shorts", "Takeforge"]
+            .iter()
+            .map(|name| home.join("Documents").join(name))
+            .find(|root| root.join("settings.json").is_file())
+        else {
             return Self::default();
-        }
+        };
         let python = python_in(&root);
         Self {
             shorts_root: Some(root),

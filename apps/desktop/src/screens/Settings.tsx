@@ -25,6 +25,7 @@ import {
   chatEnabled,
   chatTools,
   getPipelineSettings,
+  engineCreate,
   mediaEnvInstall,
   mediaEnvStatus,
   type MediaEnv,
@@ -235,6 +236,19 @@ export function Settings({ onPathsChanged }: Props) {
     }
   }
 
+  async function createFolder() {
+    setError(null);
+    try {
+      await engineCreate();
+      const next = await getPipelineSettings();
+      setPaths(next);
+      onPathsChanged();
+      if (next.shortsRoot && next.python) await runHealth();
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
   async function choosePython() {
     try {
       const file = await open({ directory: false, title: "Choose the engine's Python" });
@@ -256,14 +270,16 @@ export function Settings({ onPathsChanged }: Props) {
       icon: <AlertTriangleIcon className="size-4" />,
       tone: "bg-warning/15 text-warning",
       title: "Not found",
-      text: "Takeforge could not find the video engine. Choose its folder below.",
+      text: paths?.shortsRoot
+        ? "Install the media tools below, or choose the engine's Python in Details."
+        : "No engine folder yet. Create a Takeforge folder, or choose an existing one below.",
     };
   } else if (health?.ok) {
     status = {
       icon: <CheckIcon className="size-4" />,
       tone: "bg-success/15 text-success",
       title: "Ready",
-      text: `Voices, fonts and music in place${health.voices.length ? ` · ${health.voices.length} voices` : ""}`,
+      text: `Settings and fonts in place${health.voices.length ? ` · ${health.voices.length} local voices` : " · voices are fetched on first use"}`,
     };
   } else {
     status = {
@@ -360,6 +376,11 @@ export function Settings({ onPathsChanged }: Props) {
                     </Frame.Description>
                   </Frame.Content>
                   <Frame.Actions>
+                    {!paths?.shortsRoot && (
+                      <Button size="sm" onClick={createFolder}>
+                        Create a Takeforge folder
+                      </Button>
+                    )}
                     <Button size="sm" variant="outline" onClick={chooseFolder}>
                       Change…
                     </Button>

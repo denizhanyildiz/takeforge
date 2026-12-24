@@ -1,0 +1,43 @@
+{
+  "voice": "af_bella",
+  "voice_female": "af_bella",
+  "voice_male": "am_michael",
+  "speech_speed": 1.05,
+  "scene_gap_s": 0.18,
+  "target_lufs": -14,
+  "music_file": "music/balance.mp3",
+  "music_level": 0.16,
+  "whisper_model": "mlx-community/whisper-large-v3-turbo",
+  "subtitle_words": 3,
+  "veo_clip_dir": "veo_clips",
+  "veo_lengths": [
+    4,
+    6,
+    8
+  ],
+  "veo_aspect": "9:16",
+  "visual_style": "photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing",
+  "veo_physics": "physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements",
+  "hands_description": "the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms",
+  "set_description": "a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left",
+  "default_camera": "medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame",
+  "thumbnail": {
+    "font": "Poppins",
+    "fill_color": "#FFF8F0",
+    "highlight_color": "#E85D04",
+    "outline_color": "#3E2723",
+    "outline": 11
+  },
+  "subtitles": {
+    "font": "Poppins",
+    "size": 64,
+    "fill_color": "#FFF8F0",
+    "outline_color": "#3E2723",
+    "highlight_color": "#FFC300",
+    "outline": 4,
+    "shadow": 2,
+    "margin_v": 640,
+    "alignment": 2,
+    "highlight_on": true
+  }
+}
