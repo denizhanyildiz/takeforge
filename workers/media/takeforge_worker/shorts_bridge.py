@@ -31,7 +31,7 @@ import wave
 from pathlib import Path
 from typing import Any
 
-from . import claude_scene
+from . import carousel, claude_scene
 from .rpc import Server
 
 #: Sidecar written by ``prepare``: the lines that were read aloud, so ``narration`` can tell
@@ -42,6 +42,7 @@ NARRATION_LINES = "narration_lines.json"
 IMPORT_DIR = ".import"
 # Scenes drawn from Claude's animation recipes, before the user keeps one (TF-00094).
 CLAUDE_DIR = "claude_scenes"
+CAROUSEL_DIR = "carousel"
 # A shot shorter than this is a detection sliver (a single frame after a false cut): FFmpeg
 # cannot cut it, and it is not a scene.
 MIN_SHOT_SECONDS = 0.25
@@ -366,6 +367,7 @@ class ShortsBridge:
             "assemble",
             "upload",
             "save_published",
+            "carousel",
         ):
             server.method(f"shorts.{name}")(getattr(self, name))
 
@@ -862,6 +864,38 @@ class ShortsBridge:
                 tf.unlink(missing_ok=True)
         return {"path": str(out_dir / name), "seconds": spec["seconds"]}
 
+    def carousel(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Draw the scenario as carousel slides into ``<job>/carousel/slide-NN.png`` (TF-00114),
+        replacing slides made before; returns the upload view with the new slides."""
+        job = self._job(params)
+        try:
+            pages = carousel.slides(self._read_scenario_file(job))
+        except carousel.CarouselError as exc:
+            raise BridgeError(str(exc)) from exc
+        config = self._module("config")
+        font = Path(getattr(config, "FONTS", self.root / "fonts")) / "Poppins-Bold.ttf"
+        if not font.is_file():
+            raise BridgeError("The Poppins font is missing from the engine folder's fonts folder.")
+        out_dir = job / CAROUSEL_DIR
+        if out_dir.is_symlink():
+            raise BridgeError("The carousel folder of this video is a link; remove it first.")
+        out_dir.mkdir(exist_ok=True)
+        for old in out_dir.glob("slide-*.png"):
+            old.unlink()
+        font_s = "slide.font.ttf"
+        shutil.copyfile(font, out_dir / font_s)
+        try:
+            for i, page in enumerate(pages, 1):
+                name = f"slide-{i:02d}.png"
+                args, files = carousel.render_args(page, f"{i}/{len(pages)}", font_s, name)
+                for fname, text in files.items():
+                    (out_dir / fname).write_text(text, encoding="utf-8")
+                self._module("ffmpeg_utils").ffmpeg(args, cwd=str(out_dir))
+        finally:
+            for tf in [*out_dir.glob("slide-*.txt"), out_dir / font_s]:
+                tf.unlink(missing_ok=True)
+        return self.upload({"job": str(job)})
+
     def add_clip(self, params: dict[str, Any]) -> dict[str, Any]:
         """Import a downloaded clip as one scene's video (legacy ``pipeline.add_clip``).
 
@@ -1088,6 +1122,7 @@ class ShortsBridge:
             "thumbnails": sorted(str(p) for p in job.glob("thumbnail_*.png")),
             "published": None,
             "captions": {"tiktok": "", "instagram": ""},
+            "carousel": sorted(str(p) for p in (job / CAROUSEL_DIR).glob("slide-*.png")),
         }
         if text_file.is_file():
             try:

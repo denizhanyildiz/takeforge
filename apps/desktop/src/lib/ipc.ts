@@ -399,12 +399,16 @@ export interface UploadText {
   published: { at: string; url: string | null } | null;
   /** The same text as TikTok and Instagram Reels captions, within their limits (TF-00112). */
   captions: { tiktok: string; instagram: string };
+  /** Carousel slides made from the scenario (TF-00114), in order; empty until made. */
+  carousel: string[];
 }
 
 export const uploadText = (job: string) => invoke<UploadText>("upload_text", { job });
 /** Mark published (with an optional YouTube link) or take the mark back. */
 export const savePublished = (job: string, published: boolean, url?: string) =>
   invoke<UploadText>("save_published", { job, published, url: url ?? null });
+/** Draw the scenario as 4:5 carousel slides in the job folder (replaces earlier ones). */
+export const carouselMake = (job: string) => invoke<UploadText>("carousel_make", { job });
 export const openYoutubeStudio = () => invoke<void>("open_youtube_studio");
 
 /** Shots of a downloaded clip (a long job: FFmpeg runs, Cancel stops it). */

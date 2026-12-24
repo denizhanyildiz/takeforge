@@ -2,21 +2,30 @@
  * Upload panel of the Video stage (TF-00021): the title, description and hashtags the build
  * wrote, each with a Copy button, the thumbnails to pick from, a way to YouTube Studio, and
  * "Mark as published" with an optional link. The same video also goes on TikTok and Instagram
- * Reels: their captions are made from the YouTube text by the worker (TF-00112).
+ * Reels: their captions are made from the YouTube text by the worker (TF-00112). "Make carousel"
+ * draws the scenario's steps as 4:5 photo-carousel slides in the job folder (TF-00114).
  *
  * The user uploads the video themselves: Takeforge never signs in to YouTube or automates it
  * (AGENTS.md rule 2). The published mark is a small file in the job folder (`published.json`)
  * written by the worker, which also checks that a link is a YouTube one.
  */
 import { useEffect, useState } from "react";
-import { CheckIcon, CopyIcon, ExternalLinkIcon, UndoIcon, UploadIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, ExternalLinkIcon, FolderOpenIcon, GalleryHorizontalIcon, UndoIcon, UploadIcon } from "lucide-react";
 import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
 import { Field } from "@/components/panelui/field";
 import { Input } from "@/components/panelui/input";
 import { ErrorText } from "@/components/ScreenHeader";
-import { fileUrl, openYoutubeStudio, savePublished, uploadText, type UploadText } from "@/lib/ipc";
+import {
+  carouselMake,
+  fileUrl,
+  openYoutubeStudio,
+  revealJob,
+  savePublished,
+  uploadText,
+  type UploadText,
+} from "@/lib/ipc";
 
 interface Props {
   job: string;
@@ -31,6 +40,8 @@ export function Upload({ job, version, onChanged }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [url, setUrl] = useState("");
   const [saving, setSaving] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  const [drawn, setDrawn] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -49,6 +60,18 @@ export function Upload({ job, version, onChanged }: Props) {
         The upload text is written when the video is built. Build the video again to get it.
       </p>
     );
+
+  const makeCarousel = () => {
+    setDrawing(true);
+    setError(null);
+    carouselMake(job)
+      .then((d) => {
+        setData(d);
+        setDrawn(Date.now());
+      })
+      .catch((e) => setError(String(e)))
+      .finally(() => setDrawing(false));
+  };
 
   const mark = (published: boolean) => {
     setSaving(true);
@@ -112,6 +135,40 @@ export function Upload({ job, version, onChanged }: Props) {
           </div>
           <CopyField label="TikTok caption" text={data.captions.tiktok} multiline />
           <CopyField label="Instagram Reels caption" text={data.captions.instagram} multiline />
+        </div>
+
+        <div className="flex flex-col gap-3 rounded-lg border p-3">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium">Carousel</span>
+            <p className="text-xs text-muted-foreground">
+              The steps as 4:5 image slides for an Instagram or TikTok photo post. Drawn on this computer from the
+              script; no model is used.
+            </p>
+          </div>
+          {data.carousel.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {data.carousel.map((path, i) => (
+                <img
+                  key={path}
+                  src={`${fileUrl(path)}?v=${drawn}`}
+                  alt={`Carousel slide ${i + 1}`}
+                  className="h-40 shrink-0 rounded-lg border bg-muted"
+                />
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" disabled={drawing} onClick={makeCarousel}>
+              <GalleryHorizontalIcon />
+              {drawing ? "Drawing the slides…" : data.carousel.length ? "Draw again" : "Make carousel"}
+            </Button>
+            {data.carousel.length > 0 && (
+              <Button variant="ghost" onClick={() => revealJob(job).catch((e) => setError(String(e)))}>
+                <FolderOpenIcon />
+                Show in Finder
+              </Button>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
