@@ -253,6 +253,40 @@ def parse_upload_text(text: str) -> dict[str, str]:
     return {"title": title, "description": description, "hashtags": hashtags}
 
 
+# Caption limits (TF-00112): both apps cap a caption at 2,200 characters; Instagram allows at
+# most 5 hashtags since its December 2025 change, TikTok counts them in the caption only.
+CAPTION_LIMIT = 2200
+INSTAGRAM_HASHTAGS = 5
+
+
+def captions(title: str, description: str, hashtags: str) -> dict[str, str]:
+    """TikTok and Instagram Reels captions from the YouTube text: the title without its hashtags,
+    the description, then the hashtags (each once, without YouTube's #shorts). The description is cut, never the title or
+    the hashtags, to fit the limit."""
+    words = title.split()
+    tags = [w for w in words if w.startswith("#")] + hashtags.split()
+    head = " ".join(w for w in words if not w.startswith("#"))
+    seen: list[str] = []
+    for tag in tags:
+        # #shorts only means something on YouTube.
+        if tag.lower() == "#shorts":
+            continue
+        if tag.startswith("#") and len(tag) > 1 and tag.lower() not in (t.lower() for t in seen):
+            seen.append(tag)
+
+    def build(limit_tags: int | None) -> str:
+        tail = " ".join(seen[:limit_tags])
+        room = CAPTION_LIMIT - len(head) - len(tail) - 4
+        body = (
+            description
+            if len(description) <= room
+            else description[: max(0, room - 1)].rstrip() + "…"
+        )
+        return "\n\n".join(part for part in (head, body, tail) if part)[:CAPTION_LIMIT]
+
+    return {"tiktok": build(None), "instagram": build(INSTAGRAM_HASHTAGS)}
+
+
 def _last_line(exc: BaseException) -> str:
     """The useful end of an error: FFmpeg errors end with the line that says what failed."""
     lines = [line.strip() for line in str(exc).splitlines() if line.strip()]
@@ -1053,10 +1087,14 @@ class ShortsBridge:
             "hashtags": "",
             "thumbnails": sorted(str(p) for p in job.glob("thumbnail_*.png")),
             "published": None,
+            "captions": {"tiktok": "", "instagram": ""},
         }
         if text_file.is_file():
             try:
                 result.update(parse_upload_text(text_file.read_text(encoding="utf-8")))
+                result["captions"] = captions(
+                    result["title"], result["description"], result["hashtags"]
+                )
             except (OSError, UnicodeDecodeError) as exc:
                 raise BridgeError(
                     "The upload text of this video cannot be read. Build the video again."
