@@ -1,5 +1,6 @@
-//! A scene made by Claude (TF-00094): the user's own signed-in `claude` writes an animation
-//! recipe for one scene, and the worker draws it into a 9:16 clip for the user to preview.
+//! A scene made by the user's own CLI (TF-00094; any of claude, codex or agy since TF-00109): the
+//! signed-in CLI writes an animation recipe for one scene, and the worker draws it into a 9:16 clip
+//! for the user to preview.
 //!
 //! **Owns:** the request to Claude (the pack's `rules/claude_scene.md` and schema, the user's
 //! "what should it show" and style) and handing the recipe to the worker.
@@ -33,7 +34,18 @@ fn request_text(show: &str, style: &str) -> Result<String, String> {
     ))
 }
 
-/// Ask the user's Claude for the scene's animation and draw it; returns the preview clip.
+/// The route and model for a CLI the user picked: Sonnet on Claude (enough for a small recipe, light
+/// on the plan), each other tool's own default model.
+fn route_of(cli: &str) -> Result<(&'static str, &'static str), String> {
+    match cli {
+        "claude" => Ok(("cli:claude", "sonnet")),
+        "codex" => Ok(("cli:codex", "")),
+        "agy" => Ok(("cli:agy", "")),
+        _ => Err("Choose Claude, Codex or Antigravity to make the scene.".into()),
+    }
+}
+
+/// Ask the user's CLI for the scene's animation and draw it; returns the preview clip.
 #[tauri::command]
 pub async fn claude_scene_make(
     app: AppHandle,
@@ -42,7 +54,9 @@ pub async fn claude_scene_make(
     scene: u32,
     show: String,
     style: String,
+    cli: Option<String>,
 ) -> Result<Value, String> {
+    let (route, model) = route_of(cli.as_deref().unwrap_or("claude"))?;
     let user = request_text(&show, &style)?;
     let dir = models::pack_dir();
     let read = |name: &str| {
@@ -52,12 +66,12 @@ pub async fn claude_scene_make(
     let rules = read("rules/claude_scene.md")?;
     let schema: Value = serde_json::from_str(&read("claude_scene.schema.json")?)
         .map_err(|e| format!("The pack's scene schema is damaged: {e}"))?;
-    let provider = write::cli_provider(&app, "cli:claude")?;
+    let provider = write::cli_provider(&app, route)?;
     // shortcut: not metered in the token ledger (one small call per click); add it when the
     // usage card should count scene requests too.
     let reply = provider
         .complete(ChatRequest {
-            model: "sonnet".into(),
+            model: model.into(),
             system: vec![SystemBlock {
                 text: rules,
                 cacheable: true,
@@ -73,7 +87,7 @@ pub async fn claude_scene_make(
         .await
         .map_err(|e| e.to_string())?;
     let spec = takeforge_packs::scenario::extract_json(&reply.text)
-        .map_err(|_| "Claude's reply was not an animation recipe. Try again.".to_owned())?;
+        .map_err(|_| "The reply was not an animation recipe. Try again.".to_owned())?;
     commands::call_worker(
         &app,
         &state,
@@ -85,7 +99,15 @@ pub async fn claude_scene_make(
 
 #[cfg(test)]
 mod tests {
-    use super::request_text;
+    use super::{request_text, route_of};
+
+    #[test]
+    fn each_cli_has_its_route_and_others_are_refused() {
+        assert_eq!(route_of("claude"), Ok(("cli:claude", "sonnet")));
+        assert_eq!(route_of("codex"), Ok(("cli:codex", "")));
+        assert_eq!(route_of("agy"), Ok(("cli:agy", "")));
+        assert!(route_of("bash").is_err());
+    }
 
     #[test]
     fn the_request_names_the_style_and_refuses_empty_or_unknown() {

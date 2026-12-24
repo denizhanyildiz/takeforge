@@ -46,6 +46,7 @@ import {
   fileUrl,
   geminiBrowsers,
   claudeSceneMake,
+  type SceneCli,
   geminiOpen,
   videoServices,
   type Browser,
@@ -73,8 +74,12 @@ const IMPORT = "clip-import";
 /** Where the choices of video model and browser are kept (localStorage). */
 const BROWSER_KEY = "takeforge.geminiBrowser";
 const SERVICE_KEY = "takeforge.videoService";
-/** Not a web page: the user's own Claude writes an animation that is drawn on this computer (TF-00094). */
-const CLAUDE = { id: "claude", label: "Claude (animation)" };
+/** Not web pages: the user's own CLI writes an animation that is drawn on this computer (TF-00094, TF-00109). */
+const CLIS = [
+  { id: "claude", label: "Claude (animation)", name: "Claude" },
+  { id: "codex", label: "Codex (animation)", name: "Codex" },
+  { id: "agy", label: "Gemini in Antigravity (animation)", name: "Antigravity" },
+] as const;
 
 /** Files the picker offers; a drop of anything else is refused by the worker in plain words. */
 const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "webm"];
@@ -120,13 +125,14 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
       .then(setServices)
       .catch(() => setServices([]));
   }, []);
-  const models = [...(services.length ? services : [{ id: "gemini", label: "Gemini (Veo)" }]), CLAUDE];
-  const claudeMode = service === "claude";
+  const models = [...(services.length ? services : [{ id: "gemini", label: "Gemini (Veo)" }]), ...CLIS];
+  const cli = CLIS.find((c) => c.id === service) ?? null;
+  const claudeMode = cli !== null;
   const serviceName = (models.find((x) => x.id === service)?.label ?? "Gemini (Veo)").replace(/ \(.*\)$/, "");
   const pickService = (id: string) => {
     localStorage.setItem(SERVICE_KEY, id);
     setService(id);
-    if (id !== "claude") geminiOpen(browser, undefined, undefined, id).catch((e) => setError(String(e)));
+    if (!CLIS.some((c) => c.id === id)) geminiOpen(browser, undefined, undefined, id).catch((e) => setError(String(e)));
   };
   const [browsers, setBrowsers] = useState<Browser[]>([]);
   const [browser, setBrowser] = useState(() => localStorage.getItem(BROWSER_KEY) ?? "takeforge");
@@ -398,7 +404,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
             <Menu>
               <Menu.Trigger render={<Button variant="outline" />}>
                 {!claudeMode && <ExternalLinkIcon />}
-                {claudeMode ? "Video model: Claude (animation)" : `Open ${serviceName}`}
+                {cli ? `Video model: ${cli.label}` : `Open ${serviceName}`}
               </Menu.Trigger>
               <Menu.Content>
                 <Menu.Group>
@@ -427,9 +433,9 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
           </div>
         </div>
         <p className="text-sm text-muted-foreground">
-          {claudeMode ? (
+          {cli ? (
             <>
-              Press Make with Claude on a scene. Your own Claude plan writes a short animation for it (moving text,
+              Press Make with {cli.name} on a scene. Your own {cli.name} plan writes a short animation for it (moving text,
               or a simple diagram) and Takeforge draws it as a 9:16 clip on this computer. It is an animation, not
               camera footage. You see it before it goes onto the scene.
             </>
@@ -502,7 +508,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
             stage={importing?.stage ?? null}
             onChoose={() => void chooseFile(card)}
             serviceName={serviceName}
-            claude={claudeMode ? { job, onKeep: (path: string) => startImport(card, path) } : null}
+            claude={cli ? { job, cli: cli.id, name: cli.name, onKeep: (path: string) => startImport(card, path) } : null}
             onGemini={() => geminiOpen(browser, job, card.index, service).catch((e) => setError(String(e)))}
             onCancel={() => void cancelJob()}
           />
@@ -655,7 +661,7 @@ interface CardProps {
   stage: string | null;
   onChoose: () => void;
   /** Set when Claude (animation) is the video model: the scene is made here, then kept. */
-  claude: { job: string; onKeep: (path: string) => void } | null;
+  claude: { job: string; cli: SceneCli; name: string; onKeep: (path: string) => void } | null;
   /** The chosen video model's short name, for the button. */
   serviceName: string;
   /** Opens the video model; in Takeforge's window its next download is imported onto this scene. */
@@ -732,7 +738,7 @@ function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, claude,
         <div className="min-w-0 flex-1 space-y-3">
           {card.narration && <p className="text-sm italic text-muted-foreground">“{card.narration}”</p>}
           {claude ? (
-            <ClaudeMaker card={card} job={claude.job} busy={busy} onKeep={claude.onKeep} />
+            <ClaudeMaker card={card} job={claude.job} cli={claude.cli} name={claude.name} busy={busy} onKeep={claude.onKeep} />
           ) : (
           <div className="rounded-lg border bg-muted/30 p-3">
             {copyBlocked ? (
@@ -822,15 +828,19 @@ function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, claude,
   );
 }
 
-/** "Make with Claude" on one scene card (TF-00094): what it should show, a style, the preview. */
+/** "Make with <CLI>" on one scene card (TF-00094, TF-00109): what it should show, a style, the preview. */
 function ClaudeMaker({
   card,
   job,
+  cli,
+  name,
   busy,
   onKeep,
 }: {
   card: ClipCard;
   job: string;
+  cli: SceneCli;
+  name: string;
   busy: boolean;
   onKeep: (path: string) => void;
 }) {
@@ -843,7 +853,7 @@ function ClaudeMaker({
   const make = () => {
     setMaking(true);
     setError(null);
-    claudeSceneMake(job, card.index, show, style)
+    claudeSceneMake(job, card.index, show, style, cli)
       .then((r) => setMade({ path: r.path, at: Date.now() }))
       .catch((e) => setError(String(e)))
       .finally(() => setMaking(false));
@@ -893,7 +903,7 @@ function ClaudeMaker({
             controls
             muted
             playsInline
-            aria-label={`Animation made by Claude for scene ${card.index}`}
+            aria-label={`Animation made by ${name} for scene ${card.index}`}
             className="aspect-[9/16] w-36 rounded-lg bg-black object-cover"
           />
           <Button size="sm" disabled={busy} onClick={() => {
@@ -907,10 +917,10 @@ function ClaudeMaker({
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant={made ? "outline" : "default"} loading={making} disabled={busy || !show.trim()} onClick={make}>
-          {made ? "Try again" : "Make with Claude"}
+          {made ? "Try again" : `Make with ${name}`}
         </Button>
         <span className="text-xs text-muted-foreground">
-          {making ? "Claude is writing it, then it is drawn here…" : "Uses your Claude plan, about one message."}
+          {making ? `${name} is writing it, then it is drawn here…` : `Uses your ${name} plan, about one message.`}
         </span>
       </div>
       {error && <ErrorText>{error}</ErrorText>}

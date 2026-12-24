@@ -415,8 +415,9 @@ export const addClip = (job: string, src: string, scene: number, segment?: numbe
 export const geminiOpen = (browser: string, job?: string, scene?: number, service?: string) =>
   invoke<void>("gemini_open", { browser, job, scene, service });
 /** Ask the user's own Claude for a scene's animation and draw it (TF-00094); returns the preview clip. */
-export const claudeSceneMake = (job: string, scene: number, show: string, style: "text" | "diagram") =>
-  invoke<{ path: string; seconds: number }>("claude_scene_make", { job, scene, show, style });
+export type SceneCli = "claude" | "codex" | "agy";
+export const claudeSceneMake = (job: string, scene: number, show: string, style: "text" | "diagram", cli: SceneCli) =>
+  invoke<{ path: string; seconds: number }>("claude_scene_make", { job, scene, show, style, cli });
 /** The video models Takeforge can open (Gemini, Flow, Sora, Runway, Luma, Kling). */
 export const videoServices = () => invoke<{ id: string; label: string }[]>("video_services");
 export interface Browser {

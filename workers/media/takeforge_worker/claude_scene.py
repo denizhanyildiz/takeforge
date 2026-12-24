@@ -157,18 +157,23 @@ def render_args(spec: dict[str, Any], font: Path, out_dir: Path, name: str) -> l
             on = f"enable='gte(t,{it['start']:g})'"
             filters.append(f"drawbox=x={bx}:y={by}:w={bw}:h={bh}:color={it['color']}:t=8:{on}")
             if it["text"]:
-                tf = f"{name}.t{n}.txt"
-                (out_dir / tf).write_text(_wrap(it["text"], max(6, bw // 40)), encoding="utf-8")
-                filters.append(
-                    _drawtext(
-                        font_s,
-                        tf,
-                        48,
-                        it["color"],
-                        f"{bx}+({bw}-tw)/2",
-                        f"{by}+({bh}-th)/2",
-                        it["start"],
+                # One drawtext per line, each centred in the box, the block centred vertically.
+                lines = _wrap(it["text"], max(6, bw // 40)).split("\n")
+                step = 60
+                top = by + (bh - step * len(lines)) // 2 + 6
+                for k, line in enumerate(lines):
+                    tf = f"{name}.t{n}-{k}.txt"
+                    (out_dir / tf).write_text(line, encoding="utf-8")
+                    filters.append(
+                        _drawtext(
+                            font_s,
+                            tf,
+                            48,
+                            it["color"],
+                            f"{bx}+({bw}-tw)/2",
+                            str(top + k * step),
+                            it["start"],
+                        )
                     )
-                )
     color = f"color=c={spec['background']}:s={W}x{H}:r={FPS}:d={spec['seconds']:g}"
     return ["-f", "lavfi", "-i", color, "-vf", ",".join(filters) or "null", *_ENC, "-an", name]
