@@ -111,7 +111,7 @@ def _drawtext(font: str, textfile: str, size: int, color: str, x: str, y: str, s
     # Fades in and rises 60 px over half a second from `start`.
     rise = f"{y}+60*max(0,1-(t-{start:g})/0.5)"
     return (
-        f"drawtext=fontfile='{font}':textfile='{textfile}':fontsize={size}:fontcolor={color}"
+        f"drawtext=expansion=none:fontfile='{font}':textfile='{textfile}':fontsize={size}:fontcolor={color}"
         f":line_spacing=12:x='{x}':y='{rise}'"
         f":alpha='min(1,max(0,(t-{start:g})/0.5))':enable='gte(t,{start:g})'"
     )

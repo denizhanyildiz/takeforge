@@ -69,7 +69,11 @@ export function Upload({ job, version, onChanged }: Props) {
         setData(d);
         setDrawn(Date.now());
       })
-      .catch((e) => setError(String(e)))
+      .catch((e) => {
+        setError(String(e));
+        // Show what is on disk now (the earlier slides are kept on a failure).
+        uploadText(job).then(setData, () => {});
+      })
       .finally(() => setDrawing(false));
   };
 

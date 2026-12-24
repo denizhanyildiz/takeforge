@@ -880,20 +880,29 @@ class ShortsBridge:
         if out_dir.is_symlink():
             raise BridgeError("The carousel folder of this video is a link; remove it first.")
         out_dir.mkdir(exist_ok=True)
-        for old in out_dir.glob("slide-*.png"):
-            old.unlink()
         font_s = "slide.font.ttf"
         shutil.copyfile(font, out_dir / font_s)
+        # New slides are drawn as new-slide-NN.png; the old ones are replaced only when all drew.
         try:
             for i, page in enumerate(pages, 1):
-                name = f"slide-{i:02d}.png"
+                name = f"new-slide-{i:02d}.png"
                 args, files = carousel.render_args(page, f"{i}/{len(pages)}", font_s, name)
                 for fname, text in files.items():
                     (out_dir / fname).write_text(text, encoding="utf-8")
                 self._module("ffmpeg_utils").ffmpeg(args, cwd=str(out_dir))
+        except (RuntimeError, OSError) as exc:
+            for new in out_dir.glob("new-slide-*.png"):
+                new.unlink(missing_ok=True)
+            raise BridgeError(
+                f"The slides could not be drawn; the earlier ones are kept. ({_last_line(exc)})"
+            ) from exc
         finally:
-            for tf in [*out_dir.glob("slide-*.txt"), out_dir / font_s]:
+            for tf in [*out_dir.glob("new-slide-*.txt"), out_dir / font_s]:
                 tf.unlink(missing_ok=True)
+        for old in out_dir.glob("slide-*.png"):
+            old.unlink()
+        for new in sorted(out_dir.glob("new-slide-*.png")):
+            new.rename(out_dir / new.name.removeprefix("new-"))
         return self.upload({"job": str(job)})
 
     def add_clip(self, params: dict[str, Any]) -> dict[str, Any]:
