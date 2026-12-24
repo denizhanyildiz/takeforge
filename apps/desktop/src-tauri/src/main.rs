@@ -50,12 +50,20 @@ pub struct AppState {
     worker_package_dir: PathBuf,
 }
 
-/// Directory of the `takeforge_worker` Python package.
-///
-/// M1 runs from the repository (the app is used on the developer's Mac). M3 bundles the worker
-/// as an app resource and resolves it through Tauri's resource directory instead.
-fn worker_package_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../workers/media")
+/// A folder the installer ships as an app resource (`bundle.resources`, TF-00119): the copy in
+/// the app's resource folder when there is one, else the repository's (`tauri dev`, tests).
+pub(crate) fn resource_or_source(app: &tauri::App, resource: &str, source: &str) -> PathBuf {
+    app.path()
+        .resource_dir()
+        .ok()
+        .map(|dir| dir.join(resource))
+        .filter(|dir| dir.is_dir())
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(source))
+}
+
+/// Directory that holds the `takeforge_worker` Python package.
+fn worker_package_dir(app: &tauri::App) -> PathBuf {
+    resource_or_source(app, "worker", "../../../workers/media")
 }
 
 fn main() {
@@ -77,7 +85,12 @@ fn main() {
             let worker = Worker::new(Arc::new(move |line| {
                 let _ = handle.emit("worker-log", line);
             }));
-            let package_dir = worker_package_dir();
+            let package_dir = worker_package_dir(app);
+            models::set_pack_dir(resource_or_source(
+                app,
+                "packs/youtube-short-howto",
+                "../../../packs/youtube-short-howto",
+            ));
             let spec = settings.worker_spec(&package_dir);
             commands::allow_output(app.handle(), &settings);
             tauri::async_runtime::block_on(worker.configure(spec));

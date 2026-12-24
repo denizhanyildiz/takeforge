@@ -343,6 +343,11 @@ impl Worker {
             .env("PYTHONPATH", &spec.package_dir)
             .env("PYTHONUNBUFFERED", "1")
             .env("PATH", worker_path(&spec.python))
+            // Compiled files go to a temp folder, never into the installed app's own folder.
+            .env(
+                "PYTHONPYCACHEPREFIX",
+                std::env::temp_dir().join("takeforge-pycache"),
+            )
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

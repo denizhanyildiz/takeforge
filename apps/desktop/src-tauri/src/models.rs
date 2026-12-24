@@ -211,9 +211,18 @@ fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
     std::fs::rename(tmp, path)
 }
 
+/// The pack folder, set once at start-up from the app's resources (TF-00119).
+static PACK_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+pub(crate) fn set_pack_dir(dir: PathBuf) {
+    let _ = PACK_DIR.set(dir);
+}
+
+/// The pack's folder: the bundled copy in an installed app, the repository's otherwise (tests).
 pub(crate) fn pack_dir() -> PathBuf {
-    // M1 runs from the repository (see `worker_package_dir`); M3 bundles packs as app resources.
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../packs/youtube-short-howto")
+    PACK_DIR.get().cloned().unwrap_or_else(|| {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../packs/youtube-short-howto")
+    })
 }
 
 /// Model ids a cloud provider offers for this key; also the cheapest test of the key.
