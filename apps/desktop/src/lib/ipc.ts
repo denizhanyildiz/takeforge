@@ -397,6 +397,8 @@ export interface UploadText {
   thumbnails: string[];
   /** Set when the user marked the video published: when, and its link if they gave one. */
   published: { at: string; url: string | null } | null;
+  /** The same text as TikTok and Instagram Reels captions, within their limits (TF-00112). */
+  captions: { tiktok: string; instagram: string };
 }
 
 export const uploadText = (job: string) => invoke<UploadText>("upload_text", { job });

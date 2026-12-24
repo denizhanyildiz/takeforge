@@ -1,7 +1,8 @@
 /**
  * Upload panel of the Video stage (TF-00021): the title, description and hashtags the build
  * wrote, each with a Copy button, the thumbnails to pick from, a way to YouTube Studio, and
- * "Mark as published" with an optional link.
+ * "Mark as published" with an optional link. The same video also goes on TikTok and Instagram
+ * Reels: their captions are made from the YouTube text by the worker (TF-00112).
  *
  * The user uploads the video themselves: Takeforge never signs in to YouTube or automates it
  * (AGENTS.md rule 2). The published mark is a small file in the job folder (`published.json`)
@@ -100,6 +101,18 @@ export function Upload({ job, version, onChanged }: Props) {
             </div>
           </div>
         )}
+
+        <div className="flex flex-col gap-3 rounded-lg border p-3">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium">Also post it on TikTok or Instagram Reels</span>
+            <p className="text-xs text-muted-foreground">
+              The same video file works on both. These captions fit each app&apos;s limits; Instagram keeps 5
+              hashtags.
+            </p>
+          </div>
+          <CopyField label="TikTok caption" text={data.captions.tiktok} multiline />
+          <CopyField label="Instagram Reels caption" text={data.captions.instagram} multiline />
+        </div>
 
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => openYoutubeStudio().catch((e) => setError(String(e)))}>

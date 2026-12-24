@@ -1181,6 +1181,20 @@ def test_upload_text_is_split_into_the_fields_youtube_asks_for():
     assert parse_upload_text("garbage") == {"title": "", "description": "", "hashtags": ""}
 
 
+def test_captions_for_tiktok_and_reels_keep_title_and_tags_and_cut_the_description():
+    from takeforge_worker.shorts_bridge import CAPTION_LIMIT, captions
+
+    c = captions(
+        "Crisp toast #toast #Kitchen", "Butter edge to edge.", "#kitchen #tips #a #b #c #d"
+    )
+    assert c["tiktok"] == "Crisp toast\n\nButter edge to edge.\n\n#toast #Kitchen #tips #a #b #c #d"
+    assert c["instagram"].endswith("#toast #Kitchen #tips #a #b")
+    long = captions("Title", "x" * 5000, "#one #two")
+    assert len(long["tiktok"]) <= CAPTION_LIMIT
+    assert long["tiktok"].startswith("Title\n\n") and long["tiktok"].endswith("…\n\n#one #two")
+    assert captions("", "", "") == {"tiktok": "", "instagram": ""}
+
+
 def test_upload_before_the_build_is_not_ready(prepared):
     bridge, job, _ = prepared
     result = bridge.upload({"job": str(job)})
