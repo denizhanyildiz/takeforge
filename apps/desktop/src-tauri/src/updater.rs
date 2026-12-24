@@ -76,4 +76,13 @@ mod tests {
         assert!(updater["pubkey"].as_str().is_some_and(|k| k.len() > 40));
         assert!(conf["bundle"]["createUpdaterArtifacts"].is_null());
     }
+
+    /// Without a paid Developer ID the Mac bundle must still be ad-hoc signed as a whole: a
+    /// downloaded bundle with only the linker's signature is reported as "damaged" (TF-00130).
+    #[test]
+    fn mac_bundle_is_ad_hoc_signed() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
+        assert_eq!(conf["bundle"]["macOS"]["signingIdentity"], "-");
+    }
 }

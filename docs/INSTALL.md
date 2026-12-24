@@ -1,9 +1,20 @@
-# Installing Takeforge from the .dmg (unsigned test builds)
+# Installing Takeforge
 
-Until Takeforge is signed with an Apple Developer ID (paid, ARCHITECTURE §8), the `.dmg` is an
-unsigned test build. These are the steps a tester follows, all in macOS's own windows.
+Takeforge is downloaded from GitHub Releases. It has no paid code signing: the Mac app is
+ad-hoc signed (TF-00130) and the Windows installer is unsigned, so each system warns once on
+first install. Later versions arrive through Settings → Updates without the warning.
 
-1. Open `Takeforge_<version>_aarch64.dmg` and drag **Takeforge** onto **Applications**.
+## Windows
+
+Run `Takeforge_<version>_x64-setup.exe`. If SmartScreen says "Windows protected your PC", press
+**More info**, then **Run anyway**.
+
+## Mac
+
+These are the steps, all in macOS's own windows.
+
+1. Open `Takeforge_<version>_aarch64.dmg` (Apple Silicon) or `_x64.dmg` (Intel) and drag
+   **Takeforge** onto **Applications**.
 2. The first time, macOS says it cannot check the app. Open **System Settings → Privacy &
    Security**, scroll to the message about Takeforge and press **Open Anyway**, then **Open**.
 3. Takeforge asks for its Documents folder (where `Takeforge/` or an existing engine folder
