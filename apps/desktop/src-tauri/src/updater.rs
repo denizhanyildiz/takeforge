@@ -5,7 +5,7 @@
 //! Actions secrets, never in Git.
 
 use serde::Serialize;
-use takeforge_core::HeavyJobLock;
+use takeforge_core::{HeavyJobKind, HeavyJobLock};
 use tauri::{AppHandle, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
@@ -25,6 +25,8 @@ fn failed(e: tauri_plugin_updater::Error) -> String {
 /// counts as "nothing newer"; only network and signature problems are errors.
 async fn available(app: &AppHandle) -> Result<Option<Update>, String> {
     match app.updater().map_err(failed)?.check().await {
+        // shortcut: the plugin reports any non-2xx answer (403, 5xx too) as ReleaseNotFound, so
+        // those also read as "newest"; fetch latest.json ourselves if that ever misleads users.
         Err(tauri_plugin_updater::Error::ReleaseNotFound) => Ok(None),
         other => other.map_err(failed),
     }
@@ -43,10 +45,10 @@ pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> 
 /// Download the newer build, verify its signature, install it and restart the app.
 #[tauri::command]
 pub async fn update_install(app: AppHandle, lock: State<'_, HeavyJobLock>) -> Result<(), String> {
-    // Restarting would kill the video being made.
-    if lock.is_busy() {
-        return Err("A video is being made. Install the update when it is finished.".into());
-    }
+    // Restarting would kill the video being made; held to the restart so none starts meanwhile.
+    let _permit = lock
+        .try_acquire(HeavyJobKind::AppUpdate)
+        .ok_or("A video is being made. Install the update when it is finished.")?;
     let Some(update) = available(&app).await? else {
         return Err("This is already the newest version.".into());
     };
