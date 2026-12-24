@@ -43,7 +43,7 @@ def test_bridge_errors_reach_the_ui_verbatim(tmp_path):
     ShortsBridge(server, tmp_path)
     reply = server.handle_line('{"jsonrpc":"2.0","id":1,"method":"shorts.topics"}')
     assert reply["error"]["code"] == -32000
-    assert reply["error"]["message"].startswith("No shorts pipeline found")
+    assert reply["error"]["message"].startswith("No pipeline settings found")
 
 
 @pytest.mark.parametrize(
@@ -335,7 +335,9 @@ def fake_bridge(tmp_path):
     saved = {k: v for k, v in sys.modules.items() if k == "shorts" or k.startswith("shorts.")}
     for key in saved:
         del sys.modules[key]
-    yield ShortsBridge(Server(), root), job
+    bridge = ShortsBridge(Server(), root)
+    bridge.native = False
+    yield bridge, job
     for key in [k for k in sys.modules if k == "shorts" or k.startswith("shorts.")]:
         del sys.modules[key]
     sys.modules.update(saved)
@@ -1398,3 +1400,12 @@ def test_a_bad_claude_recipe_writes_nothing(fake_bridge):
     with pytest.raises(BridgeError, match="Ask Claude again"):
         bridge.claude_scene({"job": str(job), "scene": 1, "spec": {"seconds": 99}})
     assert not (job / "claude_scenes").exists()
+
+
+def test_the_pipeline_code_is_takeforges_own_and_reads_data_from_the_folder(tmp_path):
+    """TF-00096: the modules come from takeforge_worker.shorts; the folder only gives data."""
+    (tmp_path / "settings.json").write_text('{"voice": "af_bella"}')
+    bridge = ShortsBridge(Server(), tmp_path)
+    utils = bridge._module("ffmpeg_utils")
+    assert utils.__name__ == "takeforge_worker.shorts.ffmpeg_utils"
+    assert utils.slugify("How to Poach an Egg!") == "how-to-poach-an-egg"

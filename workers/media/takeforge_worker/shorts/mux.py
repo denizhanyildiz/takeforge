@@ -1,0 +1,84 @@
+"""Muxing: video_raw + narration (+ background music, ducking) -> subtitled, -14 LUFS video.mp4."""
+
+from .config import CFG, ENC, FONTS, ROOT, SR
+from .console import log
+from .ffmpeg_utils import dur, ffmpeg
+
+
+def mux(job):
+    log("Muxing video (FFmpeg)...")
+    lufs = CFG.get("target_lufs", -14)
+    sub = f"ass=subtitles.ass:fontsdir={FONTS}"
+    music = CFG.get("music_file")
+    music_path = (ROOT / music) if music else None
+
+    if music_path and music_path.exists():
+        vol = CFG.get("music_level", 0.16)
+        fo = max(0.0, dur(job / "narration.wav") - 1.2)
+        # Music under the speech (ducking: sidechaincompress), then both normalized to -14 LUFS.
+        # The voice is used twice (ducking key + mix) -> split it in two with asplit.
+        achain = (
+            f"[1:a]aformat=sample_rates={SR}:channel_layouts=mono,asplit=2[voc1][voc2];"
+            f"[2:a]aformat=sample_rates={SR}:channel_layouts=mono,volume={vol},"
+            f"afade=t=in:st=0:d=0.6,afade=t=out:st={fo:.2f}:d=1.2[mus];"
+            f"[mus][voc1]sidechaincompress=threshold=0.03:ratio=8:attack=5:release=250[duck];"
+            f"[voc2][duck]amix=inputs=2:duration=first:normalize=0[mx];"
+            f"[mx]loudnorm=I={lufs}:TP=-1.5:LRA=11[aout]"
+        )
+
+        def run(vfilter):
+            fc = f"[0:v]{vfilter}[v];{achain}" if vfilter else achain
+            ffmpeg(
+                [
+                    "-i",
+                    "video_raw.mp4",
+                    "-i",
+                    "narration.wav",
+                    "-i",
+                    str(music_path),
+                    "-filter_complex",
+                    fc,
+                    "-map",
+                    "[v]" if vfilter else "0:v",
+                    "-map",
+                    "[aout]",
+                    *ENC,
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "192k",
+                    "-shortest",
+                    "video.mp4",
+                ],
+                cwd=job,
+            )
+    else:
+        af = ["-af", f"loudnorm=I={lufs}:TP=-1.5:LRA=11"]
+
+        def run(vfilter):
+            vf = ["-vf", vfilter] if vfilter else []
+            ffmpeg(
+                [
+                    "-i",
+                    "video_raw.mp4",
+                    "-i",
+                    "narration.wav",
+                    *vf,
+                    *ENC,
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "192k",
+                    *af,
+                    "-shortest",
+                    "video.mp4",
+                ],
+                cwd=job,
+            )
+
+    try:
+        run(sub)
+    except RuntimeError as e:
+        log("Could not burn in subtitles; continuing without them.")
+        print(str(e)[:400])
+        run(None)

@@ -313,6 +313,8 @@ class ShortsBridge:
     def __init__(self, server: Server, legacy_root: Path) -> None:
         self.server = server
         self.root = legacy_root.expanduser().resolve()
+        # Off only in tests, which put a small fake ``shorts`` package in ``root``.
+        self.native = True
         for name in (
             "claude_scene",
             "health",
@@ -333,7 +335,17 @@ class ShortsBridge:
 
     # ---- helpers ---------------------------------------------------------
     def _module(self, name: str) -> Any:
-        """Import ``shorts.<name>`` from the legacy checkout (cached by Python after first use)."""
+        """Import the pipeline module ``name``: Takeforge's own copy (``takeforge_worker.shorts``,
+        TF-00096) reading its data from the chosen folder, or with ``native`` off (tests) the
+        ``shorts`` package inside that folder."""
+        if not (self.root / "settings.json").is_file() and self.native:
+            raise BridgeError(
+                f"No pipeline settings found in {self.root}. "
+                "Choose the folder in Settings → Pipeline."
+            )
+        if self.native:
+            os.environ["TAKEFORGE_SHORTS_ROOT"] = str(self.root)
+            return importlib.import_module(f"takeforge_worker.shorts.{name}")
         if not (self.root / "shorts" / "__init__.py").exists():
             raise BridgeError(
                 f"No shorts pipeline found in {self.root}. "
@@ -419,7 +431,7 @@ class ShortsBridge:
 
         add(
             "pipeline folder",
-            (self.root / "shorts" / "__init__.py").exists(),
+            (self.root / "settings.json").is_file(),
             "Choose the shorts folder in Settings → Pipeline.",
         )
         add(

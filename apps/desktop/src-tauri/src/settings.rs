@@ -49,7 +49,8 @@ impl PipelineSettings {
     /// Look for the pipeline in `<home>/Documents/shorts` and its virtual environment.
     pub fn detect_in(home: &Path) -> Self {
         let root = home.join("Documents").join("shorts");
-        if !root.join("shorts").join("__init__.py").is_file() {
+        // The pipeline code lives in Takeforge since TF-00096; the folder holds its data.
+        if !root.join("settings.json").is_file() {
             return Self::default();
         }
         let python = python_in(&root);
@@ -104,8 +105,8 @@ mod tests {
     fn detects_pipeline_and_venv() {
         let home = temp_home("detect");
         let root = home.join("Documents/shorts");
-        std::fs::create_dir_all(root.join("shorts")).expect("mkdir");
-        std::fs::write(root.join("shorts/__init__.py"), "").expect("write");
+        std::fs::create_dir_all(&root).expect("mkdir");
+        std::fs::write(root.join("settings.json"), "{}").expect("write");
         std::fs::create_dir_all(root.join("venv/bin")).expect("mkdir");
         std::fs::write(root.join("venv/bin/python"), "").expect("write");
         let s = PipelineSettings::detect_in(&home);

@@ -1,0 +1,100 @@
+"""Thumbnail generation. Hero frames are pulled from the Veo clips (picked by a
+saturation/fullness score), with a Poppins Bold title/hook overlaid (two variants)."""
+
+import numpy as np
+
+from .config import CFG, FONTS, H, W
+from .console import log
+from .ffmpeg_utils import ffmpeg
+
+
+def _grab_still(clip, out):
+    """Grab a single PNG frame from the middle of a clip (a hero candidate)."""
+    from .ffmpeg_utils import dur
+
+    t = max(0.0, dur(clip) * 0.5)
+    ffmpeg(["-ss", f"{t:.2f}", "-i", str(clip), "-frames:v", "1", str(out)])
+    return out
+
+
+def _frame_score(png):
+    # High saturation + central fullness = a striking hero.
+    try:
+        from PIL import Image
+
+        a = np.asarray(Image.open(png).convert("RGB").resize((160, 284))).astype(np.float32) / 255.0
+    except Exception:
+        return 0.0
+    mx, mn = a.max(2), a.min(2)
+    sat = np.where(mx > 0, (mx - mn) / (mx + 1e-6), 0.0).mean()
+    h, w, _ = a.shape
+    c = a[int(h * 0.2) : int(h * 0.8), int(w * 0.2) : int(w * 0.8)]
+    fullness = (np.linalg.norm(c - np.array([0.98, 0.96, 0.88]), axis=2) > 0.18).mean()
+    return float(0.6 * sat + 0.4 * fullness)
+
+
+def _pick_heroes(frames, n=2):
+    scored = sorted(((_frame_score(p), i, p) for i, p in enumerate(frames)), key=lambda x: -x[0])
+    picks = [p for _, _, p in scored[:n]]
+    while len(picks) < n and frames:
+        picks.append(frames[-1])
+    return picks
+
+
+def make_thumbnails(job, data, scene_clips):
+    """scene_clips: list of scene clip paths (scenes/NN.mp4). Skip the outro clip as a hero
+    candidate (it carries the CTA banner) -> drop the last clip."""
+    log("Generating thumbnails...")
+    t = CFG.get("thumbnail", {})
+    ff = str(FONTS / f"{t.get('font', 'Poppins')}-Bold.ttf")
+    fill = "0x" + t.get("fill_color", "#FFF8F0").lstrip("#")
+    accent = "0x" + t.get("highlight_color", "#E85D04").lstrip("#")
+    oc = "0x" + t.get("outline_color", "#3E2723").lstrip("#")
+    ob = t.get("outline", 11)
+
+    candidates = scene_clips[:-1] if len(scene_clips) > 2 else scene_clips
+    tmp = job / "_hero_tmp"
+    tmp.mkdir(exist_ok=True)
+    frames = [_grab_still(c, tmp / f"h{i:02d}.png") for i, c in enumerate(candidates)]
+    heroes = _pick_heroes(frames, 2)
+
+    def esc(s):
+        return s.upper().replace("\\", "").replace(":", r"\:").replace("'", "’")
+
+    def dt(text, size, color, x, y):
+        return (
+            f"drawtext=fontfile='{ff}':text='{esc(text)}':fontsize={size}:fontcolor={color}:"
+            f"borderw={ob}:bordercolor={oc}:shadowcolor={oc}@0.4:shadowx=3:shadowy=4:x={x}:y={y}"
+        )
+
+    # Variant 1 "Topic": small top line + a huge object word
+    words = (data.get("title") or "VIDEO").split()
+    obj = words[-1] if words else "VIDEO"
+    d = (
+        [
+            f"drawtext=fontfile='{ff}':text='{esc(' '.join(words[:-1]))}':fontsize=64:"
+            f"fontcolor={oc}:x=(w-tw)/2:y=135"
+        ]
+        if len(words) > 1
+        else []
+    )
+    d.append(dt(obj, 104, accent, "(w-tw)/2", 210 if len(words) > 1 else 150))
+    vf1 = f"crop=648:1152:(in_w-648)/2:(in_h-1152)/2,scale={W}:{H}," + ",".join(d)
+    ffmpeg(["-i", str(heroes[0]), "-vf", vf1, "-frames:v", "1", str(job / "thumbnail_1.png")])
+
+    # Variant 2 "Method": small object on top + hook (<=3 words, middle one highlighted)
+    hook = data.get("thumbnail_hook") or [obj]
+    if isinstance(hook, str):
+        hook = hook.split()
+    hook = [w for w in hook if w][:3] or [obj]
+    d2 = [f"drawtext=fontfile='{ff}':text='{esc(obj)}':fontsize=56:fontcolor={oc}:x=70:y=80"]
+    y = 150
+    for i, w in enumerate(hook):
+        d2.append(dt(w, 122, accent if (i == 1 and len(hook) > 1) else fill, "66", y))
+        y += 135
+    vf2 = f"scale={W}:{H}," + ",".join(d2)
+    ffmpeg(["-i", str(heroes[1]), "-vf", vf2, "-frames:v", "1", str(job / "thumbnail_2.png")])
+
+    for p in frames:
+        p.unlink(missing_ok=True)
+    tmp.rmdir()

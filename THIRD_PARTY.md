@@ -25,6 +25,7 @@ Every component must allow commercial use. Add a row in the same PR that introdu
 | getrandom | token of the per-turn tool server | MIT OR Apache-2.0 | compiled in |
 | trash | move a deleted video to the OS Trash / Recycle Bin | MIT | compiled in |
 | Poppins Bold (the legacy folder's `fonts/`, read at run time) | text in scenes made by Claude (TF-00094) and the outro banner | OFL-1.1 | not shipped (legacy folder) |
+| Python media libraries used by the pipeline in `workers/media/takeforge_worker/shorts` (TF-00096; installed in the pipeline folder's environment until the setup wizard): pydantic 2, rich, numpy, soundfile, Pillow, kokoro + misaki, mlx-whisper, torch | scenario model, console log, audio arrays and WAV files, thumbnails, Kokoro narration, Whisper subtitles | MIT (pydantic, rich, mlx-whisper); BSD-3-Clause and permissive parts (numpy, soundfile); MIT-CMU (Pillow); Apache-2.0 (kokoro, misaki); Apache-2.0 with BSD/MIT parts (torch) | not shipped (user's environment) |
 | Kokoro-82M (planned, M2) | TTS | Apache-2.0 | fetched on first use |
 | Whisper large-v3-turbo (planned, M2) | STT | MIT | fetched on first use |
 | FFmpeg LGPL build + libass (planned, M2) | media assembly | LGPL-2.1 / ISC | fetched on first use |
