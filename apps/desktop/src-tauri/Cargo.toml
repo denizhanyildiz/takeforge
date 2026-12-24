@@ -11,7 +11,7 @@ publish.workspace = true
 tauri-build = { version = "2", features = [] }
 
 [features]
-# Personal builds only (ADR-0008): build for other people with `--no-default-features`.
+# On in every build, public releases included (ADR-0014); `--no-default-features` builds without the CLI route.
 default = ["personal-cli"]
 personal-cli = [
   "dep:getrandom",
@@ -36,6 +36,7 @@ tauri-plugin-dialog = "2"
 trash = { version = "~5.2.3", default-features = false, features = ["coinit_apartmentthreaded"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["process", "io-util", "sync", "rt", "macros", "net", "time"] }
+tauri-plugin-updater = "2"
 
 [lints]
 workspace = true

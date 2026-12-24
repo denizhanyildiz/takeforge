@@ -1,0 +1,51 @@
+# Release builds (TF-00125, ADR-0014). Pushing a version tag `vX.Y.Z` (matching tauri.conf.json's
+# version) builds macOS (Apple Silicon and Intel) and Windows installers, signs the update bundles
+# with the updater key from the Actions secrets, and attaches them with `latest.json` to a DRAFT
+# GitHub release. Nothing reaches users until the maintainer publishes the draft: the in-app
+# updater reads releases/latest, which skips drafts. Apple/Windows code signing is not set up
+# (paid), so first installs still show the OS warning (docs/INSTALL.md).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-latest, target: x86_64-apple-darwin }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm, cache-dependency-path: apps/desktop/package-lock.json }
+      - run: npm ci
+        working-directory: apps/desktop
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "${{ matrix.target }}" }
+      - uses: Swatinem/rust-cache@v2
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/desktop
+          tagName: v__VERSION__
+          releaseName: Takeforge v__VERSION__
+          releaseBody: "Download the .dmg (Mac) or the -setup.exe (Windows). Installed copies update themselves from Settings → Updates."
+          releaseDraft: true
+          prerelease: false
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true
+          # Update bundles only here: a local build has no private key (updater.rs test).
+          args: --target ${{ matrix.target }} --config '{"bundle":{"createUpdaterArtifacts":true}}'

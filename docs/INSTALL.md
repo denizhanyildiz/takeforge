@@ -12,6 +12,18 @@ unsigned test build. These are the steps a tester follows, all in macOS's own wi
    one), then **Install media tools**. It downloads Python (if the Mac has none), FFmpeg (if none
    can burn subtitles) and the media libraries — about 1 GB, a few minutes.
 
+## Releasing a version (maintainer)
+
+1. Raise `version` in `apps/desktop/src-tauri/tauri.conf.json` and the workspace `Cargo.toml`, merge.
+2. Push a tag `v<version>`. `.github/workflows/release.yml` builds macOS (Apple Silicon, Intel)
+   and Windows installers and attaches them with signed update bundles and `latest.json` to a
+   **draft** release (ADR-0014).
+3. Check the draft on GitHub and press **Publish release**. Installed copies then find it under
+   **Settings → Updates**.
+
+The updater key lives in the macOS keychain (service `app.takeforge.updater`) and in the
+repository's Actions secrets. Never commit it; losing it means users must reinstall by hand.
+
 ## Building the .dmg (developers)
 
 Delete `__pycache__` folders under `workers/media/takeforge_worker` first (they would be copied

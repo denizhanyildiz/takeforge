@@ -96,6 +96,15 @@ export interface UsageView {
 export const usageGet = () => invoke<UsageView>("usage_get");
 
 export const appInfo = () => invoke<AppInfo>("app_info");
+
+/** A newer build offered by the release feed (TF-00125). */
+export interface UpdateInfo {
+  version: string;
+  notes: string | null;
+}
+export const updateCheck = () => invoke<UpdateInfo | null>("update_check");
+/** Downloads, verifies and installs the update, then restarts the app (does not return on success). */
+export const updateInstall = () => invoke<void>("update_install");
 export const getPipelineSettings = () => invoke<PipelineSettings>("get_pipeline_settings");
 export const savePipelineSettings = (settings: PipelineSettings) =>
   invoke<void>("save_pipeline_settings", { settings });

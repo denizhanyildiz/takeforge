@@ -28,5 +28,11 @@
     },
     "category": "Video",
     "shortDescription": "AI-native studio for short-form video"
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlGQzNGOUZDQjBGREFFMzYKUldRMnJ2MncvUG5EbjVaRXpzbGQxUHM4ajNBeWszWGhXTTh0eURxQTVXZVdvcFc4dGVlZnR0TFkK",
+      "endpoints": ["https://github.com/denizhanyildiz/takeforge/releases/latest/download/latest.json"]
+    }
   }
 }
