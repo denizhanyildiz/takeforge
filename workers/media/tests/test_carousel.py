@@ -40,6 +40,16 @@ def test_text_reaches_ffmpeg_only_through_files():
     assert "it's: 50%" in files.values()
 
 
+def test_long_text_gets_smaller_and_long_words_are_split():
+    _, files = render_args({"kicker": "", "text": "W" * 70, "foot": ""}, "1/1", "f.ttf", "s.png")
+    lines = [v for k, v in files.items() if ".l" in k]
+    assert all(len(line) <= 28 for line in lines) and "".join(lines) == "W" * 70
+    args, _ = render_args(
+        {"kicker": "", "text": "word " * 300, "foot": ""}, "1/1", "f.ttf", "s.png"
+    )
+    assert "fontsize=40" in " ".join(args)
+
+
 FONT = Path("/Library/Fonts/Arial Unicode.ttf")
 
 
@@ -48,7 +58,13 @@ FONT = Path("/Library/Fonts/Arial Unicode.ttf")
 )
 def test_real_ffmpeg_draws_a_4_by_5_slide(tmp_path: Path):
     shutil.copyfile(FONT, tmp_path / "f.ttf")
-    args, files = render_args(slides(DATA)[1], "2/4", "f.ttf", "s.png")
+    # % and \ are drawn as written (#141), not read as FFmpeg codes.
+    args, files = render_args(
+        {"kicker": "STEP 1", "text": r"Fill it 50% full, C:\temp", "foot": ""},
+        "2/4",
+        "f.ttf",
+        "s.png",
+    )
     for name, text in files.items():
         (tmp_path / name).write_text(text, encoding="utf-8")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *args], cwd=tmp_path, check=True)

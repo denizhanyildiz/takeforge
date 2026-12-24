@@ -63,7 +63,7 @@ def make_thumbnails(job, data, scene_clips):
 
     def dt(text, size, color, x, y):
         return (
-            f"drawtext=fontfile='{ff}':text='{esc(text)}':fontsize={size}:fontcolor={color}:"
+            f"drawtext=expansion=none:fontfile='{ff}':text='{esc(text)}':fontsize={size}:fontcolor={color}:"
             f"borderw={ob}:bordercolor={oc}:shadowcolor={oc}@0.4:shadowx=3:shadowy=4:x={x}:y={y}"
         )
 
@@ -72,7 +72,7 @@ def make_thumbnails(job, data, scene_clips):
     obj = words[-1] if words else "VIDEO"
     d = (
         [
-            f"drawtext=fontfile='{ff}':text='{esc(' '.join(words[:-1]))}':fontsize=64:"
+            f"drawtext=expansion=none:fontfile='{ff}':text='{esc(' '.join(words[:-1]))}':fontsize=64:"
             f"fontcolor={oc}:x=(w-tw)/2:y=135"
         ]
         if len(words) > 1
@@ -87,7 +87,9 @@ def make_thumbnails(job, data, scene_clips):
     if isinstance(hook, str):
         hook = hook.split()
     hook = [w for w in hook if w][:3] or [obj]
-    d2 = [f"drawtext=fontfile='{ff}':text='{esc(obj)}':fontsize=56:fontcolor={oc}:x=70:y=80"]
+    d2 = [
+        f"drawtext=expansion=none:fontfile='{ff}':text='{esc(obj)}':fontsize=56:fontcolor={oc}:x=70:y=80"
+    ]
     y = 150
     for i, w in enumerate(hook):
         d2.append(dt(w, 122, accent if (i == 1 and len(hook) > 1) else fill, "66", y))
