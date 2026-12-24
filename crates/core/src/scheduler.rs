@@ -22,6 +22,8 @@ pub enum HeavyJobKind {
     MediaAssembly,
     /// Local video generation.
     VideoGeneration,
+    /// Downloading and installing an app update (ends in a restart).
+    AppUpdate,
 }
 
 /// Process-wide lock that serialises heavy jobs. Cheap to clone (shares one semaphore).
