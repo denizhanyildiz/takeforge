@@ -1,8 +1,8 @@
 """Claude's animation recipe: checking and the FFmpeg arguments (TF-00094)."""
 
 import shutil
-import sys
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
