@@ -6,10 +6,12 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
+import { listen } from "@tauri-apps/api/event";
 import { AlertTriangleIcon, CheckIcon, RefreshCwIcon } from "lucide-react";
 import { Button } from "@/components/panelui/button";
 import { Frame } from "@/components/panelui/frame";
 import { Spinner } from "@/components/panelui/spinner";
+import { Micro } from "@/components/panelui/micro";
 import { ErrorText } from "@/components/ScreenHeader";
 import { Input } from "@/components/panelui/input";
 import { Textarea } from "@/components/panelui/textarea";
@@ -23,6 +25,9 @@ import {
   chatEnabled,
   chatTools,
   getPipelineSettings,
+  mediaEnvInstall,
+  mediaEnvStatus,
+  type MediaEnv,
   pipelineHealth,
   savePipelineSettings,
   suggestPython,
@@ -377,10 +382,102 @@ export function Settings({ onPathsChanged }: Props) {
             )}
           </Frame.Panel>
         </Frame>
+        <MediaTools
+          python={paths?.python ?? null}
+          onInstalled={async () => {
+            setPaths(await getPipelineSettings());
+            onPathsChanged();
+            await runHealth();
+          }}
+        />
         </>
         )}
       </section>
       </div>
     </div>
+  );
+}
+
+/** "Media tools" (TF-00097): Takeforge's own Python environment for voice, subtitles and video. */
+function MediaTools({ python, onInstalled }: { python: string | null; onInstalled: () => Promise<void> }) {
+  const [env, setEnv] = useState<MediaEnv | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<{ step: number; of: number; label: string; line: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    mediaEnvStatus().then(setEnv, (e) => setError(String(e)));
+    const off = listen<{ step: number; of: number; label: string; line: string }>("media-setup", (e) =>
+      setProgress(e.payload),
+    );
+    return () => {
+      void off.then((f) => f());
+    };
+  }, []);
+
+  const install = () => {
+    setBusy(true);
+    setError(null);
+    setProgress(null);
+    mediaEnvInstall()
+      .then(async () => {
+        setEnv(await mediaEnvStatus());
+        await onInstalled();
+      })
+      .catch((e) => setError(String(e)))
+      .finally(() => setBusy(false));
+  };
+
+  const own = env?.python ?? null;
+  const inUse = own !== null && own === python;
+  return (
+    <Frame>
+      <Frame.Header>
+        <Frame.Title>Media tools</Frame.Title>
+      </Frame.Header>
+      <Frame.Panel>
+        <Frame.Row>
+          <Frame.Content className="whitespace-normal">
+            <Frame.Title as="p">{inUse ? "Takeforge's own media tools are in use" : own ? "Installed" : "Not installed"}</Frame.Title>
+            <Frame.Description>
+              {inUse
+                ? "Voice, subtitles and video run in Takeforge's own environment."
+                : "Takeforge can set up its own environment for voice, subtitles and video (about 1 GB, a few minutes). Your engine folder keeps its settings, music and videos."}
+            </Frame.Description>
+          </Frame.Content>
+          <Frame.Actions>
+            {!inUse && (
+              <Button size="sm" onClick={install} loading={busy} disabled={busy || env === null || !env.base}>
+                {own ? "Use and update" : "Install media tools"}
+              </Button>
+            )}
+          </Frame.Actions>
+        </Frame.Row>
+        {busy && progress && (
+          <Frame.Row>
+            <Frame.Content className="whitespace-normal">
+              <Micro size="sm">
+                <Micro.Progress value={progress.step - 1} max={progress.of} label={`Step ${progress.step} of ${progress.of}: ${progress.label}`} />
+              </Micro>
+              <Frame.Description className="mt-1 truncate font-mono text-xs">{progress.line || "…"}</Frame.Description>
+            </Frame.Content>
+          </Frame.Row>
+        )}
+        {env !== null && !env.base && !own && (
+          <Frame.Row>
+            <Frame.Content className="whitespace-normal">
+              <ErrorText>Takeforge needs Python 3.12 or newer on this computer. Install it from python.org, then open this page again.</ErrorText>
+            </Frame.Content>
+          </Frame.Row>
+        )}
+        {error && (
+          <Frame.Row>
+            <Frame.Content className="whitespace-normal">
+              <ErrorText>{error}</ErrorText>
+            </Frame.Content>
+          </Frame.Row>
+        )}
+      </Frame.Panel>
+    </Frame>
   );
 }

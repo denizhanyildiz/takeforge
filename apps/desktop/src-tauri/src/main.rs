@@ -17,6 +17,7 @@ mod commands;
 mod gemini;
 mod jobs;
 mod keys;
+mod media_env;
 mod models;
 mod settings;
 #[cfg(feature = "personal-cli")]
@@ -39,6 +40,8 @@ pub struct AppState {
     settings: Mutex<PipelineSettings>,
     /// Serialises `save_pipeline_settings` (file write + worker reconfigure + stored copy).
     settings_save: Mutex<()>,
+    /// Held while "Install media tools" runs, so a second click cannot start a second install.
+    media_setup: Mutex<()>,
     settings_path: PathBuf,
     worker: Worker,
     worker_package_dir: PathBuf,
@@ -82,6 +85,7 @@ fn main() {
             app.manage(AppState {
                 settings: Mutex::new(settings),
                 settings_save: Mutex::new(()),
+                media_setup: Mutex::new(()),
                 settings_path,
                 worker,
                 worker_package_dir: package_dir,
@@ -156,6 +160,8 @@ fn main() {
             gemini::gemini_browsers,
             gemini::video_services,
             claude_scene::claude_scene_make,
+            media_env::media_env_status,
+            media_env::media_env_install,
             commands::cancel_job,
         ])
         .run(tauri::generate_context!())
