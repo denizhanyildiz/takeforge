@@ -18,9 +18,10 @@ mod engine;
 mod gemini;
 mod jobs;
 mod keys;
-mod mcp;
 mod media_env;
 mod models;
+#[cfg(feature = "personal-cli")]
+mod permission;
 mod settings;
 #[cfg(feature = "personal-cli")]
 mod tools;
@@ -166,11 +167,6 @@ fn main() {
             media_env::media_env_status,
             media_env::media_env_install,
             engine::engine_create,
-            mcp::mcp_list,
-            mcp::mcp_import,
-            mcp::mcp_remove,
-            mcp::mcp_set_permission,
-            mcp::mcp_test,
             commands::cancel_job,
         ])
         .run(tauri::generate_context!())

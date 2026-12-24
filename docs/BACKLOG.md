@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00108** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00110** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 **Resume here (2026-12-22):** TF-00052–00069 and TF-00075–00084 are merged (M2 accepted 2026-12-23) on `release` (see PROGRESS). Next: TF-00085 (Gemini inside Takeforge, prototype first) and TF-00086; earlier next item was **TF-00069** (M2 acceptance: one real Short; needs the user's own-plan CLI signed in, no API keys). **TF-00074** (live API-key checks) is parked: the user has no API keys and the app targets personal accounts. Not yet tried against a real model or in the real window: Settings → Models, "Write the scenario", the CLI route (TF-00065, 00067, 00076). Known gaps: reviewer edits have no accept/drop diff yet; the brief uses estimated narration lengths; no cost cap (only a token cap); the worker still reads the legacy `shorts` modules for media steps until M3.
@@ -265,9 +265,14 @@ Order and dependencies: 70 first (independent of the rest); then 52 → 53 → 5
 
 Open questions for the user are listed with the ADR (TF-00052): which cloud model is the default reviewer, and whether a monthly cap is wanted besides the per-run budget.
 
+## CLI parity
+| TF | Scope | Acceptance |
+|---|---|---|
+| TF-00109 | `desktop`: every place that uses the user's own CLI takes the one chosen (claude, codex or agy), starting with "Make with Claude" scenes. | Each CLI makes a scene with one message; released. |
+
 ## M3 and later
 
-### M4 — MCP host (planned 2026-12-24)
+### M4 — MCP host (planned 2026-12-24) — **removed 2026-12-24 (ADR-0013, TF-00108)**: the user works only through the LLM CLIs; TF-00104–00106 are dropped, TF-00102/00103 were reverted
 | TF | Scope | Acceptance |
 |---|---|---|
 | TF-00102 | `mcp-host`: rmcp sessions for local (stdio) servers — lazy start, tools, permission-gated calls, idle stop. | Tests against a real stdio server pass; released. |

@@ -1,4 +1,5 @@
-//! Tool permissions: every tool call gets an explicit decision before it runs.
+//! Permissions for the Takeforge tools the user's own CLI may call (moved here from the removed
+//! `mcp-host` crate, TF-00108): every tool call gets an explicit decision before it runs.
 //!
 //! Resolution order: per-tool override → per-server default → global default (`Ask`).
 

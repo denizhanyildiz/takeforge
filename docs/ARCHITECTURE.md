@@ -18,7 +18,7 @@ Goals (in priority order)
 3. **Low CPU/RAM, fast UI** — native-ish shell, heavy work in on-demand workers, one heavy job at a time.
 4. **Use what the user already has** — local models, their own API keys, a manual hand-off mode,
    and (personal builds) their own signed-in Claude Code / Codex CLI (see §4 and ADR-0008).
-5. **MCP** — users add MCP servers; cloud and local models can both call their tools.
+5. ~~**MCP** — users add MCP servers~~ — dropped 2026-12-24 (ADR-0013): models are used through the CLIs, which bring their own tools.
 6. **No terminal, ever, for making a video** — every step is a screen or button with progress;
    setup is an in-app wizard (ADR-0006, [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md)).
 
@@ -37,7 +37,6 @@ automatic browser driving of Gemini/ChatGPT (rejected: token cost + provider ter
 │  Rust core (crates/)                                                                     │
 │   core        job graph, scheduler (heavy-job lock), events, budgets                     │
 │   providers   LlmProvider trait + adapters (Anthropic, OpenAI, Gemini, OpenAI-compatible)│
-│   mcp-host    MCP client manager (rmcp): stdio + streamable HTTP, permissions            │
 │   packs       prompt packs: rules, templates, JSON schemas, expanders (versioned)        │
 │   store       SQLite (rusqlite): projects, runs, cache, token ledger; OS keychain secrets│
 └───────────────────────────────┬──────────────────────────────────────────────────────────┘
@@ -133,7 +132,7 @@ just another adapter whose `complete()` waits for a human paste.
 
 ---
 
-## 5. MCP host design
+## 5. MCP host design — removed (ADR-0013); kept below as the record of the dropped plan
 
 - The app is the **MCP host**; one `rmcp` client per configured server.
 - Transports: **stdio** (spawn local command) and **streamable HTTP** (remote; OAuth 2.1 per MCP spec
@@ -227,7 +226,6 @@ takeforge/
 ├─ crates/
 │  ├─ core/                 job graph, scheduler, events, budgets
 │  ├─ providers/            LlmProvider + adapters (anthropic, openai, gemini, openai_compat, manual)
-│  ├─ mcp-host/             rmcp client manager, permissions, tool bridge
 │  ├─ packs/                pack loader, template render, schema validation, expanders
 │  └─ store/                SQLite migrations, cache, ledger, keychain
 ├─ workers/media/           Python 3.12 (uv): JSON-RPC server; tts/stt/assemble (ported from shorts)
@@ -260,7 +258,7 @@ rest of M1. M1's worker methods are reused as agent tools. Ordered items live in
   for scenario/brief/check.
 - **M3 — Media port:** TTS, fit/assemble, subtitles, mix, thumbnails, clip import moved into
   `workers/media`; first-run setup wizard downloads runtime pieces; no dependency on the legacy repo.
-- **M4 — MCP host:** stdio + HTTP, config import, permissions UI, tool bridge for local + cloud.
+- **M4 — MCP host: removed (2026-12-24, TF-00108).** The user chose to work only through the LLM CLIs (claude, codex, agy), which bring their own tools; Takeforge does not host third-party MCP servers. See ADR-0013.
 - **M5 — Windows parity + packaging:** ONNX/faster-whisper backends, signed installers, updater.
 - **M6 — Extras:** more recipes (Reels/TikTok, carousel), local video (Wan 2.2) plugin.
 

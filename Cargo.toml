@@ -12,7 +12,6 @@ publish = false
 [workspace.dependencies]
 # Internal crates (add an entry when a second crate starts depending on it)
 takeforge-core = { path = "crates/core" }
-takeforge-mcp-host = { path = "crates/mcp-host" }
 takeforge-packs = { path = "crates/packs" }
 takeforge-providers = { path = "crates/providers" }
 takeforge-store = { path = "crates/store" }

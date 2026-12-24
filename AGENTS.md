@@ -13,7 +13,6 @@ turns a topic into a finished short-form video. Architecture: [docs/ARCHITECTURE
 | `apps/desktop/src` | React UI on PanelUI (ADR-0009) | direct network calls to providers (go through Rust); custom components where a PanelUI one exists |
 | `crates/core` | recipes, job graph, scheduler, budgets, events | provider-specific code |
 | `crates/providers` | `LlmProvider` trait + adapters | storing secrets, UI concerns |
-| `crates/mcp-host` | MCP client manager, tool bridge, permissions | executing tools without a permission decision |
 | `crates/packs` | loading/validating prompt packs, deterministic expanders | hard-coding rules that belong in `packs/` |
 | `crates/store` | SQLite, cache, token ledger, keychain | blocking the async runtime |
 | `workers/media` | Python JSON-RPC worker: TTS, STT, FFmpeg assembly | staying alive when idle, network calls to LLMs |
