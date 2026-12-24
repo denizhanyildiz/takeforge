@@ -29,7 +29,7 @@ cd workers/media && python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]
 ## Layout
 ```
 apps/desktop/     Tauri shell (src-tauri/) + React UI (src/, PanelUI components)
-crates/           core · providers · mcp-host · packs · store
+crates/           core · providers · packs · store
 workers/media/    Python JSON-RPC worker (TTS, STT, FFmpeg)
 packs/            product knowledge as data (rules, schemas, risk guards)
 docs/             architecture, workflow, performance, ADRs
