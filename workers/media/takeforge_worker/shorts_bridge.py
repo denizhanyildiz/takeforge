@@ -261,8 +261,8 @@ INSTAGRAM_HASHTAGS = 5
 
 def captions(title: str, description: str, hashtags: str) -> dict[str, str]:
     """TikTok and Instagram Reels captions from the YouTube text: the title without its hashtags,
-    the description, then the hashtags (each once, without YouTube's #shorts). The description is cut, never the title or
-    the hashtags, to fit the limit."""
+    the description, then the hashtags (each once, without YouTube's #shorts). The description is
+    cut, never the title or the hashtags, to fit the limit."""
     words = title.split()
     tags = [w for w in words if w.startswith("#")] + hashtags.split()
     head = " ".join(w for w in words if not w.startswith("#"))

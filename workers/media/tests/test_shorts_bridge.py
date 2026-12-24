@@ -1185,7 +1185,7 @@ def test_captions_for_tiktok_and_reels_keep_title_and_tags_and_cut_the_descripti
     from takeforge_worker.shorts_bridge import CAPTION_LIMIT, captions
 
     c = captions(
-        "Crisp toast #toast #Kitchen", "Butter edge to edge.", "#kitchen #tips #a #b #c #d"
+        "Crisp toast #toast #Kitchen", "Butter edge to edge.", "#shorts #kitchen #tips #a #b #c #d"
     )
     assert c["tiktok"] == "Crisp toast\n\nButter edge to edge.\n\n#toast #Kitchen #tips #a #b #c #d"
     assert c["instagram"].endswith("#toast #Kitchen #tips #a #b")
