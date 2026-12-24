@@ -1,6 +1,8 @@
-"""Bridge to the legacy ``shorts`` pipeline (M1, ADR-0006).
+"""Bridge to the Shorts media pipeline (M1, ADR-0006; the code lives in ``takeforge_worker.shorts``
+since TF-00096).
 
-Exposes the proven pipeline in ``~/Documents/shorts`` as JSON-RPC methods so every step becomes a
+Exposes the pipeline, with its data in the engine folder the user chose (``~/Documents/Takeforge``
+or a legacy ``shorts`` folder), as JSON-RPC methods so every step becomes a
 screen in the app — the user never runs the ``shorts`` CLI. The legacy functions print their
 findings; here we call the underlying pure functions instead and return structured data the UI
 can render.
@@ -811,6 +813,8 @@ class ShortsBridge:
             raise BridgeError(f"{exc} Ask Claude again.") from exc
         config = self._module("config")
         font = Path(getattr(config, "FONTS", self.root / "fonts")) / "Poppins-Bold.ttf"
+        if not font.is_file():
+            raise BridgeError("The Poppins font is missing from the engine folder's fonts folder.")
         out_dir = job / CLAUDE_DIR
         if out_dir.is_symlink():
             raise BridgeError("The claude_scenes folder of this video is a link; remove it first.")
@@ -820,7 +824,7 @@ class ShortsBridge:
         try:
             self._module("ffmpeg_utils").ffmpeg(args, cwd=str(out_dir))
         finally:
-            for tf in out_dir.glob(f"{name}.t*.txt"):
+            for tf in [*out_dir.glob(f"{name}.t*.txt"), out_dir / f"{name}.font.ttf"]:
                 tf.unlink(missing_ok=True)
         return {"path": str(out_dir / name), "seconds": spec["seconds"]}
 

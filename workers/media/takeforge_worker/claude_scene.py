@@ -11,6 +11,7 @@ here, and text reaches FFmpeg only through files, never inside the filter string
 from __future__ import annotations
 
 import re
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -119,7 +120,10 @@ def _drawtext(font: str, textfile: str, size: int, color: str, x: str, y: str, s
 def render_args(spec: dict[str, Any], font: Path, out_dir: Path, name: str) -> list[str]:
     """Write the text files under ``out_dir`` and return the FFmpeg arguments (run in
     ``out_dir``) that draw the checked ``spec`` into ``name``."""
-    font_s = str(font).replace("\\", "/").replace("'", "")
+    # The font is copied next to the clip and named relatively, like the text files, so a folder
+    # path with ' or : never reaches the filter string.
+    font_s = f"{name}.font.ttf"
+    shutil.copyfile(font, out_dir / font_s)
     filters = []
     for n, it in enumerate(spec["items"]):
         y = int(it["y"] * H)

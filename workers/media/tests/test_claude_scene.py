@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -58,9 +59,14 @@ def test_text_reaches_ffmpeg_only_through_files(tmp_path: Path):
             "items": [{"kind": "text", "text": "a':b,c;d[e]", "size": "m", "y": 0.5, "start": 0}],
         }
     )
-    args = render_args(spec, Path("/f/Poppins-Bold.ttf"), tmp_path, "s.mp4")
+    # ' in the folder name (":" too off Windows, where folder names cannot hold it).
+    odd = tmp_path / ("it's fonts" if sys.platform == "win32" else "it's: fonts")
+    odd.mkdir()
+    (odd / "Poppins-Bold.ttf").write_bytes(b"font")
+    args = render_args(spec, odd / "Poppins-Bold.ttf", tmp_path, "s.mp4")
     graph = args[args.index("-vf") + 1]
     assert "a':b" not in graph and "textfile='s.mp4.t0-0.txt'" in graph
+    assert "it's" not in graph and "fontfile='s.mp4.font.ttf'" in graph
     assert (tmp_path / "s.mp4.t0-0.txt").read_text() == "a':b,c;d[e]"
     assert args[-1] == "s.mp4" and "-an" in args
 
