@@ -102,6 +102,14 @@ export const savePipelineSettings = (settings: PipelineSettings) =>
 export const suggestPython = (shortsRoot: string) =>
   invoke<string | null>("suggest_python", { shortsRoot });
 export const pipelineHealth = () => invoke<PipelineHealth>("pipeline_health");
+/** Takeforge's own media environment (TF-00097): its Python when installed, and the base Python found. */
+export interface MediaEnv {
+  python: string | null;
+  base: string | null;
+}
+export const mediaEnvStatus = () => invoke<MediaEnv>("media_env_status");
+/** Make the environment and install the media libraries; progress comes as `media-setup` events. */
+export const mediaEnvInstall = () => invoke<string>("media_env_install");
 
 /** Mirrors `Step` in `src-tauri/src/jobs.rs`, in flow order. */
 export type JobStep = "scenario" | "quality" | "narration" | "clips" | "assemble" | "done";
