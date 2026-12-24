@@ -34,6 +34,9 @@ import {
   suggestPython,
   type PipelineHealth,
   type PipelineSettings as Paths,
+  type UpdateInfo,
+  updateCheck,
+  updateInstall,
 } from "@/lib/ipc";
 
 interface Props {
@@ -169,7 +172,74 @@ function WritingHelper() {
   );
 }
 
-type Page = "engine" | "roles" | "models" | "keys" | "templates";
+/** Check the release feed for a newer signed build and install it (TF-00125). */
+function Updates() {
+  const [version, setVersion] = useState<string | null>(null);
+  const [found, setFound] = useState<UpdateInfo | null | undefined>(undefined);
+  const [busy, setBusy] = useState<"check" | "install" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    appInfo()
+      .then((i) => setVersion(i.version))
+      .catch(() => setVersion(null));
+  }, []);
+
+  async function run(what: "check" | "install") {
+    setBusy(what);
+    setError(null);
+    try {
+      if (what === "check") setFound(await updateCheck());
+      else await updateInstall();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  let text = "Look for a newer version of Takeforge.";
+  if (found === null) text = "You have the newest version.";
+  if (found) text = `Version ${found.version} is available. Takeforge restarts after installing it.`;
+
+  return (
+    <Frame>
+      <Frame.Header>
+        <Frame.Title>Takeforge {version ?? ""}</Frame.Title>
+      </Frame.Header>
+      <Frame.Panel>
+        <Frame.Row>
+          <Frame.Content className="whitespace-normal">
+            <Frame.Description>{text}</Frame.Description>
+            {found?.notes && <p className="mt-2 whitespace-pre-wrap text-sm">{found.notes}</p>}
+          </Frame.Content>
+          <Frame.Actions>
+            {found ? (
+              <Button size="sm" disabled={busy !== null} onClick={() => run("install")}>
+                {busy === "install" ? <Spinner className="size-4" /> : null}
+                {busy === "install" ? "Installing…" : "Install and restart"}
+              </Button>
+            ) : (
+              <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => run("check")}>
+                {busy === "check" ? <Spinner className="size-4" /> : <RefreshCwIcon className="size-4" />}
+                Check for updates
+              </Button>
+            )}
+          </Frame.Actions>
+        </Frame.Row>
+        {error && (
+          <Frame.Row>
+            <Frame.Content className="whitespace-normal">
+              <ErrorText>{error}</ErrorText>
+            </Frame.Content>
+          </Frame.Row>
+        )}
+      </Frame.Panel>
+    </Frame>
+  );
+}
+
+type Page = "engine" | "roles" | "models" | "keys" | "templates" | "updates";
 
 const PAGES: { id: Page; label: string }[] = [
   { id: "engine", label: "Video engine" },
@@ -177,6 +247,7 @@ const PAGES: { id: Page; label: string }[] = [
   { id: "models", label: "Connected models" },
   { id: "keys", label: "API keys" },
   { id: "templates", label: "Prompt templates" },
+  { id: "updates", label: "Updates" },
 ];
 
 export function Settings({ onPathsChanged }: Props) {
@@ -323,6 +394,12 @@ export function Settings({ onPathsChanged }: Props) {
             <h1 className="text-2xl font-semibold tracking-tight">Prompt templates</h1>
             <WritingHelper />
             <Templates />
+          </>
+        )}
+        {page === "updates" && (
+          <>
+            <h1 className="text-2xl font-semibold tracking-tight">Updates</h1>
+            <Updates />
           </>
         )}
         {page === "engine" && (

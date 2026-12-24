@@ -25,6 +25,7 @@ mod permission;
 mod settings;
 #[cfg(feature = "personal-cli")]
 mod tools;
+mod updater;
 mod usage;
 mod worker;
 mod write;
@@ -74,6 +75,7 @@ fn main() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // One process-wide heavy-job lock shared by every command (PERFORMANCE.md rule 2).
         .manage(HeavyJobLock::new())
         .manage(write::WriteRuns::default())
@@ -110,6 +112,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+            updater::update_check,
+            updater::update_install,
             keys::key_status,
             keys::key_set,
             keys::key_remove,

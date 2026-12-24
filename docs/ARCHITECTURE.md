@@ -17,7 +17,7 @@ Goals (in priority order)
 2. **Few tokens per piece** — the LLM writes only what needs judgement; code expands the rest.
 3. **Low CPU/RAM, fast UI** — native-ish shell, heavy work in on-demand workers, one heavy job at a time.
 4. **Use what the user already has** — local models, their own API keys, a manual hand-off mode,
-   and (personal builds) their own signed-in Claude Code / Codex CLI (see §4 and ADR-0008).
+   and their own signed-in Claude Code / Codex CLI (see §4 and ADR-0008).
 5. ~~**MCP** — users add MCP servers~~ — dropped 2026-12-24 (ADR-0013): models are used through the CLIs, which bring their own tools.
 6. **No terminal, ever, for making a video** — every step is a screen or button with progress;
    setup is an in-app wizard (ADR-0006, [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md)).
@@ -99,10 +99,10 @@ Therefore the app ships **four ways to use a model** (route 4 added by ADR-0008,
    the answer back; the app validates it against the schema and continues. 100% within terms,
    zero API cost. This is how today's Veo flow already works (one new chat per scene).
 
-4. **CLI session (personal builds only)** — Takeforge starts the user's own unmodified `claude`
+4. **CLI session** — Takeforge starts the user's own unmodified `claude`
    (Claude Code), `codex` or `agy` (Antigravity) CLI in its documented non-interactive mode and renders the conversation
    in its UI; the user signs in through the CLI's own login. Takeforge never touches the CLI's
-   credentials. Behind a Cargo feature that is off in any build given to other people. Guardrails
+   credentials. Behind the `personal-cli` Cargo feature, on in public releases too (ADR-0014). Guardrails
    and the research behind it: ADR-0008.
 
 **Not shipped:** reading, copying or proxying subscription tokens, cookie/session reuse, offering
@@ -210,7 +210,7 @@ just another adapter whose `complete()` waits for a human paste.
 - **Signing**: macOS needs an Apple Developer ID ($99/yr) for notarization to avoid Gatekeeper
   warnings; Windows code signing optional (SmartScreen warns otherwise). Dev builds work unsigned.
   Only needed when distributing to others.
-- **Auto-update**: `tauri-plugin-updater` with signed update manifests.
+- **Auto-update**: `tauri-plugin-updater` with signed update manifests from GitHub Releases (Settings → Updates; ADR-0014).
 - **Licences**: every bundled/fetched component must allow commercial use; a `THIRD_PARTY.md` and a
   licence check in CI. Veo/Gemini output terms remain the user's responsibility (UI reminder).
 

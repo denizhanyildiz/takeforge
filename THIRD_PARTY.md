@@ -7,6 +7,8 @@ Every component must allow commercial use. Add a row in the same PR that introdu
 | Tauri 2 (+ @tauri-apps/api in the UI) | desktop shell | MIT / Apache-2.0 | compiled in |
 | http-range (via Tauri `protocol-asset`) | serving local videos to the player | MIT | compiled in |
 | tauri-plugin-dialog, @tauri-apps/plugin-dialog | native folder/file pickers | MIT / Apache-2.0 | compiled in |
+| tauri-plugin-updater (+ minisign-verify, zip, tar, osakit) | in-app updates from GitHub Releases (TF-00125) | MIT / Apache-2.0 | compiled in |
+| tauri-apps/tauri-action (GitHub Action) | building and uploading release installers | MIT / Apache-2.0 | CI only, not shipped |
 | React 19, React DOM, Vite | UI | MIT | compiled in |
 | Tailwind CSS v4, tw-animate-css, shadcn (CSS), cn, tailwind-variants | UI styling | MIT | compiled in |
 | PanelUI web components (copied source in `src/components/panelui/`) and its agent skill (`.claude/skills/panelui-web/`) | UI components | MIT (© 2026 Khalid Abdi) | compiled in / repo docs |
