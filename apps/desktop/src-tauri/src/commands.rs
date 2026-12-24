@@ -534,6 +534,7 @@ pub async fn delete_job(
     job: PathBuf,
     forget_topic: bool,
 ) -> Result<Option<String>, String> {
+    #[cfg(feature = "personal-cli")]
     use tauri::Manager;
     if lock.is_busy() {
         return Err("A long job is running. Wait for it to finish, then try again.".into());
