@@ -53,7 +53,7 @@ automatic browser driving of Gemini/ChatGPT (rejected: token cost + provider ter
 |---|---|---|
 | Shell + core | **Rust** (Tauri 2) | Small binary (~10–15 MB), system WebView (WebKit on Mac, WebView2 on Windows), low idle RAM vs Electron (~200 MB+). Native keychain, sidecar processes, updater, signed bundles. |
 | UI | **React 19 + TS, Tailwind v4, PanelUI web** | One accessible component library for every screen (ADR-0009); screens lazy-loaded. |
-| Provider adapters, MCP host, caching | **Rust** | All network I/O in one async runtime (tokio + reqwest); official Rust MCP SDK `rmcp`. No Python needed just to chat. |
+| Provider adapters, caching | **Rust** | All network I/O in one async runtime (tokio + reqwest). No Python needed just to chat. |
 | Media/ML workers | **Python 3.12** | Kokoro, Whisper, existing `shorts` code. Only spawned when a media step runs. |
 | Heavy native tools | FFmpeg binary | Downloaded on first run (see §8 licensing). |
 | Prompt packs | Markdown + TOML + JSON Schema | Rules are data, diff-able in Git, versioned, testable. |
@@ -72,7 +72,7 @@ Platform-specific worker backends (same JSON-RPC interface):
   `topic → dup-check → draft → verify → review → casting → expand(brief) → [hand-off: video clips]
    → tts → fit/assemble → subtitles → mix → thumbnails → metadata → human review`.
 - **Step kinds**: `llm` (model + pack template + output schema), `code` (deterministic Rust/Python),
-  `human` (approval / casting / clip import), `mcp` (tool call).
+  `human` (approval / casting / clip import).
 - **Role routing** — each `llm` step names a *role* (`drafter`, `reviewer`, `verifier`), and the
   project maps roles to models: e.g. drafter = local Qwen3-8B, reviewer = Claude Sonnet (API key),
   or the reverse, or reviewer = "manual hand-off".

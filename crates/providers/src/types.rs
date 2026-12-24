@@ -36,7 +36,7 @@ pub struct Message {
     pub content: String,
 }
 
-/// A tool the model may call (bridged from MCP by `takeforge-mcp-host`).
+/// A tool the model may call.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ToolSpec {
     /// Unique tool name, namespaced as `server__tool`.

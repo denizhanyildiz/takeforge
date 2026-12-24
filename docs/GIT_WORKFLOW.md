@@ -60,7 +60,7 @@ irreversible actions outside the repository, force-pushes or history rewrites, a
 ## Commits
 [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary` in the
 imperative, ≤ 72 chars, body explains *why*. Add a `Refs: TF-NNNNN` trailer. Scopes = crate/package names (`core`, `providers`,
-`mcp-host`, `packs`, `store`, `desktop`, `worker`, `ci`, `docs`). Small, single-purpose commits.
+`packs`, `store`, `desktop`, `worker`, `ci`, `docs`). Small, single-purpose commits.
 
 ## Branch protection
 `scripts/protect-branches.sh` applies the rules above with the GitHub API.
