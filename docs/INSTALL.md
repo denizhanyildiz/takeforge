@@ -1,0 +1,21 @@
+# Installing Takeforge from the .dmg (unsigned test builds)
+
+Until Takeforge is signed with an Apple Developer ID (paid, ARCHITECTURE §8), the `.dmg` is an
+unsigned test build. These are the steps a tester follows, all in macOS's own windows.
+
+1. Open `Takeforge_<version>_aarch64.dmg` and drag **Takeforge** onto **Applications**.
+2. The first time, macOS says it cannot check the app. Open **System Settings → Privacy &
+   Security**, scroll to the message about Takeforge and press **Open Anyway**, then **Open**.
+3. Takeforge asks for its Documents folder (where `Takeforge/` or an existing engine folder
+   lives): press **Allow**. Until you answer, the Library keeps loading.
+4. In Takeforge: **Settings → Video engine → Create a Takeforge folder** (or choose an existing
+   one), then **Install media tools**. It downloads Python (if the Mac has none), FFmpeg (if none
+   can burn subtitles) and the media libraries — about 1 GB, a few minutes.
+
+## Building the .dmg (developers)
+
+`CI=true npm --prefix apps/desktop run tauri -- build --bundles dmg` writes
+`target/release/bundle/dmg/`. `CI=true` skips the Finder window-layout step, which needs Finder
+automation permission and otherwise times out. The worker package and the pack are bundled as
+app resources (`bundle.resources`, TF-00119); the app falls back to the repository's copies when
+run with `tauri dev`.
