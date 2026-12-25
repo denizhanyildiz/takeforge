@@ -1,9 +1,9 @@
 # Backlog
 
-**Next free TF number: TF-00135** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00136** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
-**Resume here (2026-12-22):** TF-00052–00069 and TF-00075–00084 are merged (M2 accepted 2026-12-23) on `release` (see PROGRESS). Next: TF-00085 (Gemini inside Takeforge, prototype first) and TF-00086; earlier next item was **TF-00069** (M2 acceptance: one real Short; needs the user's own-plan CLI signed in, no API keys). **TF-00074** (live API-key checks) is parked: the user has no API keys and the app targets personal accounts. Not yet tried against a real model or in the real window: Settings → Models, "Write the scenario", the CLI route (TF-00065, 00067, 00076). Known gaps: reviewer edits have no accept/drop diff yet; the brief uses estimated narration lengths; no cost cap (only a token cap); the worker still reads the legacy `shorts` modules for media steps until M3.
+**Resume here (2026-12-25):** M1, M2, M3, M5 (free parts) and M6 are done and tester-passed on `release`; M4 was removed (ADR-0013). v0.1.1 is published and `main` points at it (TF-00134). Branch rulesets: `main` and `release` block deletion and force pushes; `release` also requires a PR (squash only, 0 approvals). No open PRs or `[release]` bugs. Open, needs the user: a real download/install of v0.1.1 (Open Anyway / SmartScreen) and the first in-app update; live runs of the Codex CLI route (not installed here). Candidate next items (none started): Open note 8 below (Documents access message); cost cap per run (`core/src/project.rs` shortcut); accept/drop diff for reviewer edits; the other `shortcut:` comments in the code.
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
 Steps refer to [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md); product shape and model routes to [ADR-0008](adr/0008-chat-first-studio-and-cli-sessions.md).
@@ -273,7 +273,7 @@ Open questions for the user are listed with the ADR (TF-00052): which cloud mode
 | TF-00119 | `desktop`: worker and pack as app resources; unsigned .dmg build; docs/INSTALL.md first-run steps. | Built and opened. |
 | TF-00123 | `ci`: repo is public, so Linux, macOS and Windows run on every PR. | Windows green. |
 | TF-00125 | `desktop`: updater (Settings → Updates) from GitHub Releases; tag-driven release workflow with draft releases; public builds keep the CLI route (ADR-0014). | Signed bundle verified locally. |
-| later | Signing (paid); first published release (user publishes the draft). | — |
+| done | First published releases v0.1.0 and v0.1.1 (TF-00129, TF-00133); paid signing declined by the user (ad-hoc signing, TF-00130). | — |
 
 ## CLI parity
 | TF | Scope | Acceptance |
