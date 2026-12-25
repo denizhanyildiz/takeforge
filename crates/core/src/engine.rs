@@ -331,6 +331,7 @@ impl TextEngine {
             version.clone(),
             self.caps,
             self.project.tokens_per_run(),
+            self.project.pricing(),
         )
         .await?;
         let route = |role| {

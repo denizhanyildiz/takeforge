@@ -63,6 +63,15 @@ export interface ProjectView {
   reviewer: RouteChoice | null;
   verifier: RouteChoice;
   tokensPerRun: number;
+  /** Most a run may cost, in millionths of a US dollar; null = no cost limit. */
+  costCapMicroUsd: number | null;
+  prices: ModelPrice[];
+}
+
+/** Mirrors `PriceDto`: millionths of a US dollar per million tokens. */
+export interface ModelPrice extends RouteChoice {
+  input: number;
+  output: number;
 }
 
 /** One thing a role can be set to. `available` false = shown but not choosable, with `note` why. */
@@ -91,7 +100,7 @@ export const modelsTest = (provider: string, model: string) =>
 
 export interface UsageView {
   models: { provider: string; model: string; tokens: number; calls: number; costUsd: number | null }[];
-  runs: { run: string; tokens: number; cacheHits: number; at: number }[];
+  runs: { run: string; tokens: number; cacheHits: number; costUsd: number | null; at: number }[];
 }
 export const usageGet = () => invoke<UsageView>("usage_get");
 

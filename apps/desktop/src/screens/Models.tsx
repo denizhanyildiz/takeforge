@@ -1,6 +1,7 @@
 /**
  * Settings → Models (TF-00065, prototype approved by the user). Who does each job when a Short is
- * written, when the reviewer runs, the token limit per run, and the channel's look. Choices are
+ * written, when the reviewer runs, the token and cost limits per run with the prices the user
+ * enters for paid models (TF-00148; ADR-0011 never guesses a price), and the channel's look. Choices are
  * kept in `project.toml` by Rust and take effect on the next run, so nothing restarts.
  *
  * Models are listed and tested only when the page opens or "Test" is pressed, never on a timer.
@@ -19,6 +20,7 @@ import {
   modelsGet,
   modelsSave,
   modelsTest,
+  type ModelPrice,
   type ModelsView,
   type ProjectView,
   type RouteChoice,
@@ -55,6 +57,59 @@ const VOICES = [
   { value: "af_bella", label: "Bella (female)" },
   { value: "am_michael", label: "Michael (male)" },
 ];
+
+/** Providers billed per token; the only ones a price can be entered for. */
+const PRICED = ["anthropic", "openai", "gemini"];
+
+/** Dollars typed by the user → millionths; "" → null, anything else unreadable → NaN. */
+const toMicro = (text: string) => (text.trim() === "" ? null : Math.round(Number(text) * 1_000_000));
+const toText = (micro: number | null | undefined) => (micro == null ? "" : String(micro / 1_000_000));
+const valid = (micro: number | null): micro is number => micro !== null && Number.isFinite(micro) && micro >= 0;
+
+/** One paid model's prices. Both are needed before the price is kept; the fields keep what was
+ * typed (the screen remounts them after Save and Discard). */
+function PriceRow({
+  route,
+  price,
+  onChange,
+}: {
+  route: RouteChoice;
+  price: ModelPrice | undefined;
+  onChange: (p: ModelPrice | null, problem: boolean) => void;
+}) {
+  const [text, setText] = useState({ input: toText(price?.input), output: toText(price?.output) });
+  const set = (side: "input" | "output", value: string) => {
+    const next = { ...text, [side]: value };
+    setText(next);
+    const a = toMicro(next.input);
+    const b = toMicro(next.output);
+    if (a === null && b === null) onChange(null, false);
+    else if (valid(a) && valid(b)) onChange({ ...route, input: a, output: b }, false);
+    else onChange(null, true);
+  };
+  const name = route.model || "default model";
+  return (
+    <Frame.Row className="flex-wrap">
+      <Frame.Content className="min-w-48 flex-1 whitespace-normal">
+        <Frame.Title>{name}</Frame.Title>
+        <Frame.Description className={WRAP}>{route.provider} · US$ per million tokens, input and output</Frame.Description>
+      </Frame.Content>
+      <Frame.Actions>
+        {(["input", "output"] as const).map((side) => (
+          <Input
+            key={side}
+            inputMode="decimal"
+            aria-label={`${side === "input" ? "Input" : "Output"} price for ${name}`}
+            placeholder={side}
+            className="w-28 text-right"
+            value={text[side]}
+            onChange={(e) => set(side, e.target.value)}
+          />
+        ))}
+      </Frame.Actions>
+    </Frame.Row>
+  );
+}
 
 /** The choices for one role; a saved route that is not on the list stays visible as unavailable. */
 function itemsFor(options: RouteOption[], current: RouteChoice | null, withNone: boolean) {
@@ -160,6 +215,10 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   const [usage, setUsage] = useState<UsageView | null>(null);
+  // Fields that hold text the user typed but that is not a valid amount yet (blocks Save).
+  const [problems, setProblems] = useState<Set<string>>(new Set());
+  // Bumped after Save and Discard so the money fields show the saved values again.
+  const [epoch, setEpoch] = useState(0);
 
   useEffect(() => {
     usageGet().then(setUsage).catch(() => setUsage(null));
@@ -195,7 +254,14 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
     );
   }
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || problems.size > 0;
+  const problem = (field: string, bad: boolean) =>
+    setProblems((now) => {
+      const next = new Set(now);
+      if (bad) next.add(field);
+      else next.delete(field);
+      return next;
+    });
   const change = (patch: Partial<ProjectView>) => {
     setDraft({ ...draft, ...patch });
     setJustSaved(false);
@@ -223,6 +289,7 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
       setSaved(next);
       setDraft(next);
       setJustSaved(true);
+      setEpoch((e) => e + 1);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -234,6 +301,24 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
   const setText = draft.set || view.defaultSet;
   const voice = draft.voice || "af_bella";
   const row = (role: Role) => ({ role, test: tests[role], options: view.options });
+  // Each paid model in use once, in role order.
+  const paid = [draft.drafter, draft.reviewer, draft.verifier].filter(
+    (r, i, all): r is RouteChoice =>
+      !!r && PRICED.includes(r.provider) && all.findIndex((o) => o && routeKey(o) === routeKey(r)) === i,
+  );
+  const priceOf = (r: RouteChoice) => draft.prices.find((p) => routeKey(p) === routeKey(r));
+  const setPrice = (r: RouteChoice, p: ModelPrice | null, bad: boolean) => {
+    change({ prices: [...draft.prices.filter((o) => routeKey(o) !== routeKey(r)), ...(p ? [p] : [])] });
+    problem(routeKey(r), bad);
+  };
+  const setCap = (text: string) => {
+    const micro = toMicro(text);
+    const ok = micro === null || (valid(micro) && micro > 0);
+    if (ok) change({ costCapMicroUsd: micro });
+    problem("cap", !ok);
+  };
+  const capped = draft.costCapMicroUsd !== null;
+  const unpriced = paid.filter((r) => !priceOf(r)).map((r) => r.model || r.provider);
 
   return (
     <>
@@ -342,6 +427,40 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
               />
             </Frame.Actions>
           </Frame.Row>
+          <Frame.Row>
+            <Frame.Content className="whitespace-normal">
+              <Frame.Title>Cost per run</Frame.Title>
+              <Frame.Description className={WRAP}>
+                In US dollars; leave empty for no cost limit. Counted from the prices below, so a model without a price,
+                your own plan and local models are not counted.
+              </Frame.Description>
+            </Frame.Content>
+            <Frame.Actions>
+              <Input
+                key={epoch}
+                inputMode="decimal"
+                aria-label="Cost per run in US dollars"
+                placeholder="no limit"
+                className="w-32 text-right"
+                defaultValue={toText(draft.costCapMicroUsd)}
+                onChange={(e) => setCap(e.target.value)}
+              />
+            </Frame.Actions>
+          </Frame.Row>
+          {paid.map((r) => (
+            <PriceRow key={`${routeKey(r)}|${epoch}`} route={r} price={priceOf(r)} onChange={(p, bad) => setPrice(r, p, bad)} />
+          ))}
+          {paid.length > 0 && (
+            <Frame.Row role="status">
+              <Frame.Content className="whitespace-normal">
+                <Frame.Description className={`${WRAP} ${capped && unpriced.length ? "text-warning" : ""}`}>
+                  {capped && unpriced.length
+                    ? `No price for ${unpriced.join(", ")}, so the cost limit does not count it. Copy the prices from the provider's price page.`
+                    : "Copy the prices from the provider's price page. Takeforge never guesses a price."}
+                </Frame.Description>
+              </Frame.Content>
+            </Frame.Row>
+          )}
         </Frame.Panel>
       </Frame>
 
@@ -384,7 +503,10 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
                     </Frame.Description>
                   </Frame.Content>
                   <Frame.Actions>
-                    <span className="text-sm tabular-nums">{r.tokens.toLocaleString()} tokens</span>
+                    <span className="text-sm tabular-nums">
+                      {r.tokens.toLocaleString()} tokens
+                      {r.costUsd !== null ? ` · $${r.costUsd.toFixed(4)}` : ""}
+                    </span>
                   </Frame.Actions>
                 </Frame.Row>
               ))}
@@ -470,6 +592,8 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
         >
           {error ? (
             <ErrorText>{error}</ErrorText>
+          ) : problems.size > 0 ? (
+            <ErrorText>Enter amounts as dollars, e.g. 3 or 0.25, and both prices of a model.</ErrorText>
           ) : dirty ? (
             "You have unsaved changes."
           ) : justSaved ? (
@@ -478,10 +602,10 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
             "Nothing changed."
           )}
         </span>
-        <Button variant="outline" disabled={!dirty || saving} onClick={() => (setDraft(saved), setJustSaved(false), setError(null))}>
+        <Button variant="outline" disabled={!dirty || saving} onClick={() => (setDraft(saved), setJustSaved(false), setError(null), setProblems(new Set()), setEpoch((e) => e + 1))}>
           Discard changes
         </Button>
-        <Button disabled={!dirty} loading={saving} onClick={save}>
+        <Button disabled={!dirty || problems.size > 0} loading={saving} onClick={save}>
           Save
         </Button>
       </div>

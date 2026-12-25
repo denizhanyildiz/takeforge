@@ -14,5 +14,5 @@ pub mod scheduler;
 pub use budget::{BudgetExceeded, TokenBudget};
 pub use engine::{EngineError, ProviderSet, RunRequest, TextEngine, Written};
 pub use metered::{Metered, StepError};
-pub use project::{Project, ProjectError, ReviewPolicy, Role, Route};
+pub use project::{Price, Pricing, Project, ProjectError, ReviewPolicy, Role, Route};
 pub use scheduler::{HeavyJobGuard, HeavyJobKind, HeavyJobLock};

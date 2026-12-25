@@ -28,6 +28,8 @@ pub struct RunUseDto {
     run: String,
     tokens: u64,
     cache_hits: u64,
+    /// Known cost; `None` when no model of the run has a price.
+    cost_usd: Option<f64>,
     at: i64,
 }
 
@@ -81,6 +83,7 @@ pub async fn usage_get(app: tauri::AppHandle) -> Result<UsageView, String> {
                 run: r.run_id,
                 tokens: r.tokens,
                 cache_hits: r.cache_hits,
+                cost_usd: dollars(r.cost_micro_usd),
                 at: r.last_at,
             })
             .collect(),

@@ -7,6 +7,7 @@
 //! **Invariant:** a missing or empty file is valid: local drafter, no reviewer, hand-off verifier.
 
 use serde::{Deserialize, Serialize};
+use takeforge_providers::Usage;
 use thiserror::Error;
 
 /// What a model step is for. Steps ask for a role; the project says who plays it.
@@ -81,12 +82,62 @@ fn manual_verifier() -> Route {
 struct Budget {
     #[serde(default = "default_tokens")]
     tokens_per_run: u64,
+    /// Most a run may cost, in millionths of a US dollar; `None` = no cost limit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cost_cap_micro_usd: Option<u64>,
+}
+
+/// What one model costs, as the user entered it from the provider's price page (ADR-0011 never
+/// guesses a price). Amounts are millionths of a US dollar per million tokens.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Price {
+    /// Provider id, as in [`Route::provider`].
+    pub provider: String,
+    /// Model id, as in [`Route::model`].
+    pub model: String,
+    /// Per million input tokens.
+    pub input: u64,
+    /// Per million output tokens.
+    pub output: u64,
+}
+
+impl Price {
+    /// What a call with `usage` cost, in millionths of a US dollar, rounded up.
+    // shortcut: cached and cache-write input tokens are charged at the plain input price (cached is
+    // cheaper, cache writes dearer at Anthropic); add their own prices if users ask.
+    pub fn cost(&self, usage: &Usage) -> u64 {
+        let input = u128::from(usage.input_tokens)
+            + u128::from(usage.cached_input_tokens)
+            + u128::from(usage.cache_write_tokens);
+        let total = input * u128::from(self.input)
+            + u128::from(usage.output_tokens) * u128::from(self.output);
+        u64::try_from(total.div_ceil(1_000_000)).unwrap_or(u64::MAX)
+    }
+}
+
+/// The money side of a run: the limit and the prices the user entered.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Pricing {
+    /// Most a run may cost, in millionths of a US dollar; `None` = no cost limit.
+    pub cap: Option<u64>,
+    /// Known prices; a model without one has an unknown cost and is not held to the limit.
+    pub prices: Vec<Price>,
+}
+
+impl Pricing {
+    /// The price of `model` at `provider`, if the user entered one.
+    pub fn price(&self, provider: &str, model: &str) -> Option<&Price> {
+        self.prices
+            .iter()
+            .find(|p| p.provider == provider && p.model == model)
+    }
 }
 
 impl Default for Budget {
     fn default() -> Self {
         Self {
             tokens_per_run: default_tokens(),
+            cost_cap_micro_usd: None,
         }
     }
 }
@@ -96,8 +147,6 @@ fn default_tokens() -> u64 {
 }
 
 /// One channel's settings.
-// shortcut: no cost cap per run yet (ADR-0011 §1 lists one); tokens are the only budget until the
-// price table exists. Add `cost_cap_usd` with the ledger's cost column.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Project {
     /// Channel name shown in the app.
@@ -122,6 +171,9 @@ pub struct Project {
     roles: Roles,
     #[serde(default)]
     budget: Budget,
+    /// Prices the user entered, one per provider and model.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    prices: Vec<Price>,
 }
 
 impl Default for Project {
@@ -135,6 +187,7 @@ impl Default for Project {
             review_policy: ReviewPolicy::default(),
             roles: Roles::default(),
             budget: Budget::default(),
+            prices: Vec::new(),
         }
     }
 }
@@ -191,6 +244,26 @@ impl Project {
     /// Token budget of one run.
     pub fn tokens_per_run(&self) -> u64 {
         self.budget.tokens_per_run
+    }
+
+    /// The cost limit of one run and the known prices.
+    pub fn pricing(&self) -> Pricing {
+        Pricing {
+            cap: self.budget.cost_cap_micro_usd,
+            prices: self.prices.clone(),
+        }
+    }
+
+    /// Set the cost limit (`None` = none) and the prices; a later price for the same provider and
+    /// model replaces an earlier one.
+    pub fn set_pricing(&mut self, pricing: Pricing) {
+        self.budget.cost_cap_micro_usd = pricing.cap;
+        let mut prices: Vec<Price> = Vec::new();
+        for price in pricing.prices {
+            prices.retain(|p| !(p.provider == price.provider && p.model == price.model));
+            prices.push(price);
+        }
+        self.prices = prices;
     }
 }
 
@@ -255,6 +328,45 @@ mod tests {
         p.set_route(Role::Reviewer, None);
         assert!(!p.to_toml().unwrap().contains("reviewer"));
         assert_eq!(Project::from_toml(&p.to_toml().unwrap()).unwrap(), p);
+    }
+
+    #[test]
+    fn prices_and_the_cost_limit_survive_the_file_and_cost_is_rounded_up() {
+        let mut p = Project::default();
+        let price = |input, output| Price {
+            provider: "anthropic".into(),
+            model: "m".into(),
+            input,
+            output,
+        };
+        p.set_pricing(Pricing {
+            cap: Some(500_000),
+            prices: vec![price(1, 1), price(3_000_000, 15_000_000)],
+        });
+        let back = Project::from_toml(&p.to_toml().unwrap()).unwrap();
+        assert_eq!(back, p);
+        let pricing = back.pricing();
+        assert_eq!(pricing.cap, Some(500_000));
+        let known = pricing.price("anthropic", "m").unwrap();
+        assert_eq!(known.input, 3_000_000);
+        assert!(pricing.price("anthropic", "other").is_none());
+        // 1,000 input at $3/M + 100 output at $15/M = $0.0045 = 4,500 millionths.
+        let usage = Usage {
+            input_tokens: 600,
+            cached_input_tokens: 400,
+            output_tokens: 100,
+            ..Usage::default()
+        };
+        assert_eq!(known.cost(&usage), 4_500);
+        // A part of a millionth is rounded up, never down to free.
+        let tiny = Usage {
+            input_tokens: 1,
+            ..Usage::default()
+        };
+        assert_eq!(known.cost(&tiny), 3);
+        assert_eq!(price(1, 1).cost(&tiny), 1);
+        // No limit and no prices: nothing written to the file.
+        assert!(!Project::default().to_toml().unwrap().contains("price"));
     }
 
     #[test]
