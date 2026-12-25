@@ -19,6 +19,7 @@ from takeforge_worker.shorts_bridge import (
     BridgeError,
     ShortsBridge,
     _action_first,
+    plain_path,
 )
 
 PRODUCED = [
@@ -1467,3 +1468,22 @@ def test_carousel_replaces_slides_only_when_every_slide_drew(fake_bridge, monkey
         "slide-03.png",
     ]
     assert sorted(p.name for p in out.iterdir()) == ["slide-01.png", "slide-02.png", "slide-03.png"]
+
+
+@pytest.mark.parametrize(
+    ("given", "plain"),
+    [
+        ("\\\\?\\C:\\Users\\me\\output\\job", "C:\\Users\\me\\output\\job"),
+        ("\\\\?\\UNC\\host\\share\\output\\job", "\\\\host\\share\\output\\job"),
+        ("C:\\Users\\me\\output\\job", "C:\\Users\\me\\output\\job"),
+        ("/Users/me/output/job", "/Users/me/output/job"),
+    ],
+)
+def test_windows_extended_paths_lose_their_prefix(given, plain):
+    assert plain_path(given) == plain
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the prefix exists only on Windows")
+def test_a_canonical_windows_path_from_the_app_is_accepted(fake_bridge):
+    bridge, job = fake_bridge
+    assert bridge._job({"job": "\\\\?\\" + str(job.resolve())}) == job.resolve()

@@ -344,6 +344,15 @@ def wav_peaks(path: Path, count: int) -> tuple[list[float], float]:
     return [round(p / loudest, 3) for p in peaks], frames / rate
 
 
+def plain_path(path: str) -> str:
+    r"""``path`` without the Windows extended-length prefix. Rust's ``canonicalize`` gives
+    ``\\?\C:\...`` (or ``\\?\UNC\host\share\...``), which ``Path.resolve`` keeps, so such a
+    path would never equal the plain folder it names."""
+    if path.startswith("\\\\?\\UNC\\"):
+        return "\\\\" + path[len("\\\\?\\UNC\\") :]
+    return path.removeprefix("\\\\?\\")
+
+
 class ShortsBridge:
     """Registers ``shorts.*`` methods on a :class:`Server` for one legacy checkout."""
 
@@ -401,7 +410,7 @@ class ShortsBridge:
         return value
 
     def _job(self, params: dict[str, Any]) -> Path:
-        job = Path(str(self._require(params, "job"))).expanduser()
+        job = Path(plain_path(str(self._require(params, "job")))).expanduser()
         # The same rule as the app's `jobs::job_dir`: only a folder directly inside `output/`.
         if job.resolve().parent != (self.root / "output").resolve():
             raise BridgeError(
