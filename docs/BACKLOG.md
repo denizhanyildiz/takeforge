@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00141** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00142** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 **Resume here (2026-12-25):** M1, M2, M3, M5 (free parts) and M6 are done and tester-passed on `release`; M4 was removed (ADR-0013). v0.1.1 is published and `main` points at it (TF-00134). Branch rulesets: `main` and `release` block deletion and force pushes; `release` also requires a PR (squash only, 0 approvals). No open PRs or `[release]` bugs. Open, needs the user: a real download/install of v0.1.1 (Open Anyway / SmartScreen) and the first in-app update; live runs of the Codex CLI route (not installed here). Candidate next items (none started): Open note 8 below (Documents access message); cost cap per run (`core/src/project.rs` shortcut); accept/drop diff for reviewer edits; the other `shortcut:` comments in the code.
@@ -199,20 +199,26 @@ cast answer).
 7. Done: `list_jobs` sorts newest first (covered by `lists_newest_first_and_skips_non_jobs`).
 
 ### Open notes from TF-00014
-8. On a Finder launch macOS asks for access to the Documents folder; until it is answered the
+8. Done (TF-00141): On a Finder launch macOS asks for access to the Documents folder; until it is answered the
    library spins, and if it is denied the library looks empty. Show a clear "Allow access" message.
+   The spinner now says to answer the question; a refusal shows a message with Open Privacy settings.
 
 ### Tester notes from the TF-00014 release (non-blocking)
 9. `commands::allow_output` only adds to the asset scope: after the engine folder changes in
    Settings, the old `output/` stays readable until restart; its error is also dropped (`let _`).
    Use `forbid_directory` on the old root (or rebuild the scope) and log the failure.
+   Closed without change (TF-00141): Tauri's asset scope has no way to undo a forbid, so switching
+   back to the old folder would hide its pictures until a restart: worse than the old folder (the
+   user's own, read-only) staying readable until then.
 10. `reveal` on Windows passes a canonicalised `\\?\C:\...` path to `explorer /select,`, which may
     not select the file. Strip the verbatim prefix (e.g. `dunce`) and test on Windows. The button
     says "Show in Finder" on every OS.
+    Done (TF-00141): `reveal` strips the prefix (no new dependency); the button is named for the OS.
 11. Check that the Tauri asset scope refuses a symlink inside `output/` that points outside it
     (`reveal_target` already does; the asset protocol was not tested with a real webview).
 12. The stage's `Steps` triggers are focusable buttons that do nothing; at ~1000 px wide the labels
     "Scenario" and "Review" run together. Make them non-interactive or navigate.
+    Done earlier: the triggers navigate to reached steps (Studio.tsx `onValueChange`).
 13. `Message` pulls in `citations` and `thinking-orbs` (~2.2k lines) for one placeholder bubble; most
     of the Studio chunk's 40 kB gzip. Fine while lazy; revisit with TF-00015.
 14. `shorts.new_job` allows the same unproduced topic twice in a row (the duplicate check only

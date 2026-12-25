@@ -79,12 +79,16 @@ const THUMBNAILS: [&str; 4] = [
 /// List the jobs of the pipeline at `shorts_root`, newest first.
 ///
 /// A missing or unreadable output folder is an empty list, not an error: a fresh pipeline simply
-/// has no videos yet. Folders whose `scenario.json` cannot be parsed are skipped.
-pub fn list_jobs(shorts_root: &Path) -> Vec<JobSummary> {
+/// has no videos yet. `None` only when the system refuses access (macOS asks before an app may
+/// read the Documents folder), so a refusal never looks like an empty library. Folders whose
+/// `scenario.json` cannot be parsed are skipped.
+pub fn list_jobs(shorts_root: &Path) -> Option<Vec<JobSummary>> {
     let output_dir = shorts_root.join("output");
     let clip_dir = clip_dir_name(shorts_root);
-    let Ok(entries) = std::fs::read_dir(&output_dir) else {
-        return Vec::new();
+    let entries = match std::fs::read_dir(&output_dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => return None,
+        Err(_) => return Some(Vec::new()),
     };
     let mut dirs: Vec<PathBuf> = entries
         .filter_map(Result::ok)
@@ -95,10 +99,12 @@ pub fn list_jobs(shorts_root: &Path) -> Vec<JobSummary> {
     dirs.sort_unstable_by(|a, b| b.file_name().cmp(&a.file_name()));
     // Cap after skipping unreadable scenarios, so broken folders never push real jobs out of
     // the list. `take` stops reading folders once the cap is reached.
-    dirs.iter()
-        .filter_map(|d| summarize(d, &clip_dir))
-        .take(MAX_JOBS)
-        .collect()
+    Some(
+        dirs.iter()
+            .filter_map(|d| summarize(d, &clip_dir))
+            .take(MAX_JOBS)
+            .collect(),
+    )
 }
 
 /// Summarize one job folder; `None` if its scenario cannot be read.
@@ -880,7 +886,11 @@ mod tests {
             job(&root, &format!("20261231-{i:04}_broken"), "{not json");
         }
         job(&root, "20261201-0000_real", WRITTEN);
-        let ids: Vec<String> = list_jobs(&root).into_iter().map(|j| j.id).collect();
+        let ids: Vec<String> = list_jobs(&root)
+            .unwrap()
+            .into_iter()
+            .map(|j| j.id)
+            .collect();
         assert_eq!(ids, ["20261201-0000_real"]);
         let _ = std::fs::remove_dir_all(root);
     }
@@ -892,10 +902,31 @@ mod tests {
         job(&root, "20261205-0000_new", WRITTEN);
         job(&root, "20261203-0000_broken", "{not json");
         std::fs::create_dir_all(root.join("output/not-a-job")).expect("mkdir");
-        let ids: Vec<String> = list_jobs(&root).into_iter().map(|j| j.id).collect();
+        let ids: Vec<String> = list_jobs(&root)
+            .unwrap()
+            .into_iter()
+            .map(|j| j.id)
+            .collect();
         assert_eq!(ids, ["20261205-0000_new", "20261201-0000_old"]);
-        assert!(list_jobs(&root.join("missing")).is_empty());
+        assert_eq!(list_jobs(&root.join("missing")), Some(Vec::new()));
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_the_system_will_not_open_is_not_an_empty_list() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = temp("denied");
+        let output = root.join("output");
+        std::fs::set_permissions(&output, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let listed = list_jobs(&root);
+        // The superuser reads it anyway (some CI containers); there is nothing to check then.
+        let refused = std::fs::read_dir(&output).is_err();
+        std::fs::set_permissions(&output, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        if refused {
+            assert_eq!(listed, None);
+        }
     }
 
     #[test]

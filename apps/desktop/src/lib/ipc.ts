@@ -146,14 +146,27 @@ export interface JobSummary {
 /** Mirrors `JobsList` in `src-tauri/src/commands.rs`. */
 export interface JobsList {
   jobs: JobSummary[];
-  /** Set when no pipeline folder is configured. */
+  /** Set when no pipeline folder is configured, or the folder cannot be read. */
   hint: string | null;
+  /** The system refused to let the app read the videos folder (macOS: Documents access). */
+  denied: boolean;
 }
+
+/** Open System Settings at Privacy & Security → Files and Folders (macOS only). */
+export const openPrivacySettings = () => invoke<void>("open_privacy_settings");
+/** True on a Mac, where the system asks before an app may read the Documents folder. */
+export const IS_MAC = navigator.userAgent.includes("Mac");
 
 /** Jobs in the pipeline's output folder, newest first. Never starts the worker. */
 export const listJobs = () => invoke<JobsList>("list_jobs");
 /** Show a job in Finder / Explorer, with its video selected when it has one. */
 export const revealJob = (job: string) => invoke<void>("reveal_job", { job });
+/** The file manager's own name, for the buttons that call `revealJob`. */
+export const SHOW_IN_FILES = navigator.userAgent.includes("Windows")
+  ? "Show in Explorer"
+  : IS_MAC
+    ? "Show in Finder"
+    : "Show in folder";
 /** What the delete dialog shows: folder size and whether the video's topic is in the topic log. */
 export interface DeleteInfo {
   bytes: number;

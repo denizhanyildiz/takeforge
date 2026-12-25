@@ -51,6 +51,7 @@ import {
   videoServices,
   type Browser,
   revealJob,
+  SHOW_IN_FILES,
   type ClipCard,
   type ClipImported,
   type ClipSegments,
@@ -587,7 +588,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
             onClick={() => revealJob(job).catch((e) => setError(String(e)))}
           >
             <FolderIcon />
-            Show in Finder
+            {SHOW_IN_FILES}
           </Button>
           <Button
             variant="ghost"
