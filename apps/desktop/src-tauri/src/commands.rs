@@ -547,9 +547,10 @@ pub async fn delete_job(
 ) -> Result<Option<String>, String> {
     #[cfg(feature = "personal-cli")]
     use tauri::Manager;
-    if lock.is_busy() {
-        return Err("A long job is running. Wait for it to finish, then try again.".into());
-    }
+    // Held until the folder is gone, so no long job can start writing into it meanwhile.
+    let _permit = lock
+        .try_acquire(HeavyJobKind::MediaAssembly)
+        .ok_or("A long job is running. Wait for it to finish, then try again.")?;
     let root = state.settings.lock().await.shorts_root.clone();
     let (root, target) = root
         .and_then(|r| jobs::delete_target(&r, &job).map(|t| (r, t)))

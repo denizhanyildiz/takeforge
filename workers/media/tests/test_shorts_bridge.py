@@ -50,7 +50,7 @@ def test_bridge_errors_reach_the_ui_verbatim(tmp_path):
     ("method", "params", "expected"),
     [
         ("shorts.check", {}, "Missing 'job'."),
-        ("shorts.add_clip", {"job": "/nonexistent"}, "has no scenario.json"),
+        ("shorts.add_clip", {"job": "/nonexistent"}, "is not in the videos folder"),
     ],
 )
 def test_missing_params_give_plain_errors(tmp_path, method, params, expected):
@@ -139,9 +139,8 @@ def test_check_returns_a_structured_report(tmp_path):
     jobs = sorted((LEGACY / "output").glob("*/scenario.json"))
     if not jobs:
         pytest.skip("no legacy job with a scenario.json")
-    job = tmp_path / "job"
-    job.mkdir()
-    shutil.copy(jobs[0], job / "scenario.json")
+    # `check` only reads, and the worker accepts only jobs of its own `output/`.
+    job = jobs[0].parent
     (check,) = _rpc([{"id": 1, "method": "shorts.check", "params": {"job": str(job)}}])
     report = check["result"]
     assert set(report) == {"ready", "cast", "slop", "realism"}
@@ -328,8 +327,8 @@ def fake_bridge(tmp_path):
     (root / "shorts").mkdir(parents=True)
     for name, text in FAKE_LEGACY.items():
         (root / "shorts" / name).write_text(text)
-    job = tmp_path / "job"
-    job.mkdir()
+    job = root / "output" / "job"
+    job.mkdir(parents=True)
     template = {"topic": "How to poach an egg", "title": "How to ...", "scenes": [{}]}
     (job / "scenario.json").write_text(json.dumps(template))
     saved = {k: v for k, v in sys.modules.items() if k == "shorts" or k.startswith("shorts.")}

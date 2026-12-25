@@ -14,4 +14,4 @@ pub use db::{
     CacheCaps, CacheEntry, LedgerRow, ProviderUse, RunRecord, RunTotals, RunUse, StepRecord, Store,
     StoreError,
 };
-pub use secrets::{KeychainSecretStore, MemorySecretStore, Secret, SecretError, SecretStore};
+pub use secrets::{KeychainSecretStore, MemorySecretStore, SecretError, SecretStore};

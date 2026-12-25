@@ -12,7 +12,7 @@ pub mod project;
 pub mod scheduler;
 
 pub use budget::{BudgetExceeded, TokenBudget};
-pub use engine::{EngineError, Finished, Outcome, ProviderSet, RunRequest, TextEngine};
+pub use engine::{EngineError, ProviderSet, RunRequest, TextEngine};
 pub use metered::{Metered, StepError};
 pub use project::{Project, ProjectError, ReviewPolicy, Role, Route};
 pub use scheduler::{HeavyJobGuard, HeavyJobKind, HeavyJobLock};

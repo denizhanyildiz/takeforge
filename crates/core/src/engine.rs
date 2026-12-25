@@ -1,11 +1,12 @@
-//! The native text pipeline (TF-00064, ADR-0011): topic check → draft → lint → review → verify →
-//! casting → brief, for one run.
+//! The native text pipeline (TF-00064, ADR-0011): topic check → draft → lint → review → verify,
+//! for one run. It ends with a scenario whose cast the user still has to approve.
 //!
-//! **Owns:** step order, role routing to providers, what each step stores, resuming a failed run,
-//! and the pause for the user's cast approval.
+//! **Owns:** step order, role routing to providers, what each step stores, and resuming a failed
+//! run.
 //! **Never:** knows a provider's wire format, writes a rule's wording (rules, schemas, lint and
 //! expanders come from the [`Pack`]), calls a model outside [`Metered`] (so every call is cached,
-//! budgeted and ledgered), or asks the UI anything (it returns [`Outcome::NeedsCast`]).
+//! budgeted and ledgered), or approves a cast: only the user does that, so a
+//! `casting_confirmed` the model wrote is dropped.
 //! **Invariant:** a run resumes at the first step without a stored output for the same inputs.
 //! A changed topic, pack, route or earlier output changes the inputs and so re-runs the step.
 
@@ -14,7 +15,7 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use takeforge_packs::{topics, Clip, Pack, Severity};
+use takeforge_packs::{topics, Pack, Severity};
 use takeforge_providers::{
     manual::validate_schema, ChatRequest, LlmProvider, Message, Role as ChatRole, SystemBlock,
 };
@@ -23,11 +24,6 @@ use thiserror::Error;
 
 use crate::metered::{Metered, StepError};
 use crate::project::{Project, ReviewPolicy, Role};
-
-/// Words a narrator speaks per second; the real length comes from the voice step (M3).
-// shortcut: the brief is written before any audio exists, so scene length is estimated from the
-// word count (about 150 words a minute); replace with measured durations once TTS runs first.
-const WORDS_PER_SECOND: f64 = 2.5;
 
 /// Why a run stopped. Every message is meant to be shown to the user as it is.
 #[derive(Debug, Error)]
@@ -58,9 +54,6 @@ pub enum EngineError {
     /// The accuracy check found problems.
     #[error("The accuracy check found problems: {}", .0.join("; "))]
     Verification(Vec<String>),
-    /// The cast is not ready to approve.
-    #[error("The cast is not ready: {}", .0.join("; "))]
-    Cast(Vec<String>),
 }
 
 /// The providers the app has set up, by id.
@@ -87,36 +80,6 @@ pub struct RunRequest {
     pub topic: String,
     /// The log of topics already made (see `takeforge_packs::topics`).
     pub topics: Vec<Value>,
-}
-
-/// A finished text run.
-#[derive(Debug, Clone)]
-pub struct Finished {
-    /// The approved scenario.
-    pub scenario: Value,
-    /// `BRIEF.md`.
-    pub brief_md: String,
-    /// The clips the brief asks for.
-    pub clips: Vec<Clip>,
-    /// Lint findings left in the scenario, as one line each.
-    pub findings: Vec<String>,
-}
-
-/// How a run ended.
-#[derive(Debug, Clone)]
-pub enum Outcome {
-    /// Everything is done.
-    Finished(Box<Finished>),
-    /// The user must approve the cast first: answer the questions, then call
-    /// [`TextEngine::confirm_cast`] and run again.
-    NeedsCast {
-        /// The scenario as it stands.
-        scenario: Value,
-        /// The question sheet.
-        questions: String,
-        /// What is missing.
-        problems: Vec<String>,
-    },
 }
 
 /// One model call: who answers, with which prompt, in which shape.
@@ -189,16 +152,9 @@ impl TextEngine {
         self
     }
 
-    fn hands(&self) -> String {
-        if self.project.hands.is_empty() {
-            self.pack.casting.default_hands.clone()
-        } else {
-            self.project.hands.clone()
-        }
-    }
-
-    /// Run (or resume) the text steps.
-    pub async fn run(&self, req: &RunRequest) -> Result<Outcome, EngineError> {
+    /// Run (or resume) the text steps. Returns the checked scenario, not approved: the user
+    /// approves its cast next (the Cast screen).
+    pub async fn run(&self, req: &RunRequest) -> Result<Value, EngineError> {
         self.store
             .run_start(RunRecord {
                 run_id: req.run_id.clone(),
@@ -208,37 +164,9 @@ impl TextEngine {
             })
             .await?;
         let result = self.steps(req).await;
-        let status = match &result {
-            Ok(Outcome::Finished(_)) => "done",
-            Ok(Outcome::NeedsCast { .. }) => "stopped",
-            Err(_) => "failed",
-        };
+        let status = if result.is_ok() { "done" } else { "failed" };
         self.store.run_finish(&req.run_id, status).await?;
         result
-    }
-
-    /// Record the user's approval: `scenario` is the scenario with the cast answered in
-    /// `visual_bible` and `casting_confirmed: true`. Refused while anything is undescribed.
-    pub async fn confirm_cast(&self, run_id: &str, scenario: Value) -> Result<(), EngineError> {
-        let (ok, problems) = self.pack.casting.status(&scenario, &self.hands());
-        if !ok {
-            return Err(EngineError::Cast(problems));
-        }
-        let saved = self.store.steps(run_id).await?;
-        let before = Self::stored(&saved, "review")
-            .or_else(|| Self::stored(&saved, "lint"))
-            .and_then(|r| r.get("scenario").cloned())
-            .unwrap_or(Value::Null);
-        let input = json!({"scenario": before, "hands": self.hands()});
-        self.save(run_id, "casting", &input, Ok(&scenario)).await
-    }
-
-    fn stored(saved: &[StepRecord], id: &str) -> Option<Value> {
-        saved
-            .iter()
-            .find(|s| s.step_id == id && s.status == "done")
-            .and_then(|s| s.output.as_deref())
-            .and_then(|o| serde_json::from_str(o).ok())
     }
 
     async fn save(
@@ -382,7 +310,7 @@ impl TextEngine {
         json!({"scenario": s, "findings": findings, "prompt_warnings": warnings})
     }
 
-    async fn steps(&self, req: &RunRequest) -> Result<Outcome, EngineError> {
+    async fn steps(&self, req: &RunRequest) -> Result<Value, EngineError> {
         let id = req.run_id.as_str();
         let saved = self.store.steps(id).await?;
         let pack = &self.pack;
@@ -544,112 +472,12 @@ impl TextEngine {
         })
         .await?;
 
-        // 6. casting (code, the user decides)
-        let hands = self.hands();
-        let input = json!({"scenario": scenario, "hands": hands});
-        let (ok, problems) = pack.casting.status(&scenario, &hands);
-        let cast_saved = Self::stored(&saved, "casting").filter(|_| {
-            saved
-                .iter()
-                .any(|s| s.step_id == "casting" && s.input_hash == sha(&input))
-        });
-        let approved = match cast_saved {
-            Some(v) => v,
-            None if ok => {
-                self.save(id, "casting", &input, Ok(&scenario)).await?;
-                scenario.clone()
-            }
-            None => {
-                return Ok(Outcome::NeedsCast {
-                    questions: pack.casting.questions_markdown(&scenario, &hands),
-                    scenario,
-                    problems,
-                })
-            }
-        };
-
-        // 7. brief (code)
-        let mut expander = pack.expand.clone();
-        if !self.project.hands.is_empty() {
-            expander.channel.hands.clone_from(&self.project.hands);
+        // The cast is the user's to approve, never the model's.
+        let mut scenario = scenario;
+        if let Some(fields) = scenario.as_object_mut() {
+            fields.shift_remove("casting_confirmed");
         }
-        if !self.project.set.is_empty() {
-            expander.channel.set.clone_from(&self.project.set);
-        }
-        let input = json!({"scenario": approved, "channel": [expander.channel.hands, expander.channel.set], "pack": version});
-        let brief = self
-            .step(id, &saved, "brief", &input, async {
-                let mut scenes: Vec<Value> =
-                    approved["scenes"].as_array().cloned().unwrap_or_default();
-                scenes.push(expander.outro(&approved, &req.topic));
-                let durations: Vec<f64> = scenes
-                    .iter()
-                    .map(|s| {
-                        let words = s["narration"]
-                            .as_str()
-                            .unwrap_or("")
-                            .split_whitespace()
-                            .count();
-                        words as f64 / WORDS_PER_SECOND
-                    })
-                    .collect();
-                let (md, clips) =
-                    expander.brief(&pack.guards, &req.topic, &approved, &scenes, &durations);
-                let clips: Vec<Value> = clips
-                    .iter()
-                    .map(|c| {
-                        json!({"index": c.index, "file": c.file, "narration_s": c.narration_s,
-                        "target_veo_s": c.target_veo_s, "outro": c.outro})
-                    })
-                    .collect();
-                Ok(json!({"brief_md": md, "clips": clips}))
-            })
-            .await?;
-
-        let clips = brief["clips"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|c| Clip {
-                        index: c["index"].as_u64().unwrap_or(0) as usize,
-                        file: c["file"].as_str().unwrap_or("").to_owned(),
-                        narration_s: c["narration_s"].as_f64().unwrap_or(0.0),
-                        target_veo_s: c["target_veo_s"].as_u64().unwrap_or(0) as u32,
-                        outro: c["outro"].as_bool().unwrap_or(false),
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        let findings = reviewed["findings"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|f| {
-                        format!(
-                            "{}: {}: {}",
-                            f[0].as_str().unwrap_or(""),
-                            f[1].as_str().unwrap_or(""),
-                            f[2].as_str().unwrap_or("")
-                        )
-                    })
-                    .collect()
-            })
-            .unwrap_or_else(|| {
-                linted["findings"]
-                    .as_array()
-                    .map(|a| {
-                        a.iter()
-                            .map(|f| format!("{}: {}: {}", f[0], f[1], f[2]))
-                            .collect()
-                    })
-                    .unwrap_or_default()
-            });
-        Ok(Outcome::Finished(Box::new(Finished {
-            scenario: approved,
-            brief_md: brief["brief_md"].as_str().unwrap_or("").to_owned(),
-            clips,
-            findings,
-        })))
+        Ok(scenario)
     }
 }
 
@@ -802,26 +630,21 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_run_of_the_text_steps_produces_a_valid_scenario_and_brief() {
+    async fn a_run_of_the_text_steps_produces_a_checked_scenario() {
         let r = rig(
             "review_policy = \"never\"",
-            vec![scenario(true)],
+            vec![scenario(false)],
             vec![ok()],
             vec![],
         )
         .await;
-        let Outcome::Finished(done) = r
+        let done = r
             .engine
             .run(&request("How to open a stuck jar"))
             .await
-            .unwrap()
-        else {
-            panic!("expected a finished run");
-        };
-        assert!(done.brief_md.contains("## Scene 1 — HOOK"));
-        assert!(done.brief_md.contains("OUTRO (like & subscribe)"));
-        assert_eq!(done.clips.len(), 5);
-        assert!(done.clips[4].outro);
+            .unwrap();
+        assert_eq!(done["title"], "How to open a stuck jar");
+        assert_eq!(done["scenes"].as_array().map(Vec::len), Some(4));
         assert_eq!(
             (r.drafter.calls(), r.verifier.calls(), r.reviewer.calls()),
             (1, 1, 0)
@@ -830,41 +653,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_run_waits_for_the_cast_then_continues_without_new_model_calls() {
+    async fn a_cast_approval_the_model_wrote_is_dropped() {
         let r = rig(
             "review_policy = \"never\"",
-            vec![scenario(false)],
+            vec![scenario(true)],
             vec![ok()],
             vec![],
         )
         .await;
-        let Outcome::NeedsCast {
-            scenario: s,
-            questions,
-            problems,
-        } = r.engine.run(&request("t")).await.unwrap()
-        else {
-            panic!("expected the cast question");
-        };
-        assert!(questions.contains("# Cast questions"));
-        assert!(problems[0].contains("not approved"));
-        assert_eq!(
-            r.store.run_get("r1").await.unwrap().unwrap().status,
-            "stopped"
-        );
-        // Refused while the user has not approved.
-        assert!(matches!(
-            r.engine.confirm_cast("r1", s.clone()).await,
-            Err(EngineError::Cast(_))
-        ));
-        let mut approved = s;
-        approved["casting_confirmed"] = json!(true);
-        r.engine.confirm_cast("r1", approved).await.unwrap();
-        let Outcome::Finished(done) = r.engine.run(&request("t")).await.unwrap() else {
-            panic!("expected a finished run");
-        };
-        assert_eq!(done.scenario["casting_confirmed"], true);
-        assert_eq!((r.drafter.calls(), r.verifier.calls()), (1, 1));
+        let done = r.engine.run(&request("t")).await.unwrap();
+        assert!(done.get("casting_confirmed").is_none());
     }
 
     #[tokio::test]
@@ -885,10 +683,7 @@ mod tests {
         );
         // The unusable reply was not cached, so the retry asks again; the draft is kept.
         r.verifier.push(ok());
-        assert!(matches!(
-            r.engine.run(&request("t")).await.unwrap(),
-            Outcome::Finished(_)
-        ));
+        assert!(r.engine.run(&request("t")).await.is_ok());
         assert_eq!((r.drafter.calls(), r.verifier.calls()), (1, 2));
     }
 
@@ -946,10 +741,8 @@ mod tests {
             vec![patch],
         )
         .await;
-        let Outcome::Finished(done) = r.engine.run(&request("t")).await.unwrap() else {
-            panic!("expected a finished run");
-        };
-        assert_eq!(done.scenario["title"], "How to open a tight jar");
+        let done = r.engine.run(&request("t")).await.unwrap();
+        assert_eq!(done["title"], "How to open a tight jar");
         assert_eq!(r.reviewer.calls(), 1);
     }
 

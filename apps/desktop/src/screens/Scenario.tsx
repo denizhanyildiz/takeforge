@@ -51,7 +51,7 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
   const [saved, setSaved] = useState<SavedScenario | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
   const [writeError, setWriteError] = useState<string | null>(null);
-  const [written, setWritten] = useState<{ tokens: number; needsCast: boolean } | null>(null);
+  const [written, setWritten] = useState<{ tokens: number } | null>(null);
   const promptBox = useRef<HTMLTextAreaElement>(null);
   // Set when copying failed: select the prompt once React has rendered its box (an animation
   // frame right after `setShowPrompt` can run before the commit).
@@ -120,7 +120,7 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
       const result = await writeScenario(job);
       setSaved(result);
       setEarlier(false);
-      setWritten({ tokens: result.tokens, needsCast: result.needsCast });
+      setWritten({ tokens: result.tokens });
       if (result.scenario.title) onSaved(result.scenario.title);
     } catch (e) {
       setWriteError(String(e));
@@ -251,8 +251,8 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
             )}
             {written && writing === null && (
               <span className="text-sm text-success">
-                Written and saved · {written.tokens.toLocaleString()} tokens
-                {written.needsCast ? " · next: approve how things look" : ""}
+                Written and saved · {written.tokens.toLocaleString()} tokens · next: approve how
+                things look
               </span>
             )}
           </div>

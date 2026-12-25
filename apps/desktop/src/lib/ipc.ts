@@ -222,8 +222,6 @@ export interface SavedScenario {
 export interface WrittenScenario extends SavedScenario {
   /** Tokens the run used (the models' own counts, or an estimate for a personal plan). */
   tokens: number;
-  /** The cast still needs the user's approval (Review → Cast). */
-  needsCast: boolean;
 }
 
 /** Write the scenario with the models chosen in Settings → Models. Progress arrives as `write-progress`. */

@@ -277,9 +277,10 @@ fn slug(topic: &str) -> String {
     }
 }
 
-/// Create `<shorts_root>/output/<stamp>_<slug>/scenario.json` holding the empty template, unless
-/// a scenario is already there. Refuses a blocked duplicate unless `force`. `stamp` is
-/// `YYYYMMDD-HHMM` in local time.
+/// Create `<shorts_root>/output/<stamp>_<slug>/scenario.json` holding the empty template. The
+/// folder is always new: when the name is taken (two topics alike in their first 50 characters,
+/// made in the same minute) `-2`, `-3`, ... is added, so two videos never share a scenario.
+/// Refuses a blocked duplicate unless `force`. `stamp` is `YYYYMMDD-HHMM` in local time.
 pub fn create_job(
     shorts_root: &Path,
     topic: &str,
@@ -297,27 +298,41 @@ pub fn create_job(
         return Err(format!("Too similar to an existing video: {name}."));
     }
     let topic = topic.trim();
-    let job = shorts_root
-        .join("output")
-        .join(format!("{stamp}_{}", slug(topic)));
-    std::fs::create_dir_all(&job).map_err(|e| format!("Could not create the video folder: {e}"))?;
+    let output = shorts_root.join("output");
+    let failed = |e: std::io::Error| format!("Could not create the video folder: {e}");
+    std::fs::create_dir_all(&output).map_err(failed)?;
+    let base = format!("{stamp}_{}", slug(topic));
+    // `create_dir` fails on an existing folder, so claiming a name is atomic.
+    let job = (1..100)
+        .find_map(|n| {
+            let name = if n == 1 {
+                base.clone()
+            } else {
+                format!("{base}-{n}")
+            };
+            let dir = output.join(name);
+            match std::fs::create_dir(&dir) {
+                Ok(()) => Some(Ok(dir)),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => None,
+                Err(e) => Some(Err(failed(e))),
+            }
+        })
+        .ok_or("Too many videos with this name were made this minute. Try again in a minute.")??;
     let file = job.join("scenario.json");
-    if !file.exists() {
-        let template = serde_json::json!({
-            "topic": topic,
-            "title": "How to ...",
-            "title_hashtags": ["#shorts", "#howto"],
-            "description": "",
-            "hashtags": ["#shorts", "#howto"],
-            "thumbnail_hook": ["", "", ""],
-            "verified_steps": {"method": "", "steps": [], "tip": ""},
-            "review_changes": [],
-            "scenes": [{"narration": "", "veo_prompt": ""}],
-            "outro": {"narration": "", "veo_prompt": ""},
-        });
-        let body = serde_json::to_string_pretty(&template).map_err(|e| e.to_string())?;
-        std::fs::write(&file, body).map_err(|e| format!("Could not write the scenario: {e}"))?;
-    }
+    let template = serde_json::json!({
+        "topic": topic,
+        "title": "How to ...",
+        "title_hashtags": ["#shorts", "#howto"],
+        "description": "",
+        "hashtags": ["#shorts", "#howto"],
+        "thumbnail_hook": ["", "", ""],
+        "verified_steps": {"method": "", "steps": [], "tip": ""},
+        "review_changes": [],
+        "scenes": [{"narration": "", "veo_prompt": ""}],
+        "outro": {"narration": "", "veo_prompt": ""},
+    });
+    let body = serde_json::to_string_pretty(&template).map_err(|e| e.to_string())?;
+    std::fs::write(&file, body).map_err(|e| format!("Could not write the scenario: {e}"))?;
     Ok(job)
 }
 
@@ -594,9 +609,13 @@ mod tests {
                 .unwrap();
         assert_eq!(t["topic"], "How to Peel Garlic!");
         assert_eq!(t["scenes"].as_array().unwrap().len(), 1);
-        // Creating again keeps what is already written.
+        // The same name in the same minute gets its own folder; the first video is untouched.
         std::fs::write(job.join("scenario.json"), r#"{"topic":"kept"}"#).unwrap();
-        create_job(&root, "How to Peel Garlic!", false, "20261221-0930").unwrap();
+        let second = create_job(&root, "How to Peel Garlic!", false, "20261221-0930").unwrap();
+        assert_eq!(
+            second.file_name().unwrap(),
+            "20261221-0930_how-to-peel-garlic-2"
+        );
         assert!(std::fs::read_to_string(job.join("scenario.json"))
             .unwrap()
             .contains("kept"));

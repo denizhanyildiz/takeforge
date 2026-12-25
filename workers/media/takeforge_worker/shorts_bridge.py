@@ -402,6 +402,11 @@ class ShortsBridge:
 
     def _job(self, params: dict[str, Any]) -> Path:
         job = Path(str(self._require(params, "job"))).expanduser()
+        # The same rule as the app's `jobs::job_dir`: only a folder directly inside `output/`.
+        if job.resolve().parent != (self.root / "output").resolve():
+            raise BridgeError(
+                f"Job folder {job} is not in the videos folder {self.root / 'output'}."
+            )
         if not (job / "scenario.json").is_file():
             raise BridgeError(f"Job folder {job} has no scenario.json.")
         return job
