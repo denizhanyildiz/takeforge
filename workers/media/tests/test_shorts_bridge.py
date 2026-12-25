@@ -1487,3 +1487,16 @@ def test_windows_extended_paths_lose_their_prefix(given, plain):
 def test_a_canonical_windows_path_from_the_app_is_accepted(fake_bridge):
     bridge, job = fake_bridge
     assert bridge._job({"job": "\\\\?\\" + str(job.resolve())}) == job.resolve()
+
+
+def test_a_job_folder_that_is_a_link_is_refused(fake_bridge):
+    bridge, job = fake_bridge
+    # Even a link to a real video of the same folder: it could be re-pointed after the check.
+    link = job.parent / "linked"
+    try:
+        link.symlink_to(job, target_is_directory=True)
+    except OSError:
+        pytest.skip("this system does not let the test make a link")
+    with pytest.raises(BridgeError, match="not in the videos folder"):
+        bridge._job({"job": str(link)})
+    assert bridge._job({"job": str(job)}) == job
