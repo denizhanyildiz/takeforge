@@ -412,9 +412,11 @@ class ShortsBridge:
     def _job(self, params: dict[str, Any]) -> Path:
         job = Path(plain_path(str(self._require(params, "job")))).expanduser()
         # The same rule as the app's `jobs::job_dir`: only a folder directly inside `output/`.
-        # A link is refused (as `jobs::delete_target` does): it could be pointed elsewhere after
-        # this check. The path is returned as given, because progress events echo it to the UI.
-        if job.is_symlink() or job.resolve().parent != (self.root / "output").resolve():
+        # A link or a Windows junction is refused (as `jobs::delete_target` does): it could be
+        # pointed elsewhere after this check. The path is returned as given, because progress
+        # events echo it to the UI.
+        linked = job.is_symlink() or job.is_junction()
+        if linked or job.resolve().parent != (self.root / "output").resolve():
             raise BridgeError(
                 f"Job folder {job} is not in the videos folder {self.root / 'output'}."
             )

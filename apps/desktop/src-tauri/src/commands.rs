@@ -710,7 +710,6 @@ pub(crate) async fn call_worker(
 mod tests {
     use super::*;
 
-    /// Touches the real OS Trash, so it is run by hand (`cargo test -- --ignored`), not in CI.
     #[test]
     fn the_windows_verbatim_prefix_is_dropped_for_the_file_manager() {
         for (given, plain) in [
@@ -723,6 +722,7 @@ mod tests {
         }
     }
 
+    /// Touches the real OS Trash, so it is run by hand (`cargo test -- --ignored`), not in CI.
     #[test]
     #[ignore = "puts a folder in the real Trash"]
     fn a_folder_goes_to_the_trash() {
