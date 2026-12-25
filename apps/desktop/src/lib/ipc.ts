@@ -251,11 +251,15 @@ export interface WrittenScenario extends SavedScenario {
 export const dropReviewEdit = (job: string, edit: ReviewEdit) =>
   invoke<SavedScenario>("drop_review_edit", { job, path: edit.path, before: edit.before, after: edit.after });
 
-/** Where an edit is, in words: `/scenes/1/narration` → "Scene 2 · narration". */
+/** Where an edit is, in words: `/scenes/1/narration` → "Scene 2 · narration"; list positions
+ * count from 1, as people do (`/verified_steps/steps/0` → "Verified steps · steps · 1"). */
 export function editPlace(path: string): string {
-  const parts = path.split("/").filter(Boolean);
+  const parts = path
+    .split("/")
+    .filter(Boolean)
+    .map((part) => (/^\d+$/.test(part) ? String(Number(part) + 1) : part));
   if (parts[0] === "scenes" && parts.length > 1) {
-    return [`Scene ${Number(parts[1]) + 1}`, ...parts.slice(2)].join(" · ").replaceAll("_", " ");
+    return [`Scene ${parts[1]}`, ...parts.slice(2)].join(" · ").replaceAll("_", " ");
   }
   const [head = "", ...rest] = parts;
   return [head.charAt(0).toUpperCase() + head.slice(1), ...rest].join(" · ").replaceAll("_", " ");

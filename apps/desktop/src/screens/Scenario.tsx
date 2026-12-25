@@ -56,6 +56,8 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
   const [writeError, setWriteError] = useState<string | null>(null);
   const [written, setWritten] = useState<{ tokens: number } | null>(null);
   // The reviewer's edits of the last write, and which of them the user dropped.
+  // shortcut: kept only while this screen is open (reopening loses the Drop buttons); save them in
+  // the job folder if users ask to drop edits later.
   const [edits, setEdits] = useState<ReviewEdit[]>([]);
   const [dropped, setDropped] = useState<Set<string>>(new Set());
   const [dropping, setDropping] = useState<string | null>(null);
