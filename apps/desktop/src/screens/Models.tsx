@@ -64,7 +64,8 @@ const PRICED = ["anthropic", "openai", "gemini"];
 /** Dollars typed by the user → millionths; "" → null, anything else unreadable → NaN. */
 const toMicro = (text: string) => (text.trim() === "" ? null : Math.round(Number(text) * 1_000_000));
 const toText = (micro: number | null | undefined) => (micro == null ? "" : String(micro / 1_000_000));
-const valid = (micro: number | null): micro is number => micro !== null && Number.isFinite(micro) && micro >= 0;
+// A safe integer, so a typed "1e20" is refused here instead of reaching Rust as a float.
+const valid = (micro: number | null): micro is number => micro !== null && Number.isSafeInteger(micro) && micro >= 0;
 
 /** One paid model's prices. Both are needed before the price is kept; the fields keep what was
  * typed (the screen remounts them after Save and Discard). */
@@ -254,7 +255,6 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
     );
   }
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || problems.size > 0;
   const problem = (field: string, bad: boolean) =>
     setProblems((now) => {
       const next = new Set(now);
@@ -269,6 +269,12 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
   const pick = (role: Role, r: RouteChoice | null) => {
     change({ [role]: r } as Partial<ProjectView>);
     setTests((t) => ({ ...t, [role]: undefined }));
+    // The old model's half-typed price goes with its row; coming back starts the row clean.
+    const old = draft[role];
+    const elsewhere = (["drafter", "reviewer", "verifier"] as const).some(
+      (o) => o !== role && draft[o] && old && routeKey(draft[o]) === routeKey(old),
+    );
+    if (old && !elsewhere) problem(routeKey(old), false);
   };
   const test = async (role: Role) => {
     const r = draft[role];
@@ -319,6 +325,9 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
   };
   const capped = draft.costCapMicroUsd !== null;
   const unpriced = paid.filter((r) => !priceOf(r)).map((r) => r.model || r.provider);
+  // Only fields still on screen block Save: a price row goes away when its role picks another model.
+  const blocked = [...problems].some((f) => f === "cap" || paid.some((r) => routeKey(r) === f));
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || blocked;
 
   return (
     <>
@@ -592,7 +601,7 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
         >
           {error ? (
             <ErrorText>{error}</ErrorText>
-          ) : problems.size > 0 ? (
+          ) : blocked ? (
             <ErrorText>Enter amounts as dollars, e.g. 3 or 0.25, and both prices of a model.</ErrorText>
           ) : dirty ? (
             "You have unsaved changes."
@@ -605,7 +614,7 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
         <Button variant="outline" disabled={!dirty || saving} onClick={() => (setDraft(saved), setJustSaved(false), setError(null), setProblems(new Set()), setEpoch((e) => e + 1))}>
           Discard changes
         </Button>
-        <Button disabled={!dirty || problems.size > 0} loading={saving} onClick={save}>
+        <Button disabled={!dirty || blocked} loading={saving} onClick={save}>
           Save
         </Button>
       </div>
