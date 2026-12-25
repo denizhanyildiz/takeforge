@@ -430,9 +430,19 @@ impl TextEngine {
                     let (path, value) = (p["path"].as_str().unwrap_or(""), p["value"].clone());
                     match scenario.pointer_mut(path) {
                         Some(slot) if slot.is_string() => {
-                            if *slot != value {
-                                edits.push(json!({"path": path, "before": slot.clone(),
-                                    "after": value, "reason": p["reason"]}));
+                            // One edit per text: a second patch of the same path keeps the first
+                            // one's `before`, so a drop restores the writer's line.
+                            let reason = p["reason"].as_str().unwrap_or_default();
+                            match edits.iter_mut().find(|e: &&mut Value| e["path"] == path) {
+                                Some(edit) => {
+                                    let joined = format!(
+                                        "{} {reason}",
+                                        edit["reason"].as_str().unwrap_or_default()
+                                    );
+                                    edit["reason"] = json!(joined.trim());
+                                }
+                                None => edits.push(json!({"path": path, "before": slot.clone(),
+                                    "reason": reason})),
                             }
                             *slot = value;
                         }
@@ -451,6 +461,16 @@ impl TextEngine {
                         problems,
                     })?;
                 let mut out = self.lint(&scenario);
+                // `after` is the text as saved: lint rewrites some words (hype), and a drop only
+                // works while the saved text equals `after`. Edits that end where they began go.
+                for edit in &mut edits {
+                    let path = edit["path"].as_str().unwrap_or_default().to_owned();
+                    edit["after"] = out["scenario"]
+                        .pointer(&path)
+                        .cloned()
+                        .unwrap_or(Value::Null);
+                }
+                edits.retain(|e| e["before"] != e["after"]);
                 out["patches_applied"] = json!(patches.len());
                 out["edits"] = json!(edits);
                 Ok(out)
@@ -771,6 +791,34 @@ mod tests {
             ]
         );
         assert_eq!(r.reviewer.calls(), 1);
+    }
+
+    #[tokio::test]
+    async fn an_edit_shows_the_text_as_saved_once_per_line() {
+        // Lint turns "easy" into "simple"; the second patch of the title must not hide the first
+        // one's starting text, and an edit back to the start is no edit.
+        let patch = json!({"patches": [
+            {"path": "/title", "value": "How to open a jar", "reason": "shorter"},
+            {"path": "/title", "value": "How to open a jar the easy way", "reason": "warmer"},
+            {"path": "/description", "value": "x", "reason": "a"},
+            {"path": "/description", "value": "A calm way to loosen a tight lid without force.", "reason": "b"}
+        ]});
+        let r = rig(
+            "review_policy = \"always\"",
+            vec![scenario(false)],
+            vec![ok()],
+            vec![patch],
+        )
+        .await;
+        let done = r.engine.run(&request("t")).await.unwrap();
+        assert_eq!(done.scenario["title"], "How to open a jar the simple way");
+        assert_eq!(
+            done.edits,
+            [
+                json!({"path": "/title", "before": "How to open a stuck jar",
+                "after": "How to open a jar the simple way", "reason": "shorter warmer"})
+            ]
+        );
     }
 
     #[tokio::test]
