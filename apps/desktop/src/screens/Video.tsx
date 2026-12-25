@@ -19,7 +19,16 @@ import { Steps } from "@/components/panelui/steps";
 import { ErrorText } from "@/components/ScreenHeader";
 import { Loading } from "@/screens/Studio";
 import { Upload } from "@/screens/Upload";
-import { assembleJob, CANCELLED, cancelJob, fileUrl, revealJob, videoStage, type VideoStage } from "@/lib/ipc";
+import {
+  assembleJob,
+  CANCELLED,
+  cancelJob,
+  fileUrl,
+  revealJob,
+  SHOW_IN_FILES,
+  videoStage,
+  type VideoStage,
+} from "@/lib/ipc";
 import { runHeavy, takeFailure, useHeavyRun, type HeavyRun } from "@/lib/heavy";
 
 interface Props {
@@ -190,7 +199,7 @@ export default function Video({ job, onChanged, onClips, onVoice }: Props) {
         <div className="flex shrink-0 flex-wrap gap-2">
           <Button variant="secondary" onClick={() => revealJob(job).catch((e) => setError(String(e)))}>
             <FolderIcon />
-            Show in Finder
+            {SHOW_IN_FILES}
           </Button>
           <Button variant="outline" onClick={build} disabled={busy || !data.ready}>
             <RotateCcwIcon />
@@ -223,7 +232,7 @@ export default function Video({ job, onChanged, onClips, onVoice }: Props) {
         controls
         preload="metadata"
         className="mx-auto max-h-[65vh] rounded-xl bg-black"
-        onError={() => setError("This video could not be played here. Use Show in Finder to open it.")}
+        onError={() => setError(`This video could not be played here. Use ${SHOW_IN_FILES} to open it.`)}
       />
 
       <Upload job={job} version={data.modified} onChanged={onChanged} />

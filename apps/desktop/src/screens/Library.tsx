@@ -16,12 +16,22 @@ import { Input } from "@/components/panelui/input";
 import { Spinner } from "@/components/panelui/spinner";
 import { ErrorText } from "@/components/ScreenHeader";
 import { Player } from "@/components/Player";
-import { deleteJob, fileUrl, jobDeleteInfo, type DeleteInfo, type JobSummary } from "@/lib/ipc";
+import {
+  deleteJob,
+  fileUrl,
+  IS_MAC,
+  jobDeleteInfo,
+  openPrivacySettings,
+  type DeleteInfo,
+  type JobSummary,
+} from "@/lib/ipc";
 import { jobDate, STEP_BADGE } from "@/lib/jobs";
 
 interface Props {
   jobs: JobSummary[];
   hint: string | null;
+  /** The system refused access to the videos folder: the hint links to the privacy settings. */
+  denied: boolean;
   error: string | null;
   loading: boolean;
   onRefresh: () => void;
@@ -30,12 +40,33 @@ interface Props {
   onOpenSettings: () => void;
 }
 
-export function Library({ jobs, hint, error, loading, onRefresh, onNewVideo, onOpenJob, onOpenSettings }: Props) {
+/** After this long without a list, the first read is most likely waiting on macOS's access question. */
+const ACCESS_PROMPT_MS = 3000;
+
+export function Library({
+  jobs,
+  hint,
+  denied,
+  error,
+  loading,
+  onRefresh,
+  onNewVideo,
+  onOpenJob,
+  onOpenSettings,
+}: Props) {
   const [filter, setFilter] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [playing, setPlaying] = useState<JobSummary | null>(null);
   const [deleting, setDeleting] = useState<JobSummary | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    setSlow(false);
+    if (!loading || !IS_MAC) return;
+    const timer = window.setTimeout(() => setSlow(true), ACCESS_PROMPT_MS);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -75,15 +106,26 @@ export function Library({ jobs, hint, error, loading, onRefresh, onNewVideo, onO
         {error ? (
           <ErrorText>{error}</ErrorText>
         ) : loading && jobs.length === 0 ? (
-          <div className="flex justify-center py-16 text-muted-foreground">
+          <div className="flex flex-col items-center gap-3 py-16 text-muted-foreground">
             <Spinner className="size-5" />
+            {slow && (
+              <p className="max-w-md text-center text-sm">
+                If macOS asks whether Takeforge may open your Documents folder, choose Allow. Your videos appear
+                as soon as you answer.
+              </p>
+            )}
           </div>
         ) : hint || (!loading && jobs.length === 0) ? (
           <div className="flex flex-col items-start gap-3 rounded-2xl border border-dashed p-6">
             <p className="text-muted-foreground">
               {hint ?? "No videos yet. Start one with New video."}
             </p>
-            {hint && (
+            {hint && denied && IS_MAC && (
+              <Button variant="outline" onClick={() => openPrivacySettings().catch((e) => setNotice(String(e)))}>
+                Open Privacy settings
+              </Button>
+            )}
+            {hint && !denied && (
               <Button variant="outline" onClick={onOpenSettings}>
                 Open Settings
               </Button>

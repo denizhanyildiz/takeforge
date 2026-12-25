@@ -8,7 +8,7 @@ import { FolderIcon } from "lucide-react";
 import { Button } from "@/components/panelui/button";
 import { Dialog } from "@/components/panelui/dialog";
 import { ErrorText } from "@/components/ScreenHeader";
-import { fileUrl, revealJob, type JobSummary } from "@/lib/ipc";
+import { fileUrl, revealJob, SHOW_IN_FILES, type JobSummary } from "@/lib/ipc";
 import { jobDate } from "@/lib/jobs";
 
 interface Props {
@@ -36,7 +36,7 @@ export function Player({ job, onClose }: Props) {
             onClick={() => job && revealJob(job.path).catch((e) => setError(String(e)))}
           >
             <FolderIcon />
-            Show in Finder
+            {SHOW_IN_FILES}
           </Button>
           <Dialog.Close render={<Button />}>Done</Dialog.Close>
         </Dialog.Footer>
@@ -56,7 +56,7 @@ export function VideoView({ job, onError }: { job: JobSummary; onError: (message
       controls
       preload="metadata"
       className="mx-auto max-h-[60vh] rounded-xl bg-black"
-      onError={() => onError("This video could not be played. Try Show in Finder to open it.")}
+      onError={() => onError(`This video could not be played. Try ${SHOW_IN_FILES} to open it.`)}
     />
   );
 }

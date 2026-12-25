@@ -461,9 +461,21 @@ pub fn cancel_job(state: State<'_, AppState>) {
 #[serde(rename_all = "camelCase")]
 pub struct JobsList {
     jobs: Vec<JobSummary>,
-    /// Set when no pipeline folder is configured; the UI links to Settings → Pipeline.
+    /// Set when no pipeline folder is configured, or the folder cannot be read; the UI links to
+    /// Settings → Pipeline (or to the privacy settings when `denied`).
     hint: Option<String>,
+    /// The system refused to let the app read the videos folder (macOS: Documents access denied).
+    denied: bool,
 }
+
+/// What the library says when the system refuses to let the app read the videos folder.
+const DENIED: &str = if cfg!(target_os = "macos") {
+    "macOS has not allowed Takeforge to open your videos folder. Turn Takeforge on under Privacy & \
+     Security → Files and Folders, then press Refresh."
+} else {
+    "Takeforge is not allowed to open your videos folder. Check the folder's permissions, then \
+     press Refresh."
+};
 
 /// List video jobs in the configured pipeline's `output/` folder, newest first.
 ///
@@ -476,12 +488,37 @@ pub async fn list_jobs(state: State<'_, AppState>) -> Result<JobsList, String> {
             hint: Some(
                 "Choose your pipeline folder in Settings → Pipeline to see your videos.".into(),
             ),
+            denied: false,
         });
     };
+    // On macOS the first read of a Documents folder waits for the user's answer to the system's
+    // access question; a refusal must not look like an empty library.
     let jobs = tauri::async_runtime::spawn_blocking(move || jobs::list_jobs(&root))
         .await
         .map_err(|e| format!("Could not read the videos folder: {e}"))?;
-    Ok(JobsList { jobs, hint: None })
+    Ok(match jobs {
+        Some(jobs) => JobsList {
+            jobs,
+            hint: None,
+            denied: false,
+        },
+        None => JobsList {
+            jobs: Vec::new(),
+            hint: Some(DENIED.into()),
+            denied: true,
+        },
+    })
+}
+
+/// Open the system's privacy settings at Files and Folders, where the user lets Takeforge read
+/// the videos folder (macOS only).
+#[tauri::command]
+pub fn open_privacy_settings() -> Result<(), String> {
+    if !cfg!(target_os = "macos") {
+        return Err("This button is only for macOS.".into());
+    }
+    open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders")
+        .map_err(|e| format!("Could not open System Settings: {e}"))
 }
 
 /// Show a job in the OS file manager (Finder / Explorer), selecting its video when done.
@@ -606,7 +643,7 @@ fn reveal(path: &Path) -> std::io::Result<()> {
         c
     } else if cfg!(target_os = "windows") {
         let mut c = Command::new("explorer");
-        c.arg(format!("/select,{}", path.display()));
+        c.arg(format!("/select,{}", without_verbatim(path).display()));
         c
     } else {
         let mut c = Command::new("xdg-open");
@@ -620,6 +657,19 @@ fn reveal(path: &Path) -> std::io::Result<()> {
         let _ = child.wait();
     });
     Ok(())
+}
+
+/// `path` without the `\\?\` prefix that `canonicalize` adds on Windows: `explorer /select,`
+/// does not understand it and opens a default folder instead.
+fn without_verbatim(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        PathBuf::from(format!(r"\\{rest}"))
+    } else if let Some(rest) = text.strip_prefix(r"\\?\") {
+        PathBuf::from(rest)
+    } else {
+        path.to_path_buf()
+    }
 }
 
 /// Let the webview load pictures and videos from the pipeline's `output/` folder.
@@ -661,6 +711,18 @@ mod tests {
     use super::*;
 
     /// Touches the real OS Trash, so it is run by hand (`cargo test -- --ignored`), not in CI.
+    #[test]
+    fn the_windows_verbatim_prefix_is_dropped_for_the_file_manager() {
+        for (given, plain) in [
+            (r"\\?\C:\Users\me\output\job", r"C:\Users\me\output\job"),
+            (r"\\?\UNC\host\share\job", r"\\host\share\job"),
+            (r"C:\Users\me\job", r"C:\Users\me\job"),
+            ("/Users/me/job", "/Users/me/job"),
+        ] {
+            assert_eq!(without_verbatim(Path::new(given)), PathBuf::from(plain));
+        }
+    }
+
     #[test]
     #[ignore = "puts a folder in the real Trash"]
     fn a_folder_goes_to_the_trash() {

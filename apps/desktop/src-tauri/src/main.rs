@@ -178,6 +178,7 @@ fn main() {
             commands::carousel_make,
             commands::save_published,
             commands::open_youtube_studio,
+            commands::open_privacy_settings,
             gemini::gemini_open,
             gemini::gemini_browsers,
             gemini::video_services,

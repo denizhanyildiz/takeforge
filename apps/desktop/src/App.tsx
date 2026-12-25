@@ -48,6 +48,7 @@ export default function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [hint, setHint] = useState<string | null>(null);
+  const [denied, setDenied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -58,6 +59,7 @@ export default function App() {
       const list = await listJobs();
       setJobs(list.jobs);
       setHint(list.hint);
+      setDenied(list.denied);
     } catch (e) {
       setJobs([]);
       setError(String(e));
@@ -133,6 +135,7 @@ export default function App() {
       <Library
         jobs={jobs}
         hint={hint}
+        denied={denied}
         error={error}
         loading={loading}
         onRefresh={loadJobs}

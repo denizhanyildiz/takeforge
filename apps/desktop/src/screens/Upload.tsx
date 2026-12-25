@@ -22,6 +22,7 @@ import {
   fileUrl,
   openYoutubeStudio,
   revealJob,
+  SHOW_IN_FILES,
   savePublished,
   uploadText,
   type UploadText,
@@ -114,7 +115,7 @@ export function Upload({ job, version, onChanged }: Props) {
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium">Thumbnails</span>
             <p className="text-xs text-muted-foreground">
-              Pick one in YouTube Studio; Show in Finder opens the folder they are in.
+              Pick one in YouTube Studio; {SHOW_IN_FILES} opens the folder they are in.
             </p>
             <div className="flex flex-wrap gap-3">
               {data.thumbnails.map((path, i) => (
@@ -169,7 +170,7 @@ export function Upload({ job, version, onChanged }: Props) {
             {data.carousel.length > 0 && (
               <Button variant="ghost" onClick={() => revealJob(job).catch((e) => setError(String(e)))}>
                 <FolderOpenIcon />
-                Show in Finder
+                {SHOW_IN_FILES}
               </Button>
             )}
           </div>
