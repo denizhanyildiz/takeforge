@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00143** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00144** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 **Resume here (2026-12-25):** M1, M2, M3, M5 (free parts) and M6 are done and tester-passed on `release`; M4 was removed (ADR-0013). v0.1.1 is published and `main` points at it (TF-00134). Branch rulesets: `main` and `release` block deletion and force pushes; `release` also requires a PR (squash only, 0 approvals). No open PRs or `[release]` bugs. Open, needs the user: a real download/install of v0.1.1 (Open Anyway / SmartScreen) and the first in-app update; live runs of the Codex CLI route (not installed here). Candidate next items (none started): Open note 8 below (Documents access message); cost cap per run (`core/src/project.rs` shortcut); accept/drop diff for reviewer edits; the other `shortcut:` comments in the code.
@@ -216,6 +216,9 @@ cast answer).
     Done (TF-00141): `reveal` strips the prefix (no new dependency); the button is named for the OS.
 11. Check that the Tauri asset scope refuses a symlink inside `output/` that points outside it
     (`reveal_target` already does; the asset protocol was not tested with a real webview).
+    Closed by reading Tauri 2.13 (TF-00143): `fs::Scope::is_allowed`, which the asset protocol
+    calls for every request, resolves links (`try_resolve_symlink_and_canonicalize`) before it
+    matches, so such a link resolves outside `output/` and is refused. Not tried in a webview.
 12. The stage's `Steps` triggers are focusable buttons that do nothing; at ~1000 px wide the labels
     "Scenario" and "Review" run together. Make them non-interactive or navigate.
     Done earlier: the triggers navigate to reached steps (Studio.tsx `onValueChange`).

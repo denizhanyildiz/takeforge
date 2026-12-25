@@ -1500,3 +1500,14 @@ def test_a_job_folder_that_is_a_link_is_refused(fake_bridge):
     with pytest.raises(BridgeError, match="not in the videos folder"):
         bridge._job({"job": str(link)})
     assert bridge._job({"job": str(job)}) == job
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="junctions exist only on Windows")
+def test_a_job_folder_that_is_a_junction_is_refused(fake_bridge):
+    import _winapi
+
+    bridge, job = fake_bridge
+    junction = job.parent / "joined"
+    _winapi.CreateJunction(str(job), str(junction))
+    with pytest.raises(BridgeError, match="not in the videos folder"):
+        bridge._job({"job": str(junction)})
