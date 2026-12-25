@@ -14,11 +14,14 @@ import { Spinner } from "@/components/panelui/spinner";
 import { Textarea } from "@/components/panelui/textarea";
 import { ErrorText, ScreenHeader } from "@/components/ScreenHeader";
 import {
+  dropReviewEdit,
+  editPlace,
   savedScenario,
   saveScenario,
   scenarioPrompt,
   writeScenario,
   writeStop,
+  type ReviewEdit,
   type SavedScenario,
 } from "@/lib/ipc";
 
@@ -52,6 +55,11 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
   const [writing, setWriting] = useState<string | null>(null);
   const [writeError, setWriteError] = useState<string | null>(null);
   const [written, setWritten] = useState<{ tokens: number } | null>(null);
+  // The reviewer's edits of the last write, and which of them the user dropped.
+  const [edits, setEdits] = useState<ReviewEdit[]>([]);
+  const [dropped, setDropped] = useState<Set<string>>(new Set());
+  const [dropping, setDropping] = useState<string | null>(null);
+  const [dropError, setDropError] = useState<string | null>(null);
   const promptBox = useRef<HTMLTextAreaElement>(null);
   // Set when copying failed: select the prompt once React has rendered its box (an animation
   // frame right after `setShowPrompt` can run before the commit).
@@ -116,11 +124,15 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
     setWriting("topic_check");
     setWriteError(null);
     setWritten(null);
+    setEdits([]);
+    setDropped(new Set());
+    setDropError(null);
     try {
       const result = await writeScenario(job);
       setSaved(result);
       setEarlier(false);
       setWritten({ tokens: result.tokens });
+      setEdits(result.edits);
       if (result.scenario.title) onSaved(result.scenario.title);
     } catch (e) {
       setWriteError(String(e));
@@ -129,10 +141,24 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
     }
   }
 
+  async function drop(edit: ReviewEdit) {
+    setDropping(edit.path);
+    setDropError(null);
+    try {
+      setSaved(await dropReviewEdit(job, edit));
+      setDropped((now) => new Set(now).add(edit.path));
+    } catch (e) {
+      setDropError(String(e));
+    } finally {
+      setDropping(null);
+    }
+  }
+
   async function validateAndSave() {
     setSaving(true);
     setSaveError(null);
     setSaved(null);
+    setEdits([]);
     try {
       const result = await saveScenario(job, reply);
       setSaved(result);
@@ -182,6 +208,46 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
                 ))}
               </ol>
             </div>
+            {edits.length > 0 && (
+              <div>
+                <p className="mb-1 text-muted-foreground">Reviewer's edits</p>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  These are in the saved scenario. Drop one to keep the writer's line instead; the fact check
+                  read the reviewer's version, so write it again if you are unsure.
+                </p>
+                <ul className="space-y-3">
+                  {edits.map((edit) => {
+                    const gone = dropped.has(edit.path);
+                    return (
+                      <li key={edit.path} className="flex items-start gap-3 rounded-lg border p-3">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <p className="text-xs font-medium text-muted-foreground">{editPlace(edit.path)}</p>
+                          <p className={gone ? "" : "text-muted-foreground line-through"}>{edit.before}</p>
+                          <p className={gone ? "text-muted-foreground line-through" : ""}>{edit.after}</p>
+                          {edit.reason && <p className="text-xs text-muted-foreground">{edit.reason}</p>}
+                        </div>
+                        {gone ? (
+                          <Badge size="sm" variant="secondary">
+                            Dropped
+                          </Badge>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            loading={dropping === edit.path}
+                            disabled={dropping !== null}
+                            onClick={() => void drop(edit)}
+                          >
+                            Drop
+                          </Button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {dropError && <ErrorText>{dropError}</ErrorText>}
+              </div>
+            )}
             {saved.slop.length || saved.realism.length ? (
               <div>
                 <p className="mb-1 text-muted-foreground">Findings</p>

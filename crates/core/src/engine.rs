@@ -82,6 +82,16 @@ pub struct RunRequest {
     pub topics: Vec<Value>,
 }
 
+/// What a run gives: the checked scenario (cast not approved) and the reviewer's edits in it.
+#[derive(Debug, Clone)]
+pub struct Written {
+    /// The scenario, with the reviewer's edits applied.
+    pub scenario: Value,
+    /// One object per edit that changed a text: `{path, before, after, reason}`, `path` being a
+    /// JSON pointer into the scenario. Empty when the reviewer did not run or changed nothing.
+    pub edits: Vec<Value>,
+}
+
 /// One model call: who answers, with which prompt, in which shape.
 struct Ask<'a> {
     role: Role,
@@ -152,9 +162,9 @@ impl TextEngine {
         self
     }
 
-    /// Run (or resume) the text steps. Returns the checked scenario, not approved: the user
-    /// approves its cast next (the Cast screen).
-    pub async fn run(&self, req: &RunRequest) -> Result<Value, EngineError> {
+    /// Run (or resume) the text steps. The scenario is not approved: the user approves its cast
+    /// next (the Cast screen), and may drop any of the reviewer's edits.
+    pub async fn run(&self, req: &RunRequest) -> Result<Written, EngineError> {
         self.store
             .run_start(RunRecord {
                 run_id: req.run_id.clone(),
@@ -310,7 +320,7 @@ impl TextEngine {
         json!({"scenario": s, "findings": findings, "prompt_warnings": warnings})
     }
 
-    async fn steps(&self, req: &RunRequest) -> Result<Value, EngineError> {
+    async fn steps(&self, req: &RunRequest) -> Result<Written, EngineError> {
         let id = req.run_id.as_str();
         let saved = self.store.steps(id).await?;
         let pack = &self.pack;
@@ -415,10 +425,17 @@ impl TextEngine {
                 let mut scenario = linted["scenario"].clone();
                 let patches = answer["patches"].as_array().cloned().unwrap_or_default();
                 let mut bad = Vec::new();
+                let mut edits = Vec::new();
                 for p in &patches {
                     let (path, value) = (p["path"].as_str().unwrap_or(""), p["value"].clone());
                     match scenario.pointer_mut(path) {
-                        Some(slot) if slot.is_string() => *slot = value,
+                        Some(slot) if slot.is_string() => {
+                            if *slot != value {
+                                edits.push(json!({"path": path, "before": slot.clone(),
+                                    "after": value, "reason": p["reason"]}));
+                            }
+                            *slot = value;
+                        }
                         _ => bad.push(format!("`{path}` does not point to a text in the scenario")),
                     }
                 }
@@ -435,10 +452,12 @@ impl TextEngine {
                     })?;
                 let mut out = self.lint(&scenario);
                 out["patches_applied"] = json!(patches.len());
+                out["edits"] = json!(edits);
                 Ok(out)
             })
             .await?;
         let scenario = reviewed["scenario"].clone();
+        let edits = reviewed["edits"].as_array().cloned().unwrap_or_default();
 
         // 5. verify (model)
         let input = json!({"scenario": scenario, "pack": version, "route": route(Role::Verifier)});
@@ -477,7 +496,7 @@ impl TextEngine {
         if let Some(fields) = scenario.as_object_mut() {
             fields.shift_remove("casting_confirmed");
         }
-        Ok(scenario)
+        Ok(Written { scenario, edits })
     }
 }
 
@@ -642,7 +661,8 @@ mod tests {
             .engine
             .run(&request("How to open a stuck jar"))
             .await
-            .unwrap();
+            .unwrap()
+            .scenario;
         assert_eq!(done["title"], "How to open a stuck jar");
         assert_eq!(done["scenes"].as_array().map(Vec::len), Some(4));
         assert_eq!(
@@ -661,7 +681,7 @@ mod tests {
             vec![],
         )
         .await;
-        let done = r.engine.run(&request("t")).await.unwrap();
+        let done = r.engine.run(&request("t")).await.unwrap().scenario;
         assert!(done.get("casting_confirmed").is_none());
     }
 
@@ -742,7 +762,14 @@ mod tests {
         )
         .await;
         let done = r.engine.run(&request("t")).await.unwrap();
-        assert_eq!(done["title"], "How to open a tight jar");
+        assert_eq!(done.scenario["title"], "How to open a tight jar");
+        assert_eq!(
+            done.edits,
+            [
+                json!({"path": "/title", "before": "How to open a stuck jar",
+                "after": "How to open a tight jar", "reason": "plainer"})
+            ]
+        );
         assert_eq!(r.reviewer.calls(), 1);
     }
 

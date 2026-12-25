@@ -126,7 +126,8 @@ fn unix_now() -> u64 {
 }
 
 /// Write the scenario for `job` with the chosen models. Returns what `save_scenario` returns,
-/// plus `tokens` (what the run used). The cast is never approved here: the Cast screen is next.
+/// plus `tokens` (what the run used) and `edits` (the reviewer's, which the user may drop with
+/// `drop_review_edit`). The cast is never approved here: the Cast screen is next.
 #[tauri::command]
 pub async fn write_scenario(
     app: tauri::AppHandle,
@@ -202,11 +203,11 @@ pub async fn write_scenario(
     if let Ok(mut slot) = runs.0.lock() {
         *slot = None;
     }
-    let scenario = match outcome {
+    let written = match outcome {
         Ok(result) => result.map_err(|e| e.to_string())?,
         Err(_) => return Err("Stopped. Nothing was saved.".into()),
     };
-    let text = scenario.to_string();
+    let text = written.scenario.to_string();
     let pack_for_save = pack.clone();
     let saved = tauri::async_runtime::spawn_blocking(move || {
         jobs::save_scenario(&pack_for_save, &root, Path::new(&job), &text)
@@ -218,6 +219,7 @@ pub async fn write_scenario(
     out["tokens"] = json!(totals.map_or(0, |t| t.input_tokens
         + t.cached_input_tokens
         + t.output_tokens));
+    out["edits"] = json!(written.edits);
     Ok(out)
 }
 

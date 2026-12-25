@@ -232,9 +232,33 @@ export interface SavedScenario {
 }
 
 /** What "Write the scenario" returns: the saved scenario plus what the run used. */
+/** One change the reviewer made to a text of the scenario; `path` is a JSON pointer into it. */
+export interface ReviewEdit {
+  path: string;
+  before: string;
+  after: string;
+  reason: string;
+}
+
 export interface WrittenScenario extends SavedScenario {
   /** Tokens the run used (the models' own counts, or an estimate for a personal plan). */
   tokens: number;
+  /** The reviewer's edits, already applied; the user may drop each one. */
+  edits: ReviewEdit[];
+}
+
+/** Put the writer's text back for one reviewer edit; refused when that text changed since. */
+export const dropReviewEdit = (job: string, edit: ReviewEdit) =>
+  invoke<SavedScenario>("drop_review_edit", { job, path: edit.path, before: edit.before, after: edit.after });
+
+/** Where an edit is, in words: `/scenes/1/narration` → "Scene 2 · narration". */
+export function editPlace(path: string): string {
+  const parts = path.split("/").filter(Boolean);
+  if (parts[0] === "scenes" && parts.length > 1) {
+    return [`Scene ${Number(parts[1]) + 1}`, ...parts.slice(2)].join(" · ").replaceAll("_", " ");
+  }
+  const [head = "", ...rest] = parts;
+  return [head.charAt(0).toUpperCase() + head.slice(1), ...rest].join(" · ").replaceAll("_", " ");
 }
 
 /** Write the scenario with the models chosen in Settings → Models. Progress arrives as `write-progress`. */
