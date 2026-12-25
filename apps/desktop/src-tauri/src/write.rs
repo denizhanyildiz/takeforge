@@ -4,7 +4,8 @@
 //! **Owns:** building the providers a run needs from `project.toml` and the saved keys, one
 //! engine run per click, progress events, and the Stop button.
 //! **Never:** reads a key except to open a provider, writes anything but `scenario.json` (through
-//! the same save as the paste route) and the run's own database, or keeps a task after the run.
+//! the same save as the paste route), the reviewer's edits beside it and the run's own database,
+//! or keeps a task after the run.
 //! **Invariants:** a run stops at the cast approval (the Review → Cast screen owns that); a Stop
 //! drops the run, which kills a CLI's process with its children; the same click twice cannot run
 //! two writes at once.
@@ -209,8 +210,12 @@ pub async fn write_scenario(
     };
     let text = written.scenario.to_string();
     let pack_for_save = pack.clone();
+    let edits = written.edits.clone();
     let saved = tauri::async_runtime::spawn_blocking(move || {
-        jobs::save_scenario(&pack_for_save, &root, Path::new(&job), &text)
+        let saved = jobs::save_scenario(&pack_for_save, &root, Path::new(&job), &text)?;
+        // Best effort: the scenario is saved; losing the list only hides the Drop buttons later.
+        let _ = jobs::save_review_edits(&root, Path::new(&job), &edits);
+        Ok::<_, String>(saved)
     })
     .await
     .map_err(|e| e.to_string())??;

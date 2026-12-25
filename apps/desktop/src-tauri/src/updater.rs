@@ -4,6 +4,8 @@
 //! tauri.conf.json; the private key lives in the maintainer's keychain and the repository's
 //! Actions secrets, never in Git.
 
+use std::time::Duration;
+
 use serde::Serialize;
 use takeforge_core::{HeavyJobKind, HeavyJobLock};
 use tauri::{AppHandle, State};
@@ -17,18 +19,44 @@ pub struct UpdateInfo {
     notes: Option<String>,
 }
 
+/// The release feed; must equal the endpoint in tauri.conf.json (a test checks it).
+const FEED: &str =
+    "https://github.com/denizhanyildiz/takeforge/releases/latest/download/latest.json";
+
 fn failed(e: tauri_plugin_updater::Error) -> String {
     format!("Updates could not be checked ({e}). Check the internet connection and try again.")
 }
 
-/// The newer build on offer. The feed answering without a manifest (no release published yet)
-/// counts as "nothing newer"; only network and signature problems are errors.
+/// The newer build on offer. The feed answering without a manifest (404: no release published
+/// yet) counts as "nothing newer"; any other failure is an error the user sees.
 async fn available(app: &AppHandle) -> Result<Option<Update>, String> {
     match app.updater().map_err(failed)?.check().await {
-        // shortcut: the plugin reports any non-2xx answer (403, 5xx too) as ReleaseNotFound, so
-        // those also read as "newest"; fetch latest.json ourselves if that ever misleads users.
-        Err(tauri_plugin_updater::Error::ReleaseNotFound) => Ok(None),
+        // The plugin reports every non-2xx answer as ReleaseNotFound, so ask the feed once more to
+        // tell "no release" (404) from a server problem (403, 5xx) that must not read as "newest".
+        Err(tauri_plugin_updater::Error::ReleaseNotFound) => no_release(feed_status().await),
         other => other.map_err(failed),
+    }
+}
+
+async fn feed_status() -> Result<u16, String> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let answer = client.get(FEED).send().await.map_err(|e| e.to_string())?;
+    Ok(answer.status().as_u16())
+}
+
+/// `Ok(None)` when the feed has no release (404); otherwise a plain error.
+fn no_release(status: Result<u16, String>) -> Result<Option<Update>, String> {
+    match status {
+        Ok(404) => Ok(None),
+        Ok(code) => Err(format!(
+            "Updates could not be checked: the update server answered {code}. Try again later."
+        )),
+        Err(e) => Err(format!(
+            "Updates could not be checked ({e}). Check the internet connection and try again."
+        )),
     }
 }
 
@@ -61,6 +89,22 @@ pub async fn update_install(app: AppHandle, lock: State<'_, HeavyJobLock>) -> Re
 
 #[cfg(test)]
 mod tests {
+    use super::{no_release, FEED};
+
+    /// Only a missing manifest means "nothing newer"; a refused or broken server is an error.
+    #[test]
+    fn only_a_missing_feed_reads_as_newest() {
+        assert!(matches!(no_release(Ok(404)), Ok(None)));
+        for code in [403, 500, 503] {
+            assert!(no_release(Ok(code))
+                .err()
+                .is_some_and(|e| e.contains(&code.to_string())));
+        }
+        assert!(no_release(Err("timed out".into()))
+            .err()
+            .is_some_and(|e| e.contains("internet")));
+    }
+
     /// The shipped config must point at the public feed and carry the public key, and must not
     /// demand update artifacts (a local build has no private key; the release workflow turns
     /// them on).
@@ -69,10 +113,7 @@ mod tests {
         let conf: serde_json::Value =
             serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
         let updater = &conf["plugins"]["updater"];
-        assert_eq!(
-            updater["endpoints"][0],
-            "https://github.com/denizhanyildiz/takeforge/releases/latest/download/latest.json"
-        );
+        assert_eq!(updater["endpoints"][0], FEED);
         assert!(updater["pubkey"].as_str().is_some_and(|k| k.len() > 40));
         assert!(conf["bundle"]["createUpdaterArtifacts"].is_null());
     }
