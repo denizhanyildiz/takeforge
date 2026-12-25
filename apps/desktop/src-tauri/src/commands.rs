@@ -162,6 +162,20 @@ pub async fn saved_scenario(state: State<'_, AppState>, job: PathBuf) -> Result<
     run_with_pack(move |pack| jobs::saved_scenario(pack, &root, &job)).await
 }
 
+/// Put back the writer's text where the reviewer changed it (`jobs::drop_review_edit`).
+#[tauri::command]
+pub async fn drop_review_edit(
+    state: State<'_, AppState>,
+    job: PathBuf,
+    path: String,
+    before: String,
+    after: String,
+) -> Result<Value, String> {
+    let root = pipeline_root(&state).await?;
+    run_with_pack(move |pack| jobs::drop_review_edit(pack, &root, &job, &path, &before, &after))
+        .await
+}
+
 /// Load the pack and run `work` on a blocking thread (disk reads and writes, regex work).
 async fn run_with_pack<T: Send + 'static>(
     work: impl FnOnce(&takeforge_packs::Pack) -> Result<T, String> + Send + 'static,

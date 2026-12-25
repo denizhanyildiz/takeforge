@@ -510,6 +510,32 @@ pub fn save_scenario(
     }))
 }
 
+/// Put the writer's text back where the reviewer changed it: the text at JSON pointer `path` goes
+/// from `after` back to `before`, through the same checked save as a pasted scenario (old file
+/// kept, cast approval reset). Refused, with nothing written, when that text is no longer `after`
+/// (changed since, by hand or by the conversation).
+pub fn drop_review_edit(
+    pack: &takeforge_packs::Pack,
+    shorts_root: &Path,
+    job: &Path,
+    path: &str,
+    before: &str,
+    after: &str,
+) -> Result<Value, String> {
+    let job = job_dir(shorts_root, job)?;
+    let mut scenario = read_scenario_file(&job)?;
+    match scenario.pointer_mut(path) {
+        Some(slot) if slot.as_str() == Some(after) => *slot = Value::String(before.to_owned()),
+        _ => {
+            return Err(
+                "That line has changed since the review, so nothing was dropped. Read the scenario again."
+                    .into(),
+            )
+        }
+    }
+    save_scenario(pack, shorts_root, &job, &scenario.to_string())
+}
+
 /// The scenario already saved for a job, in the shape `save_scenario` answers with.
 /// `scenario` is null while the job has only the template (or a file that is not valid yet).
 pub fn saved_scenario(
@@ -685,6 +711,30 @@ mod tests {
             check_job(&p, &root, &job, "gloved hands").unwrap()["cast"]["ok"],
             true
         );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_reviewer_edit_can_be_dropped_once_and_only_while_unchanged() {
+        let root = temp("drop");
+        let job = create_job(&root, "How to peel garlic", false, "20261221-1000").unwrap();
+        let p = pack();
+        save_scenario(&p, &root, &job, REPLY).unwrap();
+        let path = "/scenes/1/narration";
+        let out = drop_review_edit(&p, &root, &job, path, "Press it flat.", "Step one.").unwrap();
+        assert_eq!(out["scenario"]["scenes"][1]["narration"], "Press it flat.");
+        assert!(std::fs::read_to_string(job.join("scenario.prev.json"))
+            .unwrap()
+            .contains("Step one."));
+        // Dropping again (the text is no longer the reviewer's) changes nothing.
+        let before = std::fs::read_to_string(job.join("scenario.json")).unwrap();
+        let err = drop_review_edit(&p, &root, &job, path, "Other.", "Step one.").unwrap_err();
+        assert!(err.contains("changed since"), "{err}");
+        assert_eq!(
+            std::fs::read_to_string(job.join("scenario.json")).unwrap(),
+            before
+        );
+        assert!(drop_review_edit(&p, &root, &job, "/nowhere", "a", "b").is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
 

@@ -133,6 +133,7 @@ fn main() {
             commands::scenario_prompt,
             commands::save_scenario,
             commands::saved_scenario,
+            commands::drop_review_edit,
             commands::check_job,
             commands::cast_entities,
             commands::save_cast,
