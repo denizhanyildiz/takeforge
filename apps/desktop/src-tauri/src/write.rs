@@ -13,7 +13,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
-use takeforge_core::{Outcome, ProviderSet, ReviewPolicy, Role, RunRequest, TextEngine};
+use takeforge_core::{ProviderSet, ReviewPolicy, Role, RunRequest, TextEngine};
 use takeforge_packs::Pack;
 use takeforge_providers::{anthropic, gemini, local, openai, LlmProvider};
 use takeforge_store::{CacheCaps, Store};
@@ -126,7 +126,7 @@ fn unix_now() -> u64 {
 }
 
 /// Write the scenario for `job` with the chosen models. Returns what `save_scenario` returns,
-/// plus `tokens` (what the run used) and `needsCast` (the Cast screen comes next).
+/// plus `tokens` (what the run used). The cast is never approved here: the Cast screen is next.
 #[tauri::command]
 pub async fn write_scenario(
     app: tauri::AppHandle,
@@ -202,13 +202,9 @@ pub async fn write_scenario(
     if let Ok(mut slot) = runs.0.lock() {
         *slot = None;
     }
-    let outcome = match outcome {
+    let scenario = match outcome {
         Ok(result) => result.map_err(|e| e.to_string())?,
         Err(_) => return Err("Stopped. Nothing was saved.".into()),
-    };
-    let (scenario, needs_cast) = match outcome {
-        Outcome::Finished(done) => (done.scenario, false),
-        Outcome::NeedsCast { scenario, .. } => (scenario, true),
     };
     let text = scenario.to_string();
     let pack_for_save = pack.clone();
@@ -222,7 +218,6 @@ pub async fn write_scenario(
     out["tokens"] = json!(totals.map_or(0, |t| t.input_tokens
         + t.cached_input_tokens
         + t.output_tokens));
-    out["needsCast"] = json!(needs_cast);
     Ok(out)
 }
 

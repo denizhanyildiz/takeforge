@@ -2,8 +2,8 @@
 //!
 //! [`KeychainSecretStore`] wraps the OS keychain (macOS Keychain / Windows Credential Manager) and
 //! is the only production store. [`MemorySecretStore`] exists for tests only.
-//! **Invariant:** a secret value is never written to a file or a log; [`Secret`] has no readable
-//! `Debug`/`Display`, and error messages never contain a value.
+//! **Invariant:** a secret value is never written to a file or a log, and error messages never
+//! contain a value.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -26,29 +26,6 @@ pub trait SecretStore: Send + Sync {
     fn set(&self, name: &str, value: &str) -> Result<(), SecretError>;
     /// Remove a secret; removing a missing secret is not an error.
     fn delete(&self, name: &str) -> Result<(), SecretError>;
-}
-
-/// A secret value that cannot leak through `{:?}` or `{}`; call [`Secret::expose`] only where the
-/// value is sent to its owner (e.g. an `Authorization` header).
-#[derive(Clone, PartialEq, Eq)]
-pub struct Secret(String);
-
-impl Secret {
-    /// Wrap a value.
-    pub fn new(value: impl Into<String>) -> Self {
-        Self(value.into())
-    }
-
-    /// The raw value. Never log it.
-    pub fn expose(&self) -> &str {
-        &self.0
-    }
-}
-
-impl std::fmt::Debug for Secret {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Secret(<redacted>)")
-    }
 }
 
 /// The OS keychain. Entries are filed under one service name so they are easy to find (and remove)
@@ -142,13 +119,6 @@ impl SecretStore for MemorySecretStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn secret_debug_never_shows_the_value() {
-        let s = Secret::new("sk-very-secret");
-        assert!(!format!("{s:?}").contains("sk-very-secret"));
-        assert_eq!(s.expose(), "sk-very-secret");
-    }
 
     /// Real keychain round trip. Ignored by default: CI and headless sessions may have no
     /// unlocked keychain. Run locally with `cargo test -p takeforge-store -- --ignored`.
