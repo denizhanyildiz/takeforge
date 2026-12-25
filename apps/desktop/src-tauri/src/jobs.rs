@@ -536,8 +536,45 @@ pub fn drop_review_edit(
     save_scenario(pack, shorts_root, &job, &scenario.to_string())
 }
 
-/// The scenario already saved for a job, in the shape `save_scenario` answers with.
-/// `scenario` is null while the job has only the template (or a file that is not valid yet).
+/// The reviewer's edits of the last write (TF-00152), kept next to the scenario so the Drop
+/// buttons survive closing the screen.
+const EDITS_FILE: &str = "review_edits.json";
+
+/// Keep the reviewer's edits of a write; no edits removes the file of an earlier write.
+pub fn save_review_edits(shorts_root: &Path, job: &Path, edits: &[Value]) -> Result<(), String> {
+    let job = job_dir(shorts_root, job)?;
+    let file = job.join(EDITS_FILE);
+    let done = if edits.is_empty() {
+        std::fs::remove_file(&file).or_else(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => Ok(()),
+            _ => Err(e),
+        })
+    } else {
+        std::fs::write(&file, Value::from(edits.to_vec()).to_string())
+    };
+    done.map_err(|e| format!("Could not keep the reviewer's edits: {e}."))
+}
+
+/// The kept edits whose text is still in the scenario, so a dropped or hand-changed line is not
+/// offered again; an unreadable file means none.
+fn open_review_edits(job: &Path, scenario: &Value) -> Vec<Value> {
+    let kept = std::fs::read_to_string(job.join(EDITS_FILE))
+        .ok()
+        .and_then(|t| serde_json::from_str::<Vec<Value>>(&t).ok())
+        .unwrap_or_default();
+    kept.into_iter()
+        .filter(|e| {
+            let path = e["path"].as_str().unwrap_or_default();
+            e["after"].is_string()
+                && e["before"].is_string()
+                && scenario.pointer(path) == Some(&e["after"])
+        })
+        .collect()
+}
+
+/// The scenario already saved for a job, in the shape `save_scenario` answers with, plus the
+/// reviewer's edits that can still be dropped. `scenario` is null while the job has only the
+/// template (or a file that is not valid yet).
 pub fn saved_scenario(
     pack: &takeforge_packs::Pack,
     shorts_root: &Path,
@@ -548,9 +585,12 @@ pub fn saved_scenario(
     Ok(match pack.normalize_scenario(&current) {
         Ok(scenario) => {
             let (slop, realism) = findings(pack, &scenario);
-            serde_json::json!({ "job": job, "scenario": scenario, "slop": slop, "realism": realism })
+            let edits = open_review_edits(&job, &current);
+            serde_json::json!({ "job": job, "scenario": scenario, "slop": slop, "realism": realism, "edits": edits })
         }
-        Err(_) => serde_json::json!({ "job": job, "scenario": null, "slop": [], "realism": [] }),
+        Err(_) => {
+            serde_json::json!({ "job": job, "scenario": null, "slop": [], "realism": [], "edits": [] })
+        }
     })
 }
 
@@ -735,6 +775,37 @@ mod tests {
             before
         );
         assert!(drop_review_edit(&p, &root, &job, "/nowhere", "a", "b").is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn kept_edits_come_back_until_dropped() {
+        let root = temp("kept-edits");
+        let job = create_job(&root, "How to peel garlic", false, "20261221-1000").unwrap();
+        let p = pack();
+        save_scenario(&p, &root, &job, REPLY).unwrap();
+        let path = "/scenes/1/narration";
+        let edit = |after: &str| serde_json::json!({"path": path, "before": "Press it flat.", "after": after, "reason": "r"});
+        // One edit matches the saved text, one does not (the line changed since): only the first shows.
+        save_review_edits(&root, &job, &[edit("Step one."), edit("Not in the file.")]).unwrap();
+        let shown = saved_scenario(&p, &root, &job).unwrap();
+        assert_eq!(shown["edits"].as_array().unwrap().len(), 1);
+        assert_eq!(shown["edits"][0]["after"], "Step one.");
+        drop_review_edit(&p, &root, &job, path, "Press it flat.", "Step one.").unwrap();
+        assert_eq!(
+            saved_scenario(&p, &root, &job).unwrap()["edits"],
+            serde_json::json!([])
+        );
+        // A write without edits removes the file; doing it twice is fine.
+        save_review_edits(&root, &job, &[]).unwrap();
+        save_review_edits(&root, &job, &[]).unwrap();
+        assert!(!job.join(EDITS_FILE).exists());
+        // A damaged file means no edits, never an error.
+        std::fs::write(job.join(EDITS_FILE), "{oops").unwrap();
+        assert_eq!(
+            saved_scenario(&p, &root, &job).unwrap()["edits"],
+            serde_json::json!([])
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 

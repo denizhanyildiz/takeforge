@@ -286,7 +286,9 @@ export const saveScenario = (job: string, scenario: string) =>
   invoke<SavedScenario>("save_scenario", { job, scenario });
 /** The scenario already saved for the job; `scenario` is null while there is only the template. */
 export const savedScenario = (job: string) =>
-  invoke<Omit<SavedScenario, "scenario"> & { scenario: Scenario | null }>("saved_scenario", { job });
+  invoke<Omit<SavedScenario, "scenario"> & { scenario: Scenario | null; edits: ReviewEdit[] }>("saved_scenario", {
+    job,
+  });
 
 /** Quality report from the worker's `shorts.check`. */
 export interface QualityReport {

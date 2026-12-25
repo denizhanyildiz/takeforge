@@ -55,9 +55,8 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
   const [writing, setWriting] = useState<string | null>(null);
   const [writeError, setWriteError] = useState<string | null>(null);
   const [written, setWritten] = useState<{ tokens: number } | null>(null);
-  // The reviewer's edits of the last write, and which of them the user dropped.
-  // shortcut: kept only while this screen is open (reopening loses the Drop buttons); save them in
-  // the job folder if users ask to drop edits later.
+  // The reviewer's edits of the last write that can still be dropped (kept in the job folder, so
+  // they come back when the screen opens again), and which of them the user dropped here.
   const [edits, setEdits] = useState<ReviewEdit[]>([]);
   const [dropped, setDropped] = useState<Set<string>>(new Set());
   const [dropping, setDropping] = useState<string | null>(null);
@@ -82,6 +81,7 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
       .then((r) => {
         if (live && r.scenario) {
           setSaved((now) => now ?? { ...r, scenario: r.scenario as SavedScenario["scenario"] });
+          setEdits((now) => (now.length ? now : r.edits));
           setEarlier(true);
         }
       })
