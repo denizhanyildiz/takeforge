@@ -51,6 +51,8 @@ async fn feed_status() -> Result<u16, String> {
 fn no_release(status: Result<u16, String>) -> Result<Option<Update>, String> {
     match status {
         Ok(404) => Ok(None),
+        // The feed answers now, so the first answer was a passing problem.
+        Ok(200..=299) => Err("Updates could not be checked just now. Try again.".into()),
         Ok(code) => Err(format!(
             "Updates could not be checked: the update server answered {code}. Try again later."
         )),
@@ -95,6 +97,9 @@ mod tests {
     #[test]
     fn only_a_missing_feed_reads_as_newest() {
         assert!(matches!(no_release(Ok(404)), Ok(None)));
+        assert!(no_release(Ok(200))
+            .err()
+            .is_some_and(|e| e.contains("just now")));
         for code in [403, 500, 503] {
             assert!(no_release(Ok(code))
                 .err()

@@ -229,7 +229,7 @@ takeforge/
 │  ├─ packs/                pack loader, template render, schema validation, expanders
 │  └─ store/                SQLite migrations, cache, ledger, keychain
 ├─ workers/media/           Python 3.12 (uv): JSON-RPC server; tts/stt/assemble (ported from shorts)
-├─ packs/youtube-short-howto/  rules.md, scene.schema.json, risk_guards.toml, casting.toml, recipe.toml
+├─ packs/youtube-short-howto/  rules.md, scenario.schema.json, risk_guards.toml, casting.toml, recipe.toml
 ├─ docs/                    ARCHITECTURE.md (this file), ADRs (docs/adr/NNNN-*.md)
 ├─ .github/workflows/       ci.yml (fmt, clippy, test, ruff, pytest), release.yml (tauri build matrix)
 ├─ .gitignore  .editorconfig  LICENSE  README.md  THIRD_PARTY.md

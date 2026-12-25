@@ -64,7 +64,6 @@ pub enum PackError {
 struct Manifest {
     id: String,
     version: String,
-    scene_schema: String,
     scenario_schema: String,
     review_schema: String,
     verify_schema: String,
@@ -110,8 +109,6 @@ pub struct Pack {
     pub id: String,
     /// Version from `pack.toml`.
     pub version: String,
-    /// JSON Schema of one compact scene.
-    pub scene_schema: Value,
     /// JSON Schema of the whole scenario.
     pub scenario_schema: Value,
     /// JSON Schema of the reviewer's patches.
@@ -160,7 +157,6 @@ impl Pack {
                 source,
             })
         };
-        let scene_schema = json(&m.scene_schema, read(&m.scene_schema)?)?;
         let scenario_schema = json(&m.scenario_schema, read(&m.scenario_schema)?)?;
         let review_schema = json(&m.review_schema, read(&m.review_schema)?)?;
         let verify_schema = json(&m.verify_schema, read(&m.verify_schema)?)?;
@@ -183,7 +179,6 @@ impl Pack {
         Ok(Self {
             id: m.id,
             version: m.version,
-            scene_schema,
             scenario_schema,
             review_schema,
             verify_schema,
