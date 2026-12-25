@@ -1,5 +1,5 @@
 //! Settings → Models (TF-00065): who does which job when a Short is written, the review policy,
-//! the token limit and the channel's look.
+//! the token and cost limits, the model prices the user entered (TF-00148), and the channel's look.
 //!
 //! **Owns:** the commands that read and save `project.toml`, list the routes a role can use, and
 //! test one route.
@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use takeforge_core::{Project, ReviewPolicy, Role, Route};
+use takeforge_core::{Price, Pricing, Project, ReviewPolicy, Role, Route};
 use takeforge_packs::Pack;
 use takeforge_providers::{anthropic, gemini, local, openai, ProviderError};
 use tauri::Manager;
@@ -29,6 +29,14 @@ const LIST_DEADLINE: Duration = Duration::from_secs(10);
 /// Smallest and largest token limit per run the screen may save.
 const TOKENS_MIN: u64 = 1_000;
 const TOKENS_MAX: u64 = 50_000_000;
+
+/// Cost limit per run, in millionths of a US dollar: from one cent to $1,000.
+const COST_CAP_MIN: u64 = 10_000;
+const COST_CAP_MAX: u64 = 1_000_000_000;
+
+/// Highest price per million tokens the screen may save ($10,000), and most prices kept.
+const PRICE_MAX: u64 = 10_000_000_000;
+const PRICES_MAX: usize = 100;
 
 /// Longest hands or location text.
 const TEXT_MAX: usize = 2_000;
@@ -54,6 +62,20 @@ pub struct ProjectView {
     reviewer: Option<RouteDto>,
     verifier: RouteDto,
     tokens_per_run: u64,
+    /// Most a run may cost, in millionths of a US dollar; `None` = no cost limit.
+    cost_cap_micro_usd: Option<u64>,
+    /// Prices the user entered, in millionths of a US dollar per million tokens.
+    prices: Vec<PriceDto>,
+}
+
+/// One model's price, as the screen sees it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PriceDto {
+    provider: String,
+    model: String,
+    input: u64,
+    output: u64,
 }
 
 /// One thing a role can be set to.
@@ -123,6 +145,18 @@ fn view_of(p: &Project) -> ProjectView {
             model: String::new(),
         }),
         tokens_per_run: p.tokens_per_run(),
+        cost_cap_micro_usd: p.pricing().cap,
+        prices: p
+            .pricing()
+            .prices
+            .into_iter()
+            .map(|x| PriceDto {
+                provider: x.provider,
+                model: x.model,
+                input: x.input,
+                output: x.output,
+            })
+            .collect(),
     }
 }
 
@@ -166,6 +200,25 @@ fn apply(base: &Project, v: &ProjectView) -> Result<Project, String> {
             "The limit per Short must be between {TOKENS_MIN} and {TOKENS_MAX} tokens."
         ));
     }
+    if v.cost_cap_micro_usd
+        .is_some_and(|c| !(COST_CAP_MIN..=COST_CAP_MAX).contains(&c))
+    {
+        return Err("The cost limit per Short must be between $0.01 and $1,000.".into());
+    }
+    if v.prices.len() > PRICES_MAX {
+        return Err("Too many model prices.".into());
+    }
+    for x in &v.prices {
+        if !KEY_PROVIDERS.iter().any(|(p, _)| *p == x.provider) || x.model.len() > 200 {
+            return Err("A price names a model this version does not know.".into());
+        }
+        if x.input > PRICE_MAX || x.output > PRICE_MAX {
+            return Err(format!(
+                "The price for {} is too high; enter dollars per million tokens.",
+                x.model
+            ));
+        }
+    }
     if v.hands.len() > TEXT_MAX || v.set.len() > TEXT_MAX || v.voice.len() > 100 {
         return Err("One of the channel texts is too long.".into());
     }
@@ -175,6 +228,19 @@ fn apply(base: &Project, v: &ProjectView) -> Result<Project, String> {
     p.hands = v.hands.trim().to_owned();
     p.set = v.set.trim().to_owned();
     p.set_tokens_per_run(v.tokens_per_run);
+    p.set_pricing(Pricing {
+        cap: v.cost_cap_micro_usd,
+        prices: v
+            .prices
+            .iter()
+            .map(|x| Price {
+                provider: x.provider.clone(),
+                model: x.model.clone(),
+                input: x.input,
+                output: x.output,
+            })
+            .collect(),
+    });
     p.set_route(Role::Drafter, Some(to_route(&v.drafter)));
     p.set_route(Role::Verifier, Some(to_route(&v.verifier)));
     p.set_route(Role::Reviewer, v.reviewer.as_ref().map(to_route));
@@ -557,7 +623,22 @@ mod tests {
         });
         v.hands = "  gloved hands ".into();
         v.tokens_per_run = 50_000;
+        v.cost_cap_micro_usd = Some(500_000);
+        v.prices = vec![PriceDto {
+            provider: "anthropic".into(),
+            model: "claude-haiku-5-5".into(),
+            input: 1_000_000,
+            output: 5_000_000,
+        }];
         let p = apply(&Project::default(), &v).unwrap();
+        assert_eq!(p.pricing().cap, Some(500_000));
+        assert_eq!(
+            p.pricing()
+                .price("anthropic", "claude-haiku-5-5")
+                .unwrap()
+                .output,
+            5_000_000
+        );
         assert_eq!(p.review_policy, ReviewPolicy::Always);
         assert_eq!(p.hands, "gloved hands");
         assert_eq!(p.route(Role::Reviewer).unwrap().model, "claude-haiku-5-5");
@@ -584,6 +665,26 @@ mod tests {
         assert!(apply(&Project::default(), &v)
             .unwrap_err()
             .contains("does not know"));
+        let mut v = ok.clone();
+        v.cost_cap_micro_usd = Some(1);
+        assert!(apply(&Project::default(), &v)
+            .unwrap_err()
+            .contains("$0.01"));
+        let price = |provider: &str, input| PriceDto {
+            provider: provider.into(),
+            model: "m".into(),
+            input,
+            output: 0,
+        };
+        let mut v = ok.clone();
+        v.prices = vec![price("cli:claude", 1)];
+        assert!(apply(&Project::default(), &v)
+            .unwrap_err()
+            .contains("does not know"));
+        v.prices = vec![price("openai", PRICE_MAX + 1)];
+        assert!(apply(&Project::default(), &v)
+            .unwrap_err()
+            .contains("too high"));
         let mut v = ok;
         v.hands = "x".repeat(TEXT_MAX + 1);
         assert!(apply(&Project::default(), &v)

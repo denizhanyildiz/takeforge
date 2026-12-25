@@ -16,7 +16,10 @@ in parallel without redesign.
 - **Project** (`project.toml`, one per channel, in the user's videos folder): `language`, `voice`,
   `hands`, `set`, `review_policy` (`always | when-lint-fails | never`), `roles`
   (`drafter`, `reviewer`, `verifier` → `{ provider, model }`), `budget` (tokens per run, optional
-  cost cap per run). Missing file = defaults (local drafter, no reviewer, hand-off verifier).
+  cost cap per run), `prices` (TF-00148: one `{ provider, model, input, output }` per paid model,
+  in millionths of a US dollar per million tokens, entered by the user in Settings → Models; the
+  cost cap counts only priced calls, and an unpriced model's cost stays unknown, never guessed).
+  Missing file = defaults (local drafter, no reviewer, hand-off verifier).
 - **Role**: a name the step engine asks for; routing maps it to a provider + model. Steps never name
   a provider.
 - **Step**: `{ id, role, pack_version, input_schema, output_schema, max_output_tokens, prompt_builder }`.

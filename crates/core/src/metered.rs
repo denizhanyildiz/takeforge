@@ -1,12 +1,14 @@
 //! The cached, budgeted provider layer (TF-00059; ARCHITECTURE §6 rules 7 and 8).
 //!
-//! **Owns:** one step's trip to a provider: cache lookup, per-step output cap, run budget check,
-//! the call, the ledger row, and storing the reply for next time.
+//! **Owns:** one step's trip to a provider: cache lookup, per-step output cap, run budget and cost
+//! limit checks, the call, the ledger row (with its cost when the user entered the model's
+//! price), and storing the reply for next time.
 //! **Never:** picks a provider or model (the caller does), retries (adapters do), or shows
 //! messages (the UI turns [`StepError`] into text).
 //! **Invariants:** a cache hit costs 0 tokens and is not charged to the budget; a reply that was
 //! paid for is cached and ledgered even when it pushes the run over budget, so resuming with a
-//! bigger budget is free; replies with tool calls are never cached (tools have side effects);
+//! bigger budget is free; a model without a price has an unknown cost (`None` in the ledger) and
+//! is not held to the cost limit; replies with tool calls are never cached (tools have side effects);
 //! a reply the caller calls unusable is never cached (ADR-0011 §2) but is still ledgered.
 
 use std::sync::{Arc, Mutex};
@@ -17,6 +19,7 @@ use takeforge_store::{CacheCaps, CacheEntry, LedgerRow, Store, StoreError};
 use thiserror::Error;
 
 use crate::budget::{BudgetExceeded, TokenBudget};
+use crate::project::Pricing;
 
 /// Why a step did not produce a reply.
 #[derive(Debug, Error)]
@@ -27,6 +30,12 @@ pub enum StepError {
         .0.limit
     )]
     Budget(BudgetExceeded),
+    /// The run reached the cost limit the user set; nothing more was sent.
+    #[error(
+        "This run reached its cost limit (${:.2}) and was stopped. Raise the limit in Settings → Models to continue; finished steps are kept.",
+        *.0 as f64 / 1_000_000.0
+    )]
+    CostCap(u64),
     /// The provider failed.
     #[error(transparent)]
     Provider(#[from] ProviderError),
@@ -43,17 +52,22 @@ pub struct Metered {
     caps: CacheCaps,
     limit: u64,
     budget: Mutex<TokenBudget>,
+    pricing: Pricing,
+    /// Known cost of the run so far, in millionths of a US dollar.
+    cost: Mutex<u64>,
 }
 
 impl Metered {
     /// A gateway for `run_id`. `pack_version` is part of every cache key, so a changed pack never
-    /// reuses an old reply. Tokens the run already spent (a resumed run) count against the budget.
+    /// reuses an old reply. Tokens and known cost the run already spent (a resumed run) count
+    /// against the budget and the cost limit.
     pub async fn open(
         store: Store,
         run_id: impl Into<String>,
         pack_version: impl Into<String>,
         caps: CacheCaps,
         token_limit: u64,
+        pricing: Pricing,
     ) -> Result<Self, StoreError> {
         let run_id = run_id.into();
         let t = store.ledger_totals(&run_id).await?;
@@ -65,12 +79,26 @@ impl Metered {
             caps,
             limit: token_limit,
             budget: Mutex::new(TokenBudget::with_spent(token_limit, spent)),
+            pricing,
+            cost: Mutex::new(t.cost_micro_usd),
         })
     }
 
     /// Tokens spent by this run so far.
     pub fn spent(&self) -> u64 {
         self.budget.lock().map_or(0, |b| b.spent())
+    }
+
+    /// Known cost of this run so far, in millionths of a US dollar.
+    pub fn cost(&self) -> u64 {
+        self.cost.lock().map_or(0, |c| *c)
+    }
+
+    /// The cost limit, when the run has reached it.
+    fn over_cost(&self) -> Option<u64> {
+        // A poisoned lock counts as spent: never send more when the total is unknown.
+        let spent = self.cost.lock().map_or(u64::MAX, |c| *c);
+        self.pricing.cap.filter(|cap| spent >= *cap)
     }
 
     /// Run one step. `max_tokens` is this step's own output cap; it lowers, never raises,
@@ -86,13 +114,22 @@ impl Metered {
         req.max_output_tokens = req.max_output_tokens.min(max_tokens);
         let key = self.cache_key(provider.id(), &req);
         let cacheable = req.tools.is_empty();
+        let price = self.pricing.price(provider.id(), &req.model).cloned();
 
         if cacheable {
             // A broken cache must not stop a run: a failed read is a miss.
             if let Ok(Some(hit)) = self.store.cache_get(&key).await {
                 if let Ok(reply) = serde_json::from_str::<ChatResponse>(&hit.response) {
-                    self.ledger(provider.id(), step_id, &req.model, Usage::default(), true)
-                        .await?;
+                    let free = price.as_ref().map(|_| 0);
+                    self.ledger(
+                        provider.id(),
+                        step_id,
+                        &req.model,
+                        Usage::default(),
+                        free,
+                        true,
+                    )
+                    .await?;
                     return Ok(ChatResponse {
                         usage: Usage::default(),
                         ..reply
@@ -108,10 +145,14 @@ impl Metered {
                 attempted: self.spent(),
             }));
         }
+        if let Some(cap) = self.over_cost() {
+            return Err(StepError::CostCap(cap));
+        }
 
         let model = req.model.clone();
         let reply = provider.complete(req).await?;
-        self.ledger(provider.id(), step_id, &model, reply.usage, false)
+        let cost = price.as_ref().map(|p| p.cost(&reply.usage));
+        self.ledger(provider.id(), step_id, &model, reply.usage, cost, false)
             .await?;
         if cacheable && reply.tool_calls.is_empty() && usable(&reply.text) {
             let entry = CacheEntry {
@@ -129,6 +170,12 @@ impl Metered {
             .lock()
             .map_or(Ok(()), |mut b| b.charge(reply.usage));
         charged.map_err(StepError::Budget)?;
+        if let (Some(cost), Ok(mut spent)) = (cost, self.cost.lock()) {
+            *spent = spent.saturating_add(cost);
+        }
+        if let Some(cap) = self.over_cost() {
+            return Err(StepError::CostCap(cap));
+        }
         Ok(reply)
     }
 
@@ -138,6 +185,7 @@ impl Metered {
         step_id: &str,
         model: &str,
         usage: Usage,
+        cost_micro_usd: Option<u64>,
         cache_hit: bool,
     ) -> Result<(), StoreError> {
         self.store
@@ -149,7 +197,7 @@ impl Metered {
                 input_tokens: usage.input_tokens,
                 cached_input_tokens: usage.cached_input_tokens,
                 output_tokens: usage.output_tokens,
-                cost_micro_usd: None,
+                cost_micro_usd,
                 cache_hit,
             })
             .await
@@ -220,9 +268,27 @@ mod tests {
     }
 
     async fn gateway(pack: &str, limit: u64, store: Store, _fake: Arc<Fake>) -> Metered {
-        Metered::open(store, "run1", pack, CacheCaps::default(), limit)
+        priced(pack, limit, store, Pricing::default()).await
+    }
+
+    async fn priced(pack: &str, limit: u64, store: Store, pricing: Pricing) -> Metered {
+        Metered::open(store, "run1", pack, CacheCaps::default(), limit, pricing)
             .await
             .unwrap()
+    }
+
+    /// $1 per million input tokens and $2 per million output tokens for the fake model `m`: one
+    /// call (100 in, 50 out) costs 200 millionths.
+    fn pricing(cap: Option<u64>) -> Pricing {
+        Pricing {
+            cap,
+            prices: vec![crate::project::Price {
+                provider: "fake".into(),
+                model: "m".into(),
+                input: 1_000_000,
+                output: 2_000_000,
+            }],
+        }
     }
 
     fn prov(f: &Arc<Fake>) -> Arc<dyn LlmProvider> {
@@ -332,5 +398,53 @@ mod tests {
             .unwrap();
         let again = gateway("v1", 10_000, store, f.clone()).await;
         assert_eq!(again.spent(), 150);
+    }
+
+    #[tokio::test]
+    async fn a_priced_call_is_ledgered_with_its_cost_and_the_limit_stops_the_run() {
+        let store = Store::open_in_memory().await.unwrap();
+        let f = fake();
+        let g = priced("v1", 10_000, store.clone(), pricing(Some(300))).await;
+        g.run_step(&prov(&f), "s1", 400, req("a"), &|_| true)
+            .await
+            .unwrap();
+        assert_eq!(g.cost(), 200);
+        // The second call is paid and kept, then the run stops at the limit.
+        let err = g
+            .run_step(&prov(&f), "s2", 400, req("b"), &|_| true)
+            .await
+            .unwrap_err();
+        assert!(matches!(err, StepError::CostCap(300)));
+        assert!(err.to_string().contains("cost limit ($0.00)"));
+        // Nothing more is sent, and a resumed run starts from the ledger's cost.
+        let again = priced("v1", 10_000, store.clone(), pricing(Some(300))).await;
+        assert_eq!(again.cost(), 400);
+        assert!(matches!(
+            again
+                .run_step(&prov(&f), "s3", 400, req("c"), &|_| true)
+                .await,
+            Err(StepError::CostCap(300))
+        ));
+        assert_eq!(f.calls.load(Ordering::SeqCst), 2);
+        assert_eq!(
+            store.ledger_totals("run1").await.unwrap().cost_micro_usd,
+            400
+        );
+    }
+
+    #[tokio::test]
+    async fn a_model_without_a_price_has_no_cost_and_is_not_held_to_the_limit() {
+        let store = Store::open_in_memory().await.unwrap();
+        let f = fake();
+        let mut unpriced = pricing(Some(1));
+        unpriced.prices.clear();
+        let g = priced("v1", 10_000, store.clone(), unpriced).await;
+        for topic in ["a", "b"] {
+            g.run_step(&prov(&f), "s", 400, req(topic), &|_| true)
+                .await
+                .unwrap();
+        }
+        assert_eq!(g.cost(), 0);
+        assert_eq!(store.ledger_totals("run1").await.unwrap().cost_micro_usd, 0);
     }
 }
