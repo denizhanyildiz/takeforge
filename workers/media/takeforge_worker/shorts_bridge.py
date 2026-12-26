@@ -76,6 +76,9 @@ STYLE: dict[str, tuple[tuple[str, ...], Any, Any]] = {
     "accent": (("subtitles", "highlight_color"), "#E85D04", r"#[0-9a-fA-F]{6}"),
     "musicLevel": (("music_level",), 0.16, (0, 0.5)),
 }
+#: Where the recorded voice samples are kept, under ``output/``, and what they say.
+SAMPLES_DIR = ".voice-samples"
+SAMPLE_LINE = "Warm the mug first, because a cold one steals the heat. Then pour slowly."
 MUSIC_TYPES = {".mp3", ".m4a", ".aac", ".wav", ".ogg", ".flac"}
 
 
@@ -408,6 +411,7 @@ class ShortsBridge:
             "carousel",
             "style",
             "save_style",
+            "voice_sample",
         ):
             server.method(f"shorts.{name}")(getattr(self, name))
 
@@ -688,23 +692,14 @@ class ShortsBridge:
                 + "; ".join(f"{f['where']}: {f['message']}" for f in blocking)
             )
         data = self._scenario(job)
-        pipeline, tts, brief = (self._module(m) for m in ("pipeline", "tts", "brief"))
+        pipeline, brief = (self._module(m) for m in ("pipeline", "brief"))
         topic = data.get("topic") or data.get("title") or job.name
         scenes = pipeline._full_scenes(data, topic)
         # An old record of the words must never vouch for a new recording that is cut short.
         (job / NARRATION_LINES).unlink(missing_ok=True)
         (job / WORDS_FILE).unlink(missing_ok=True)
-        # The voice chosen in Settings → Models wins over the legacy settings.json for this call.
-        cfg = getattr(self._module("config"), "CFG", None)
         voice = self._voice(params)
-        previous = cfg.get("voice") if isinstance(cfg, dict) else None
-        if voice and isinstance(cfg, dict):
-            cfg["voice"] = voice
-        try:
-            durations = self._run_stage(job, "narration", tts.make_voice, scenes, job)
-        finally:
-            if voice and isinstance(cfg, dict):
-                cfg["voice"] = previous
+        durations = self._run_stage(job, "narration", self._record, voice, scenes, job)
         (job / "timing.json").write_text(
             json.dumps({"scene_durations": durations}, indent=2, ensure_ascii=False),
             encoding="utf-8",
@@ -716,6 +711,39 @@ class ShortsBridge:
         self._run_stage(job, "brief", brief.write_brief, job, data, scenes, durations)
         (job / self._module("config").VEO_DIR).mkdir(exist_ok=True)
         return self.narration({"job": str(job), "voice": voice})
+
+    def _record(self, voice: str, scenes: list[Any], folder: Path) -> list[float]:
+        """Read the scenes aloud into ``folder``. ``voice`` (chosen in Settings → Models) wins over
+        the legacy settings.json for this call; "" keeps the legacy one."""
+        cfg = getattr(self._module("config"), "CFG", None)
+        previous = cfg.get("voice") if isinstance(cfg, dict) else None
+        if voice and isinstance(cfg, dict):
+            cfg["voice"] = voice
+        try:
+            return self._module("tts").make_voice(scenes, folder)
+        except OSError as exc:  # also what the voice download raises
+            raise BridgeError(
+                "The voice could not be recorded. A voice is fetched from the internet the first "
+                "time: check the connection, and that the disk is not full, then try again."
+            ) from exc
+        finally:
+            if voice and isinstance(cfg, dict):
+                cfg["voice"] = previous
+
+    def voice_sample(self, params: dict[str, Any]) -> str:
+        """One line in ``voice`` at the chosen speaking speed; returns the sound file. It is kept
+        in a hidden folder of ``output/`` (which the app may play from) for the next time."""
+        self._require(params, "voice")
+        voice = self._voice(params)
+        folder = self.root / "output" / SAMPLES_DIR
+        target = folder / f"{voice}-{self.style({})['speed']:.2f}.wav"
+        if not target.is_file():
+            new = folder / "new"
+            new.mkdir(parents=True, exist_ok=True)
+            self._record(voice, [{"narration": SAMPLE_LINE}], new)
+            os.replace(new / "narration.wav", target)
+            shutil.rmtree(new, ignore_errors=True)
+        return str(target)
 
     def _voice(self, params: dict[str, Any]) -> str:
         """The chosen voice name, or "" for the legacy default. It names a file under ``voices/``,

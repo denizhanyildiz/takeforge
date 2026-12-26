@@ -1379,6 +1379,34 @@ def test_prepare_reads_with_the_voice_chosen_in_settings(fake_bridge):
     assert cfg["voice"] == "af_bella"
 
 
+def test_a_voice_sample_is_recorded_once_per_voice_and_speed(fake_bridge):
+    bridge, _job = fake_bridge
+    (bridge.root / "settings.json").write_text("{}")
+    tts, cfg = bridge._module("tts"), bridge._module("config").CFG
+    real, used = tts.make_voice, []
+
+    def spy(scenes, folder):
+        used.append(cfg["voice"])
+        return real(scenes, folder)
+
+    tts.make_voice = spy
+    first = bridge.voice_sample({"voice": "bf_emma"})
+    assert Path(first).is_file() and bridge.voice_sample({"voice": "bf_emma"}) == first
+    (bridge.root / "settings.json").write_text('{"speech_speed": 1.2}')
+    assert bridge.voice_sample({"voice": "bf_emma"}) != first
+    assert used == ["bf_emma", "bf_emma"] and cfg["voice"] == "af_bella"
+    assert [p.suffix for p in Path(first).parent.iterdir()] == [".wav", ".wav"]
+    with pytest.raises(BridgeError, match="not a voice name"):
+        bridge.voice_sample({"voice": "../x"})
+
+    def offline(*_a):
+        raise OSError("no route to host")
+
+    tts.make_voice = offline
+    with pytest.raises(BridgeError, match="check the connection"):
+        bridge.voice_sample({"voice": "am_puck"})
+
+
 def test_prepare_refuses_a_voice_that_is_not_a_voice_name(fake_bridge):
     bridge, job = fake_bridge
     _approved(job)

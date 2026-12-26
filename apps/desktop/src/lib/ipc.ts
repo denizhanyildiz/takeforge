@@ -152,6 +152,8 @@ export interface VideoStyle {
   /** Music volume under the voice, 0 to 0.5. */
   musicLevel: number;
 }
+/** One line in this voice, at the chosen speaking speed; returns the sound file. */
+export const voiceSample = (voice: string) => invoke<string>("voice_sample", { voice });
 export const videoStyle = () => invoke<VideoStyle>("video_style");
 /** Save the given values only; returns the whole style as saved. */
 export const saveStyle = (change: Partial<VideoStyle>) => invoke<VideoStyle>("save_video_style", { change });

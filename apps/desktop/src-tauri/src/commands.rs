@@ -281,6 +281,27 @@ pub async fn narration(
     .await
 }
 
+/// One line in `voice`, so it can be heard before it is chosen (`shorts.voice_sample`, TF-00165);
+/// returns the sound file. Loads Kokoro like the narration, so it holds the heavy-job permit.
+#[tauri::command]
+pub async fn voice_sample(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    lock: State<'_, HeavyJobLock>,
+    voice: String,
+) -> Result<Value, String> {
+    let _permit = lock
+        .try_acquire(HeavyJobKind::TextToSpeech)
+        .ok_or_else(|| BUSY.to_owned())?;
+    call_worker(
+        &app,
+        &state,
+        "shorts.voice_sample",
+        json!({ "voice": voice }),
+    )
+    .await
+}
+
 /// The narration voice from Settings → Models; "" (the legacy default) when none is saved or
 /// `project.toml` cannot be read, so a broken settings file never blocks the narration.
 fn chosen_voice(app: &AppHandle) -> String {

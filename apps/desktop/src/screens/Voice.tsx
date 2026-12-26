@@ -22,6 +22,7 @@ import { Timeline } from "@/components/panelui/timeline";
 import { ErrorText } from "@/components/ScreenHeader";
 import { Loading } from "@/screens/Studio";
 import { CANCELLED, cancelJob, fileUrl, narration, prepareJob, type Narration } from "@/lib/ipc";
+import { voiceName } from "@/lib/voices";
 import { runHeavy, takeFailure, useHeavyRun, type HeavyRun } from "@/lib/heavy";
 
 interface Props {
@@ -119,7 +120,7 @@ export default function Voice({ job, clipsDone, onChanged, onNext }: Props) {
               Make narration
             </Button>
             <span className="text-sm text-muted-foreground">
-              {data.scenes.length} scenes and the outro{data.voice && ` · voice ${data.voice}`}
+              {data.scenes.length} scenes and the outro{data.voice && ` · ${voiceName(data.voice)}`}
             </span>
           </div>
           {blocked && <p className="text-sm text-muted-foreground">{blocked}</p>}

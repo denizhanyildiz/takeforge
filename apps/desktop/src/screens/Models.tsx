@@ -7,7 +7,8 @@
  * Models are listed and tested only when the page opens or "Test" is pressed, never on a timer.
  * A key is never read here: Rust uses it to ask the provider and returns only the answer.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { PlayIcon, SquareIcon } from "lucide-react";
 import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
 import { Frame } from "@/components/panelui/frame";
@@ -28,7 +29,11 @@ import {
   type TestResult,
   type UsageView,
   usageGet,
+  voiceSample,
+  fileUrl,
 } from "@/lib/ipc";
+import { runHeavy, useHeavyRun } from "@/lib/heavy";
+import { VOICES, voiceName } from "@/lib/voices";
 
 /** Descriptions in a row are single-line by default; these ones are sentences and must wrap. */
 const WRAP =
@@ -53,11 +58,6 @@ const POLICIES: { id: ProjectView["reviewPolicy"]; title: string; text: string }
   { id: "never", title: "Never", text: "You edit by hand; the free checks still run and show their findings." },
 ];
 
-const VOICES = [
-  { value: "af_bella", label: "Bella (female)" },
-  { value: "am_michael", label: "Michael (male)" },
-];
-
 /** Providers billed per token; the only ones a price can be entered for. */
 const PRICED = ["anthropic", "openai", "gemini"];
 
@@ -66,6 +66,52 @@ const toMicro = (text: string) => (text.trim() === "" ? null : Math.round(Number
 const toText = (micro: number | null | undefined) => (micro == null ? "" : String(micro / 1_000_000));
 // A safe integer, so a typed "1e20" is refused here instead of reaching Rust as a float.
 const valid = (micro: number | null): micro is number => micro !== null && Number.isSafeInteger(micro) && micro >= 0;
+
+/** Hear the chosen voice say one line, before saving it. Recorded on this computer, then kept. */
+function Listen({ voice, onError }: { voice: string; onError: (message: string | null) => void }) {
+  const run = useHeavyRun();
+  const audio = useRef<HTMLAudioElement | null>(null);
+  /** The voice wanted now: a recording that ends after another was picked is not played. */
+  const wanted = useRef<string | null>(voice);
+  const [playing, setPlaying] = useState(false);
+  const making = run?.kind === "voice-sample";
+
+  const stop = () => {
+    audio.current?.pause();
+    audio.current = null;
+    setPlaying(false);
+  };
+  useEffect(() => {
+    wanted.current = voice;
+    return () => {
+      wanted.current = null;
+      stop();
+    };
+  }, [voice]);
+
+  const play = async () => {
+    onError(null);
+    try {
+      const file = await runHeavy("", "voice-sample", () => voiceSample(voice));
+      if (wanted.current !== voice) return;
+      const el = new Audio(fileUrl(file));
+      audio.current = el;
+      el.onended = stop;
+      setPlaying(true);
+      await el.play();
+    } catch (e) {
+      if (wanted.current !== voice) return;
+      stop();
+      onError(String(e));
+    }
+  };
+  return (
+    <Button size="sm" variant="outline" loading={making} disabled={run !== null} onClick={() => (playing ? stop() : void play())}>
+      {playing ? <SquareIcon /> : <PlayIcon />}
+      {playing ? "Stop" : "Listen"}
+    </Button>
+  );
+}
 
 /** One paid model's prices. Both are needed before the price is kept; the fields keep what was
  * typed (the screen remounts them after Save and Discard). */
@@ -532,10 +578,11 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
           <Frame.Row>
             <Frame.Content className="whitespace-normal">
               <Frame.Title>Narration voice</Frame.Title>
-              <Frame.Description className={WRAP}>Used when the voice is recorded.</Frame.Description>
+              <Frame.Description className={WRAP}>Used when the voice is recorded. A new voice is fetched the first time (under 1 MB).</Frame.Description>
             </Frame.Content>
             <Frame.Actions>
-              <Select items={VOICES} value={voice} onValueChange={(v) => change({ voice: String(v) })}>
+              <Listen voice={voice} onError={setError} />
+              <Select items={VOICES.some((v) => v.value === voice) ? VOICES : [...VOICES, { value: voice, label: voiceName(voice) }]} value={voice} onValueChange={(v) => change({ voice: String(v) })}>
                 <Select.Trigger aria-label="Narration voice" className="min-w-48">
                   <Select.Value />
                 </Select.Trigger>
