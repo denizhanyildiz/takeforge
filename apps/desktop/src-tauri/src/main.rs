@@ -184,6 +184,7 @@ fn main() {
             commands::upload_text,
             commands::carousel_make,
             commands::save_published,
+            commands::save_upload_text,
             commands::video_style,
             commands::voice_sample,
             commands::save_video_style,

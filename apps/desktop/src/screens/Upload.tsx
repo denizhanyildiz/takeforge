@@ -1,6 +1,6 @@
 /**
  * Upload panel of the Video stage (TF-00021): the title, description and hashtags the build
- * wrote, each with a Copy button, the thumbnails to pick from, a way to YouTube Studio, and
+ * wrote (or the user's own version, TF-00171), each with a Copy button, the thumbnails to pick from, a way to YouTube Studio, and
  * "Mark as published" with an optional link. The same video also goes on TikTok and Instagram
  * Reels: their captions are made from the YouTube text by the worker (TF-00112). "Make carousel"
  * draws the scenario's steps as 4:5 photo-carousel slides in the job folder (TF-00114).
@@ -9,13 +9,14 @@
  * (AGENTS.md rule 2). The published mark is a small file in the job folder (`published.json`)
  * written by the worker, which also checks that a link is a YouTube one.
  */
-import { useEffect, useState } from "react";
-import { CheckIcon, CopyIcon, ExternalLinkIcon, FolderOpenIcon, GalleryHorizontalIcon, UndoIcon, UploadIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CheckIcon, CopyIcon, ExternalLinkIcon, FolderOpenIcon, GalleryHorizontalIcon, PencilIcon, UndoIcon, UploadIcon } from "lucide-react";
 import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
 import { Field } from "@/components/panelui/field";
 import { Input } from "@/components/panelui/input";
+import { Textarea } from "@/components/panelui/textarea";
 import { ErrorText } from "@/components/ScreenHeader";
 import {
   carouselMake,
@@ -24,9 +25,17 @@ import {
   revealJob,
   SHOW_IN_FILES,
   savePublished,
+  saveUploadText,
   uploadText,
   type UploadText,
+  type UploadWords,
 } from "@/lib/ipc";
+
+/** YouTube's limit for a title; the worker checks it too. */
+const TITLE_LIMIT = 100;
+
+/** Text being edited, by video: it is still there after a rebuild or a look at another screen. */
+const drafts = new Map<string, UploadWords>();
 
 interface Props {
   job: string;
@@ -43,6 +52,16 @@ export function Upload({ job, version, onChanged }: Props) {
   const [saving, setSaving] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const [drawn, setDrawn] = useState(0);
+  /** The text being edited; null while it is only shown. */
+  const [draft, showDraft] = useState<UploadWords | null>(() => drafts.get(job) ?? null);
+  /** Edit text was pressed here: only then the form takes the focus (and the scroll). */
+  const pressed = useRef(false);
+  const [textError, setTextError] = useState<string | null>(null);
+  const setDraft = (text: UploadWords | null) => {
+    if (text) drafts.set(job, text);
+    else drafts.delete(job);
+    showDraft(text);
+  };
 
   useEffect(() => {
     let live = true;
@@ -78,6 +97,24 @@ export function Upload({ job, version, onChanged }: Props) {
       .finally(() => setDrawing(false));
   };
 
+  const titleLength = [...(draft?.title.trim() ?? "")].length;
+  const original = data.original;
+  const isOriginal =
+    draft?.title === original?.title &&
+    draft?.description === original?.description &&
+    draft?.hashtags === original?.hashtags;
+  const keepText = (text: UploadWords) => {
+    setSaving(true);
+    setTextError(null);
+    saveUploadText(job, text)
+      .then((d) => {
+        setData(d);
+        setDraft(null);
+      })
+      .catch((e) => setTextError(String(e)))
+      .finally(() => setSaving(false));
+  };
+
   const mark = (published: boolean) => {
     setSaving(true);
     setError(null);
@@ -107,9 +144,88 @@ export function Upload({ job, version, onChanged }: Props) {
         </Card.Description>
       </Card.Header>
       <Card.Content className="flex flex-col gap-4">
-        <CopyField label="Title" text={data.title} />
-        <CopyField label="Description" text={data.description} multiline />
-        <CopyField label="Hashtags" text={data.hashtags} />
+        {draft ? (
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              keepText(draft);
+            }}
+          >
+            <fieldset disabled={saving} className="contents">
+              <Field invalid={titleLength > TITLE_LIMIT}>
+                <Field.Label>Title</Field.Label>
+                <Input autoFocus={pressed.current} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+                <Field.Description>
+                  {titleLength} of {TITLE_LIMIT} characters
+                </Field.Description>
+              </Field>
+              <Field>
+                <Field.Label>Description</Field.Label>
+                <Textarea
+                  rows={6}
+                  value={draft.description}
+                  onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                />
+              </Field>
+              <Field>
+                <Field.Label>Hashtags</Field.Label>
+                <Input value={draft.hashtags} onChange={(e) => setDraft({ ...draft, hashtags: e.target.value })} />
+              </Field>
+              {textError && <ErrorText>{textError}</ErrorText>}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="submit"
+                  disabled={saving || (!isOriginal && (!draft.title.trim() || titleLength > TITLE_LIMIT))}
+                >
+                  Save text
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={saving}
+                  onClick={() => {
+                    setDraft(null);
+                    setTextError(null);
+                  }}
+                >
+                  Cancel
+                </Button>
+                {original && !isOriginal && (
+                  <Button type="button" variant="ghost" disabled={saving} onClick={() => setDraft(original)}>
+                    <UndoIcon />
+                    Fill in the original text
+                  </Button>
+                )}
+              </div>
+            </fieldset>
+          </form>
+        ) : (
+          <>
+            <CopyField label="Title" text={data.title} />
+            <CopyField label="Description" text={data.description} multiline />
+            <CopyField label="Hashtags" text={data.hashtags} />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={saving}
+                onClick={() => {
+                  setTextError(null);
+                  pressed.current = true;
+                  // Not kept as a draft before something is typed.
+                  showDraft({ title: data.title, description: data.description, hashtags: data.hashtags });
+                }}
+              >
+                <PencilIcon />
+                Edit text
+              </Button>
+              {data.edited && (
+                <span className="text-xs text-muted-foreground">Your own text. Building again keeps it.</span>
+              )}
+            </div>
+          </>
+        )}
 
         {data.thumbnails.length > 0 && (
           <div className="flex flex-col gap-2">

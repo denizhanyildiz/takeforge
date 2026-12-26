@@ -420,6 +420,19 @@ pub async fn upload_text(
     call_worker(&app, &state, "shorts.upload", json!({ "job": job })).await
 }
 
+/// Keep the user's own title, description and hashtags (`shorts.save_upload_text`; the worker
+/// checks YouTube's limits). Saving the build's own text takes the user's version away.
+#[tauri::command]
+pub async fn save_upload_text(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job: PathBuf,
+    text: Value,
+) -> Result<Value, String> {
+    let params = json!({ "job": job, "text": text });
+    call_worker(&app, &state, "shorts.save_upload_text", params).await
+}
+
 /// Mark the video published on YouTube (with its link, optional) or take the mark back
 /// (`shorts.save_published`; the worker checks the link is a YouTube one).
 #[tauri::command]
