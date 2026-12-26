@@ -28,10 +28,14 @@ import {
   saveUploadText,
   uploadText,
   type UploadText,
+  type UploadWords,
 } from "@/lib/ipc";
 
 /** YouTube's limit for a title; the worker checks it too. */
 const TITLE_LIMIT = 100;
+
+/** Text being edited, by video: it is still there after a rebuild or a look at another screen. */
+const drafts = new Map<string, UploadWords>();
 
 interface Props {
   job: string;
@@ -49,7 +53,13 @@ export function Upload({ job, version, onChanged }: Props) {
   const [drawing, setDrawing] = useState(false);
   const [drawn, setDrawn] = useState(0);
   /** The text being edited; null while it is only shown. */
-  const [draft, setDraft] = useState<{ title: string; description: string; hashtags: string } | null>(null);
+  const [draft, showDraft] = useState<UploadWords | null>(() => drafts.get(job) ?? null);
+  const [textError, setTextError] = useState<string | null>(null);
+  const setDraft = (text: UploadWords | null) => {
+    if (text) drafts.set(job, text);
+    else drafts.delete(job);
+    showDraft(text);
+  };
 
   useEffect(() => {
     let live = true;
@@ -86,15 +96,20 @@ export function Upload({ job, version, onChanged }: Props) {
   };
 
   const titleLength = [...(draft?.title.trim() ?? "")].length;
-  const keepText = (text: typeof draft) => {
+  const original = data.original;
+  const isOriginal =
+    draft?.title === original?.title &&
+    draft?.description === original?.description &&
+    draft?.hashtags === original?.hashtags;
+  const keepText = (text: UploadWords) => {
     setSaving(true);
-    setError(null);
+    setTextError(null);
     saveUploadText(job, text)
       .then((d) => {
         setData(d);
         setDraft(null);
       })
-      .catch((e) => setError(String(e)))
+      .catch((e) => setTextError(String(e)))
       .finally(() => setSaving(false));
   };
 
@@ -135,42 +150,53 @@ export function Upload({ job, version, onChanged }: Props) {
               keepText(draft);
             }}
           >
-            <Field invalid={titleLength > TITLE_LIMIT}>
-              <Field.Label>Title</Field.Label>
-              <Input autoFocus value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-              <Field.Description>
-                {titleLength} of {TITLE_LIMIT} characters
-              </Field.Description>
-            </Field>
-            <Field>
-              <Field.Label>Description</Field.Label>
-              <Textarea
-                rows={6}
-                value={draft.description}
-                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-              />
-            </Field>
-            <Field>
-              <Field.Label>Hashtags</Field.Label>
-              <Input value={draft.hashtags} onChange={(e) => setDraft({ ...draft, hashtags: e.target.value })} />
-            </Field>
-            {error && <ErrorText>{error}</ErrorText>}
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" disabled={saving || !draft.title.trim() || titleLength > TITLE_LIMIT}>
-                Save text
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={saving}
-                onClick={() => {
-                  setDraft(null);
-                  setError(null);
-                }}
-              >
-                Cancel
-              </Button>
-            </div>
+            <fieldset disabled={saving} className="contents">
+              <Field invalid={titleLength > TITLE_LIMIT}>
+                <Field.Label>Title</Field.Label>
+                <Input autoFocus value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+                <Field.Description>
+                  {titleLength} of {TITLE_LIMIT} characters
+                </Field.Description>
+              </Field>
+              <Field>
+                <Field.Label>Description</Field.Label>
+                <Textarea
+                  rows={6}
+                  value={draft.description}
+                  onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                />
+              </Field>
+              <Field>
+                <Field.Label>Hashtags</Field.Label>
+                <Input value={draft.hashtags} onChange={(e) => setDraft({ ...draft, hashtags: e.target.value })} />
+              </Field>
+              {textError && <ErrorText>{textError}</ErrorText>}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="submit"
+                  disabled={saving || (!isOriginal && (!draft.title.trim() || titleLength > TITLE_LIMIT))}
+                >
+                  Save text
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={saving}
+                  onClick={() => {
+                    setDraft(null);
+                    setTextError(null);
+                  }}
+                >
+                  Cancel
+                </Button>
+                {original && !isOriginal && (
+                  <Button type="button" variant="ghost" disabled={saving} onClick={() => setDraft(original)}>
+                    <UndoIcon />
+                    Fill in the original text
+                  </Button>
+                )}
+              </div>
+            </fieldset>
           </form>
         ) : (
           <>
@@ -183,7 +209,7 @@ export function Upload({ job, version, onChanged }: Props) {
                 variant="secondary"
                 disabled={saving}
                 onClick={() => {
-                  setError(null);
+                  setTextError(null);
                   setDraft({ title: data.title, description: data.description, hashtags: data.hashtags });
                 }}
               >
@@ -191,13 +217,7 @@ export function Upload({ job, version, onChanged }: Props) {
                 Edit text
               </Button>
               {data.edited && (
-                <>
-                  <Button size="sm" variant="ghost" disabled={saving} onClick={() => keepText(null)}>
-                    <UndoIcon />
-                    Use the original text
-                  </Button>
-                  <span className="text-xs text-muted-foreground">Your own text. Building again keeps it.</span>
-                </>
+                <span className="text-xs text-muted-foreground">Your own text. Building again keeps it.</span>
               )}
             </div>
           </>
@@ -321,7 +341,7 @@ export function Upload({ job, version, onChanged }: Props) {
             </Button>
           </div>
         )}
-        {error && !draft && <ErrorText>{error}</ErrorText>}
+        {error && <ErrorText>{error}</ErrorText>}
       </Card.Content>
     </Card>
   );

@@ -1277,14 +1277,15 @@ def test_the_users_own_upload_text_survives_a_rebuild_and_can_be_taken_back(all_
     bridge.assemble(call)
     made = bridge.upload(call)
     assert made["edited"] is False
-    text = {"title": " My \n title ", "description": "One\r\n#two", "hashtags": "a, #b #ç"}
+    text = {"title": " My \n title ", "description": "One\r\n#two", "hashtags": "a, #b#ç. (#d) -"}
     mine = bridge.save_upload_text({**call, "text": text})
-    expected = {"title": "My title", "description": "One\n#two", "hashtags": "#a #b #ç"}
+    expected = {"title": "My title", "description": "One\n#two", "hashtags": "#a #b #ç #d"}
     assert {k: mine[k] for k in expected} == expected and mine["edited"]
     assert "My title" in mine["captions"]["tiktok"]
     bridge.assemble(call)
     assert bridge.upload(call)["title"] == "My title"
-    assert bridge.save_upload_text({**call, "text": None}) == made
+    assert bridge.save_upload_text({**call, "text": made["original"]}) == made
+    assert not (job / "upload_edit.json").exists()
 
 
 @pytest.mark.parametrize(

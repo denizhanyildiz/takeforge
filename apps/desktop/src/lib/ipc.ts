@@ -489,6 +489,8 @@ export const videoStage = (job: string) => invoke<VideoStage>("video", { job });
 export const assembleJob = (job: string) => invoke<VideoStage>("assemble_job", { job });
 
 /** Mirrors the result of `shorts.upload`: what to paste into YouTube. */
+export type UploadWords = Pick<UploadText, "title" | "description" | "hashtags">;
+
 export interface UploadText {
   job: string;
   /** The build wrote the upload text. */
@@ -498,6 +500,8 @@ export interface UploadText {
   hashtags: string;
   /** The title, description and hashtags are the user's own, not the build's (TF-00171). */
   edited: boolean;
+  /** What the build wrote; null before a build. */
+  original: UploadWords | null;
   thumbnails: string[];
   /** Set when the user marked the video published: when, and its link if they gave one. */
   published: { at: string; url: string | null } | null;
@@ -510,8 +514,8 @@ export interface UploadText {
 }
 
 export const uploadText = (job: string) => invoke<UploadText>("upload_text", { job });
-/** Keep the user's own upload text; null goes back to the text the build wrote. */
-export const saveUploadText = (job: string, text: Pick<UploadText, "title" | "description" | "hashtags"> | null) =>
+/** Keep the user's own upload text; saving `original` takes that version away. */
+export const saveUploadText = (job: string, text: UploadWords) =>
   invoke<UploadText>("save_upload_text", { job, text });
 /** Mark published (with an optional YouTube link) or take the mark back. */
 export const savePublished = (job: string, published: boolean, url?: string) =>

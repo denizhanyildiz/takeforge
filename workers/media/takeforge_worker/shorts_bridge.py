@@ -236,14 +236,15 @@ def _extras(job: Path) -> list[Path]:
 
 
 @contextlib.contextmanager
-def _plain_disk_error() -> Iterator[None]:
-    """A recording that cannot be kept, in plain words."""
+def _plain_disk_error(what: str = "recording") -> Iterator[None]:
+    """A recording (or text) that cannot be kept, in plain words."""
     try:
         yield
     except OSError as exc:
         raise BridgeError(
-            "The recording could not be saved in the video's folder. Check that the disk is not "
-            "full and that no other program is using the video's files, then try again."
+            f"The {what} could not be saved in the video's folder. Check that the disk is not "
+            "full, that you may write to the folder and that no other program is using the "
+            "video's files, then try again."
         ) from exc
 
 
@@ -323,9 +324,10 @@ def _upload_edit(job: Path) -> dict[str, str] | None:
     try:
         edit = json.loads((job / UPLOAD_EDIT_FILE).read_text(encoding="utf-8"))
         text = {name: edit[name] for name in UPLOAD_FIELDS}
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
         return None
-    return text if all(isinstance(value, str) for value in text.values()) else None
+    usable = all(isinstance(value, str) for value in text.values()) and text["title"].strip()
+    return text if usable else None
 
 
 # Caption limits (TF-00112): both apps cap a caption at 2,200 characters; Instagram allows at
@@ -1394,6 +1396,7 @@ class ShortsBridge:
             "description": "",
             "hashtags": "",
             "edited": False,
+            "original": None,
             "thumbnails": sorted(str(p) for p in job.glob("thumbnail_*.png")),
             "published": None,
             "srt": (job / SRT_FILE).is_file(),
@@ -1404,7 +1407,9 @@ class ShortsBridge:
             try:
                 edit = _upload_edit(job)
                 result["edited"] = edit is not None
-                result.update(edit or parse_upload_text(text_file.read_text(encoding="utf-8")))
+                original = parse_upload_text(text_file.read_text(encoding="utf-8"))
+                result["original"] = original
+                result.update(edit or original)
                 result["captions"] = captions(
                     result["title"], result["description"], result["hashtags"]
                 )
@@ -1416,20 +1421,21 @@ class ShortsBridge:
         return result
 
     def save_upload_text(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Keep the user's own title, description and hashtags; without ``text`` the ones the
-        build wrote count again."""
+        """Keep the user's own title, description and hashtags. Saving the text the build wrote
+        takes the user's version away again."""
         job = self._job(params)
         target = job / UPLOAD_EDIT_FILE
         text = params.get("text")
-        if text is None:
-            target.unlink(missing_ok=True)
-            return self.upload({"job": str(job)})
         if not isinstance(text, dict):
             raise BridgeError("That upload text cannot be used.")
+        if text == self.upload({"job": str(job)})["original"]:
+            with _plain_disk_error("text"):
+                target.unlink(missing_ok=True)
+            return self.upload({"job": str(job)})
         title, description, tags = (str(text.get(name) or "") for name in UPLOAD_FIELDS)
         title = " ".join(title.split())
         description = description.replace("\r\n", "\n").strip()
-        words = (word.strip("#") for word in re.split(r"[\s,]+", tags))
+        words = (w.strip(".:!?()[]{}\"'-") for w in re.split(r"[\s,;،、#]+", tags))
         hashtags = " ".join(f"#{word}" for word in words if word)
         if not title:
             raise BridgeError("The title is empty. YouTube needs one.")
@@ -1447,14 +1453,9 @@ class ShortsBridge:
             raise BridgeError("YouTube does not accept the signs < and >. Take them out.")
         edit = dict(zip(UPLOAD_FIELDS, (title, description, hashtags), strict=True))
         tmp = target.with_suffix(".tmp")
-        try:
+        with _plain_disk_error("text"):
             tmp.write_text(json.dumps(edit, indent=2, ensure_ascii=False), encoding="utf-8")
             os.replace(tmp, target)
-        except OSError as exc:
-            raise BridgeError(
-                "The text could not be saved in the video's folder. Check that the disk is not "
-                "full."
-            ) from exc
         return self.upload({"job": str(job)})
 
     @staticmethod
