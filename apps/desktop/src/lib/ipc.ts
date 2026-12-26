@@ -197,6 +197,8 @@ export const IS_MAC = navigator.userAgent.includes("Mac");
 export const listJobs = () => invoke<JobsList>("list_jobs");
 /** Show a job in Finder / Explorer, with its video selected when it has one. */
 export const revealJob = (job: string) => invoke<void>("reveal_job", { job });
+/** Copy the finished video to `target`, chosen in a save dialog (`lib/saveCopy`). */
+export const copyVideo = (job: string, target: string) => invoke<void>("save_video_copy", { job, target });
 /** The file manager's own name, for the buttons that call `revealJob`. */
 export const SHOW_IN_FILES = navigator.userAgent.includes("Windows")
   ? "Show in Explorer"

@@ -9,6 +9,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { FilmIcon, PlusIcon, SettingsIcon } from "lucide-react";
 import { NavRail } from "@/components/panelui/nav-rail";
 import { Spinner } from "@/components/panelui/spinner";
+import { Toast } from "@/components/panelui/toast";
 import { LogoMark } from "@/components/Logo";
 import { onAgentChange } from "@/lib/chat";
 import {
@@ -20,6 +21,7 @@ import {
   type PipelineSettings,
 } from "@/lib/ipc";
 import { STEP_BADGE, stageIndex } from "@/lib/jobs";
+import { toaster } from "@/lib/saveCopy";
 import { Library } from "@/screens/Library";
 
 // Views other than the home screen load on first use (PERFORMANCE.md rule 6).
@@ -160,65 +162,67 @@ export default function App() {
   const openPath = view.kind === "studio" ? view.job?.path : undefined;
 
   return (
-    <NavRail.Provider storageKey="takeforge-rail">
-      <div className="flex h-svh w-full">
-        <NavRail aria-label="Main">
-          <NavRail.Header>
-            <NavRail.Brand icon={<LogoMark />}>Takeforge</NavRail.Brand>
-          </NavRail.Header>
-          <NavRail.Content>
-            <NavRail.Group label="Studio">
-              <NavRail.Item
-                active={view.kind === "studio" && view.job === null}
-                icon={<PlusIcon />}
-                onClick={() => setView({ kind: "studio", screen: "topic", job: null })}
-              >
-                New video
-              </NavRail.Item>
-              <NavRail.Item active={view.kind === "library"} icon={<FilmIcon />} onClick={toLibrary}>
-                Library
-              </NavRail.Item>
-            </NavRail.Group>
-            {jobs.length > 0 && (
-              <NavRail.Group label="Recent">
-                {jobs.slice(0, RECENT).map((job) => (
-                  <NavRail.Item
-                    key={job.id}
-                    active={openPath === job.path}
-                    icon={<StepDot job={job} />}
-                    onClick={() => openJob(job)}
-                  >
-                    {(job.title || job.id).replace(/^How to /i, "")}
-                  </NavRail.Item>
-                ))}
+    <Toast.Provider toastManager={toaster} position="bottom-left">
+      <NavRail.Provider storageKey="takeforge-rail">
+        <div className="flex h-svh w-full">
+          <NavRail aria-label="Main">
+            <NavRail.Header>
+              <NavRail.Brand icon={<LogoMark />}>Takeforge</NavRail.Brand>
+            </NavRail.Header>
+            <NavRail.Content>
+              <NavRail.Group label="Studio">
+                <NavRail.Item
+                  active={view.kind === "studio" && view.job === null}
+                  icon={<PlusIcon />}
+                  onClick={() => setView({ kind: "studio", screen: "topic", job: null })}
+                >
+                  New video
+                </NavRail.Item>
+                <NavRail.Item active={view.kind === "library"} icon={<FilmIcon />} onClick={toLibrary}>
+                  Library
+                </NavRail.Item>
               </NavRail.Group>
-            )}
-          </NavRail.Content>
-          <NavRail.Footer>
-            <NavRail.Item
-              active={view.kind === "settings"}
-              icon={<SettingsIcon />}
-              onClick={() => setView({ kind: "settings" })}
+              {jobs.length > 0 && (
+                <NavRail.Group label="Recent">
+                  {jobs.slice(0, RECENT).map((job) => (
+                    <NavRail.Item
+                      key={job.id}
+                      active={openPath === job.path}
+                      icon={<StepDot job={job} />}
+                      onClick={() => openJob(job)}
+                    >
+                      {(job.title || job.id).replace(/^How to /i, "")}
+                    </NavRail.Item>
+                  ))}
+                </NavRail.Group>
+              )}
+            </NavRail.Content>
+            <NavRail.Footer>
+              <NavRail.Item
+                active={view.kind === "settings"}
+                icon={<SettingsIcon />}
+                onClick={() => setView({ kind: "settings" })}
+              >
+                Settings
+              </NavRail.Item>
+              {info && <p className="px-3 pb-1 text-xs text-muted-foreground">v{info.version}</p>}
+            </NavRail.Footer>
+            <NavRail.Rail />
+          </NavRail>
+          <NavRail.Inset>
+            <Suspense
+              fallback={
+                <div className="flex flex-1 items-center justify-center text-muted-foreground">
+                  <Spinner className="size-5" />
+                </div>
+              }
             >
-              Settings
-            </NavRail.Item>
-            {info && <p className="px-3 pb-1 text-xs text-muted-foreground">v{info.version}</p>}
-          </NavRail.Footer>
-          <NavRail.Rail />
-        </NavRail>
-        <NavRail.Inset>
-          <Suspense
-            fallback={
-              <div className="flex flex-1 items-center justify-center text-muted-foreground">
-                <Spinner className="size-5" />
-              </div>
-            }
-          >
-            {body}
-          </Suspense>
-        </NavRail.Inset>
-      </div>
-    </NavRail.Provider>
+              {body}
+            </Suspense>
+          </NavRail.Inset>
+        </div>
+      </NavRail.Provider>
+    </Toast.Provider>
   );
 }
 
@@ -319,6 +323,7 @@ function StudioView({ view, onScreen, onOpen, onBack, onChanged, revision }: Stu
       <Video
         key={`${job.path}:${revision}`}
         job={job.path}
+        title={job.title || job.id}
         onChanged={onChanged}
         onClips={() => onScreen("clips")}
         onVoice={() => onScreen("voice")}

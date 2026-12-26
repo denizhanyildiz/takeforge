@@ -586,6 +586,20 @@ pub async fn reveal_job(state: State<'_, AppState>, job: PathBuf) -> Result<(), 
     reveal(&target).map_err(|e| format!("Could not open the file manager: {e}"))
 }
 
+/// Copy a finished video to the place the user chose in the save dialog (`jobs::copy_video`).
+#[tauri::command]
+pub async fn save_video_copy(
+    state: State<'_, AppState>,
+    job: PathBuf,
+    target: PathBuf,
+) -> Result<(), String> {
+    let root = state.settings.lock().await.shorts_root.clone();
+    let root = root.ok_or("That video is not in your videos folder.")?;
+    tokio::task::spawn_blocking(move || jobs::copy_video(&root, &job, &target))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// What the delete dialog shows about a video: its size, and whether its topic is in the pipeline's
 /// topic log (which blocks making the same topic again).
 #[derive(Debug, Serialize)]

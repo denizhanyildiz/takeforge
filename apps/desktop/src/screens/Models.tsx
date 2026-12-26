@@ -91,11 +91,12 @@ function Listen({ voice, onError }: { voice: string; onError: (message: string |
     };
   }, [voice]);
 
-  // A recording that failed while this screen was closed still says why.
+  // A recording that failed after this screen was closed, or opened again, still says why.
   useEffect(() => {
+    if (making) return;
     const failure = takeFailure("", "voice-sample");
     if (failure) onError(failure);
-  }, [onError]);
+  }, [making, onError]);
 
   const play = async () => {
     onError(null);

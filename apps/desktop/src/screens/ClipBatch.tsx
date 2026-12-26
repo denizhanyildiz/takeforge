@@ -85,11 +85,12 @@ export function BatchDialog({
   onClose: () => void;
   onStart: (items: BatchItem[]) => void;
 }) {
-  // Files of the same name in different folders are told apart by the folder.
+  // Files of the same name are told apart by as many of their folders as it takes.
   const name = (src: string) => {
-    const own = fileName(src);
-    if (items.filter((i) => fileName(i.src) === own).length < 2) return own;
-    return src.split(/[\\/]/).slice(-2).join(" / ");
+    const end = (path: string, n: number) => path.split(/[\\/]/).slice(-n).join(" / ");
+    let n = 1;
+    while (end(src, n) !== end(src, n + 1) && items.some((i) => i.src !== src && end(i.src, n) === end(src, n))) n++;
+    return end(src, n);
   };
   const used = items.filter((i) => i.scene > 0);
   const replaced = used.filter((i) => cards.find((c) => c.index === i.scene)?.clip);

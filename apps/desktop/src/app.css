@@ -145,3 +145,7 @@
     @apply font-sans;
     }
 }
+/* The toast's X is always there, not only on hover: an error stays until it is closed. */
+[data-slot="toast-close"] {
+  opacity: 1;
+}

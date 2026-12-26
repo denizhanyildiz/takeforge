@@ -139,6 +139,7 @@ fn main() {
             commands::cast_entities,
             commands::save_cast,
             commands::reveal_job,
+            commands::save_video_copy,
             commands::job_delete_info,
             commands::delete_job,
             commands::prepare_job,
