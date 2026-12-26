@@ -6,12 +6,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use takeforge_core::HeavyJobLock;
 use tauri::{AppHandle, Manager, Window, WindowEvent};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_dialog::{
+    DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
+};
 
 use crate::AppState;
 
 /// The question is on screen: a second ⌘Q does not open another one.
 static ASKING: AtomicBool = AtomicBool::new(false);
+
+const QUIT: &str = "Quit anyway";
+const KEEP: &str = "Keep working";
 
 /// Whether quitting now would stop work the user waits for: a long job, or the media tools install.
 fn busy(app: &AppHandle) -> bool {
@@ -22,6 +27,13 @@ fn ask(app: &AppHandle) {
     if ASKING.swap(true, Ordering::SeqCst) {
         return;
     }
+    // Return presses the first button. On macOS that is the safe one. Elsewhere Esc and the
+    // dialog's X count as the second, so there the safe one has to be second.
+    let (first, second) = if cfg!(target_os = "macos") {
+        (KEEP, QUIT)
+    } else {
+        (QUIT, KEEP)
+    };
     let mut dialog = app
         .dialog()
         .message(
@@ -31,16 +43,16 @@ fn ask(app: &AppHandle) {
         .title("Quit Takeforge?")
         .kind(MessageDialogKind::Warning)
         .buttons(MessageDialogButtons::OkCancelCustom(
-            "Quit anyway".into(),
-            "Keep working".into(),
+            first.into(),
+            second.into(),
         ));
     if let Some(window) = app.get_webview_window("main") {
         dialog = dialog.parent(&window);
     }
     let app = app.clone();
-    dialog.show(move |quit| {
+    dialog.show_with_result(move |answer| {
         ASKING.store(false, Ordering::SeqCst);
-        if quit {
+        if answer == MessageDialogResult::Custom(QUIT.into()) {
             app.exit(0);
         }
     });
