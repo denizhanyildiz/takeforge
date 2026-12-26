@@ -248,7 +248,12 @@ fn replace_with_copy(video: &Path, folder: &Path, target: &Path) -> std::io::Res
     };
     let written = std::fs::File::open(video)
         .and_then(|mut from| std::io::copy(&mut from, &mut file))
-        .and_then(|_| file.sync_all());
+        .and_then(|_| match file.sync_all() {
+            // Some network drives cannot do this; only a disk that turned out full matters
+            // (ENOSPC, or Windows' ERROR_DISK_FULL).
+            Err(e) if matches!(e.raw_os_error(), Some(28 | 112)) => Err(e),
+            _ => Ok(()),
+        });
     drop(file); // Windows cannot rename an open file
     written
         .and_then(|()| std::fs::rename(&part, target))
