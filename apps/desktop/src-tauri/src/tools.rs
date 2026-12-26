@@ -436,7 +436,8 @@ impl Host for AppHost<'_> {
             .await
             .shorts_root
             .clone();
-        let root = root.ok_or("No pipeline folder is set. Choose it in Settings → Pipeline.")?;
+        let root =
+            root.ok_or("No pipeline folder is set. Choose it in Settings → Video engine.")?;
         if name == "ask_user" {
             return self.ask(args).await;
         }

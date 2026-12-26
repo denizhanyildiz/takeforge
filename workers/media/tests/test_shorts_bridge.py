@@ -35,7 +35,7 @@ needs_legacy = pytest.mark.skipif(
 
 def test_missing_pipeline_gives_actionable_error(tmp_path):
     bridge = ShortsBridge(Server(), tmp_path)
-    with pytest.raises(BridgeError, match="Settings → Pipeline"):
+    with pytest.raises(BridgeError, match="Settings → Video engine"):
         bridge.topics({})
 
 

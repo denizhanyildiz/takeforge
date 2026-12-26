@@ -24,8 +24,10 @@ import {
   openPrivacySettings,
   type DeleteInfo,
   type JobSummary,
+  type PipelineSettings,
 } from "@/lib/ipc";
 import { jobDate, STEP_BADGE } from "@/lib/jobs";
+import { Setup } from "@/screens/Setup";
 
 interface Props {
   jobs: JobSummary[];
@@ -34,10 +36,12 @@ interface Props {
   denied: boolean;
   error: string | null;
   loading: boolean;
-  onRefresh: () => void;
+  onRefresh: () => Promise<void>;
   onNewVideo: () => void;
   onOpenJob: (job: JobSummary) => void;
-  onOpenSettings: () => void;
+  onOpenSettings: (page: "engine" | "models") => void;
+  /** Where the engine is, once known: without a folder or a Python the setup steps show. */
+  paths: PipelineSettings | null;
 }
 
 /** After this long without a list, the first read is most likely waiting on macOS's access question. */
@@ -53,6 +57,7 @@ export function Library({
   onNewVideo,
   onOpenJob,
   onOpenSettings,
+  paths,
 }: Props) {
   const [filter, setFilter] = useState<string[]>([]);
   const [query, setQuery] = useState("");
@@ -103,7 +108,10 @@ export function Library({
         </header>
 
         {notice && <ErrorText>{notice}</ErrorText>}
-        {error ? (
+        {paths && !denied && (!paths.shortsRoot || !paths.python) && (
+          <Setup paths={paths} onChanged={onRefresh} onOpenSettings={onOpenSettings} />
+        )}
+        {paths && !paths.shortsRoot ? null : error ? (
           <ErrorText>{error}</ErrorText>
         ) : loading && jobs.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-16 text-muted-foreground">
@@ -118,7 +126,7 @@ export function Library({
         ) : hint || (!loading && jobs.length === 0) ? (
           <div className="flex flex-col items-start gap-3 rounded-2xl border border-dashed p-6">
             <p className="text-muted-foreground">
-              {hint ?? "No videos yet. Start one with New video."}
+              {hint ?? "No videos yet. Start one with New video: type a topic, or let Takeforge suggest some."}
             </p>
             {hint && denied && IS_MAC && (
               <Button variant="outline" onClick={() => openPrivacySettings().catch((e) => setNotice(String(e)))}>
@@ -126,7 +134,7 @@ export function Library({
               </Button>
             )}
             {hint && !denied && (
-              <Button variant="outline" onClick={onOpenSettings}>
+              <Button variant="outline" onClick={() => onOpenSettings("engine")}>
                 Open Settings
               </Button>
             )}

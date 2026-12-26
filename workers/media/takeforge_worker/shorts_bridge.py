@@ -419,7 +419,7 @@ class ShortsBridge:
         if not (self.root / "settings.json").is_file() and self.native:
             raise BridgeError(
                 f"No pipeline settings found in {self.root}. "
-                "Choose the folder in Settings → Pipeline."
+                "Choose the folder in Settings → Video engine."
             )
         if self.native:
             os.environ["TAKEFORGE_SHORTS_ROOT"] = str(self.root)
@@ -427,7 +427,7 @@ class ShortsBridge:
         if not (self.root / "shorts" / "__init__.py").exists():
             raise BridgeError(
                 f"No shorts pipeline found in {self.root}. "
-                "Choose the folder in Settings → Pipeline."
+                "Choose the folder in Settings → Video engine."
             )
         if str(self.root) not in sys.path:
             sys.path.insert(0, str(self.root))
@@ -510,7 +510,7 @@ class ShortsBridge:
 
     # ---- light methods ---------------------------------------------------
     def health(self, _params: dict[str, Any]) -> dict[str, Any]:
-        """Dependency checklist for Settings → Pipeline (each item: ok + remedy)."""
+        """Dependency checklist for Settings → Video engine (each item: ok + remedy)."""
         checks: list[dict[str, Any]] = []
 
         def add(name: str, ok: bool, remedy: str = "") -> None:
@@ -519,7 +519,7 @@ class ShortsBridge:
         add(
             "pipeline folder",
             (self.root / "settings.json").is_file(),
-            "Choose the shorts folder in Settings → Pipeline.",
+            "Choose the shorts folder in Settings → Video engine.",
         )
         add(
             "python 3.12+",
@@ -628,6 +628,10 @@ class ShortsBridge:
         source = Path(plain_path(str(value)))
         if source.suffix.lower() not in MUSIC_TYPES or not source.is_file():
             raise BridgeError("Choose a music file: MP3, M4A, AAC, WAV, OGG or FLAC.")
+        if shutil.which("ffmpeg") is None:
+            raise BridgeError(
+                "FFmpeg is missing. Open Settings → Video engine and press Install media tools."
+            )
         if not self._module("ffmpeg_utils").has_sound(source):
             raise BridgeError("That file has no sound that can be played. Choose another one.")
         folder = self.root / "music"
@@ -638,7 +642,7 @@ class ShortsBridge:
                 break
             target = folder / f"{source.stem}-{n}{source.suffix}"
         if not target.exists():
-            tmp = folder / f".{target.name}.tmp"
+            tmp = folder / ".new-music.tmp"
             shutil.copyfile(source, tmp)
             os.replace(tmp, target)
         return f"music/{target.name}"

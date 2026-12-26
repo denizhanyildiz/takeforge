@@ -15,7 +15,7 @@ not rewritten, for the first release:
 
 - The media worker (`workers/media`) imports the `shorts` package and exposes its pipeline
   functions as JSON-RPC methods. The UI never shows or runs a CLI command.
-- The legacy repo path and its virtual environment are chosen once in **Settings → Pipeline**
+- The legacy repo path and its virtual environment are chosen once in **Settings → Video engine**
   (folder picker); a health check shows green/red per dependency (Python, Kokoro voices,
   FFmpeg with libass).
 - Jobs keep the legacy layout (`output/<job>/scenario.json`, `veo_clips/`, `BRIEF.md`, ...) so a
