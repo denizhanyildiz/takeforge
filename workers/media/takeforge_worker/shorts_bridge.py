@@ -41,6 +41,8 @@ NARRATION_LINES = "narration_lines.json"
 WORDS_FILE = "words.json"
 #: Captions to upload next to the video, written by the build (shorts/subtitles.py).
 SRT_FILE = "captions.srt"
+#: The subtitle look and the music the video was built with, to tell when they changed since.
+BUILT_STYLE_FILE = "built_style.json"
 
 #: Preview frames of a dropped clip's shots live here until the clip is imported.
 IMPORT_DIR = ".import"
@@ -216,7 +218,14 @@ EXTRAS_DIR = ".video-previous-extras"
 
 def _extras(job: Path) -> list[Path]:
     return [
-        p for p in [job / "youtube.txt", job / SRT_FILE, *job.glob("thumbnail*")] if p.is_file()
+        p
+        for p in [
+            job / "youtube.txt",
+            job / SRT_FILE,
+            job / BUILT_STYLE_FILE,
+            *job.glob("thumbnail*"),
+        ]
+        if p.is_file()
     ]
 
 
@@ -584,6 +593,32 @@ class ShortsBridge:
         found = isinstance(music, str) and music and (self.root / music).is_file()
         result["music"] = str(self.root / music) if found else None
         return result
+
+    def _build_style(self) -> dict[str, Any]:
+        """The part of the style a build uses (the speaking speed belongs to the narration)."""
+        style = self.style({})
+        del style["speed"]
+        # By name: the engine folder may be moved. Without music its volume means nothing.
+        style["music"] = Path(style["music"]).name if style["music"] else None
+        if style["music"] is None:
+            del style["musicLevel"]
+        return style
+
+    def _note_style(self, job: Path) -> None:
+        """Keep what this build uses. Only a reminder depends on it, so it never stops a build."""
+        try:
+            text = json.dumps(self._build_style(), ensure_ascii=False)
+            (job / BUILT_STYLE_FILE).write_text(text, encoding="utf-8")
+        except (OSError, BridgeError):
+            (job / BUILT_STYLE_FILE).unlink(missing_ok=True)
+
+    def _restyled(self, job: Path) -> bool:
+        """Whether the look or the music changed since the video was built."""
+        try:
+            built = json.loads((job / BUILT_STYLE_FILE).read_text(encoding="utf-8"))
+            return bool(built != self._build_style())
+        except (OSError, ValueError, BridgeError):
+            return False  # built before TF-00166, or nothing to compare with
 
     def save_style(self, params: dict[str, Any]) -> dict[str, Any]:
         """Change the given style values in ``settings.json`` and keep everything else in it.
@@ -1278,6 +1313,7 @@ class ShortsBridge:
             "modified": round(video.stat().st_mtime, 3) if built else None,
             "duration": 0.0,
             "stale": False,
+            "restyled": built and self._restyled(job),
             "thumbnails": sorted(str(p) for p in job.glob("thumbnail_*.png")) if built else [],
             "upload_text": str(job / "youtube.txt") if (job / "youtube.txt").is_file() else None,
         }
@@ -1430,6 +1466,7 @@ class ShortsBridge:
         if moved:
             os.replace(video, previous)
             _set_aside_extras(job)
+        self._note_style(job)
         current = "fit"
         warning: str | None = None
         try:

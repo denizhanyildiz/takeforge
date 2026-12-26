@@ -1539,3 +1539,28 @@ def test_a_job_folder_that_is_a_junction_is_refused(fake_bridge):
     _winapi.CreateJunction(str(job), str(junction))
     with pytest.raises(BridgeError, match="not in the videos folder"):
         bridge._job({"job": str(junction)})
+
+
+def test_a_changed_look_is_told_until_the_video_is_built_again(all_clips):
+    bridge, job, _downloads = all_clips
+    settings = bridge.root / "settings.json"
+    settings.write_text("{}")
+    params = {"job": str(job)}
+    assert bridge.assemble(params)["restyled"] is False
+    bridge.save_style({"speed": 1.2, "musicLevel": 0.3})  # neither is used by this build
+    assert bridge.video(params)["restyled"] is False
+    bridge.save_style({"size": 90})
+    assert bridge.video(params)["restyled"] is True
+
+    def broken(*_a, **_k):
+        raise RuntimeError("no")
+
+    render, fit = bridge._module("render"), bridge._module("render").fit_clip
+    render.fit_clip = broken
+    with pytest.raises(BridgeError):
+        bridge.assemble(params)
+    assert bridge.video(params)["restyled"] is True  # the video is still the old one
+    render.fit_clip = fit
+    assert bridge.assemble(params)["restyled"] is False
+    (job / "built_style.json").unlink()
+    assert bridge.video(params)["restyled"] is False  # a video from before this was kept

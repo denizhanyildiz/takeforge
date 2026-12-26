@@ -40,6 +40,7 @@ const CANCELLABLE: &[&str] = &[
     "shorts.clip_segments",
     "shorts.add_clip",
     "shorts.assemble",
+    "shorts.voice_sample", // the first one fetches the voice model (about 330 MB)
 ];
 
 /// Whether `method` may be resent after the worker exited without answering.

@@ -474,6 +474,8 @@ export interface VideoStage {
   duration: number;
   /** A clip or the narration changed after the video was built. */
   stale: boolean;
+  /** Subtitles or music were changed in Look & sound after the video was built. */
+  restyled: boolean;
   thumbnails: string[];
   upload_text: string | null;
   /** The video is ready but its thumbnails or upload text could not be made (say so). */

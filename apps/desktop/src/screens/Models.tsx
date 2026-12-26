@@ -8,7 +8,7 @@
  * A key is never read here: Rust uses it to ask the provider and returns only the answer.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PlayIcon, SquareIcon } from "lucide-react";
+import { PlayIcon, SquareIcon, XIcon } from "lucide-react";
 import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
 import { Frame } from "@/components/panelui/frame";
@@ -29,6 +29,8 @@ import {
   type TestResult,
   type UsageView,
   usageGet,
+  CANCELLED,
+  cancelJob,
   voiceSample,
   fileUrl,
 } from "@/lib/ipc";
@@ -92,7 +94,7 @@ function Listen({ voice, onError }: { voice: string; onError: (message: string |
   const play = async () => {
     onError(null);
     try {
-      const file = await runHeavy("", "voice-sample", () => voiceSample(voice));
+      const file = await runHeavy("", "voice-sample", () => voiceSample(voice), CANCELLED);
       if (wanted.current !== voice) return;
       const el = new Audio(fileUrl(file));
       audio.current = el;
@@ -102,11 +104,19 @@ function Listen({ voice, onError }: { voice: string; onError: (message: string |
     } catch (e) {
       if (wanted.current !== voice) return;
       stop();
-      onError(String(e));
+      if (String(e) !== CANCELLED) onError(String(e));
     }
   };
+  if (making)
+    return (
+      <Button size="sm" variant="outline" onClick={() => void cancelJob()}>
+        <Spinner size="sm" />
+        Preparing…
+        <XIcon aria-label="Cancel" />
+      </Button>
+    );
   return (
-    <Button size="sm" variant="outline" loading={making} disabled={run !== null} onClick={() => (playing ? stop() : void play())}>
+    <Button size="sm" variant="outline" disabled={run !== null} onClick={() => (playing ? stop() : void play())}>
       {playing ? <SquareIcon /> : <PlayIcon />}
       {playing ? "Stop" : "Listen"}
     </Button>
@@ -578,7 +588,7 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
           <Frame.Row>
             <Frame.Content className="whitespace-normal">
               <Frame.Title>Narration voice</Frame.Title>
-              <Frame.Description className={WRAP}>Used when the voice is recorded. A new voice is fetched the first time (under 1 MB).</Frame.Description>
+              <Frame.Description className={WRAP}>Used when the voice is recorded. The very first time, the voice model is fetched (about 330 MB); after that it takes seconds.</Frame.Description>
             </Frame.Content>
             <Frame.Actions>
               <Listen voice={voice} onError={setError} />

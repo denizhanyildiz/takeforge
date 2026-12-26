@@ -293,6 +293,7 @@ pub async fn voice_sample(
     let _permit = lock
         .try_acquire(HeavyJobKind::TextToSpeech)
         .ok_or_else(|| BUSY.to_owned())?;
+    state.worker.begin_long_job();
     call_worker(
         &app,
         &state,

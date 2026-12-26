@@ -8,6 +8,7 @@ import { Button } from "@/components/panelui/button";
 import { Frame } from "@/components/panelui/frame";
 import { Micro } from "@/components/panelui/micro";
 import { ErrorText } from "@/components/ScreenHeader";
+import { workEnded } from "@/lib/attention";
 import { mediaEnvInstall, mediaEnvStatus, type MediaEnv } from "@/lib/ipc";
 
 interface Progress {
@@ -27,6 +28,7 @@ function startInstall(): Promise<string> {
   if (running) return running;
   reached = null;
   failure = null;
+  const startedAt = Date.now();
   const off = listen<Progress>("media-setup", (e) => {
     reached = e.payload;
   });
@@ -37,6 +39,7 @@ function startInstall(): Promise<string> {
     })
     .finally(() => {
       running = null;
+      workEnded(startedAt);
       void off.then((f) => f());
     });
   return running;
