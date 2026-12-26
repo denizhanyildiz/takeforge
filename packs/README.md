@@ -7,7 +7,6 @@ Product knowledge as data (ADR-0004). One folder per content type.
 | `pack.toml` | manifest: id, version, which files to load |
 | `rules/*.md` | static instructions; `[prompts]` in `pack.toml` lists which files make each prompt, in order (cacheable prefix) |
 | `scenario.schema.json` | the whole scenario; counts and the call-to-action rule are `[scenario]` in `pack.toml` |
-| `scene.schema.json` | the compact JSON the model must return |
 | `risk_guards.toml` | trigger → guard sentences appended by code |
 | `slop.toml` | anti-slop rules: hype removal, banned AI-tell phrases, thresholds, messages |
 | `casting.toml` | casting: categories (words, attributes to decide, `ask_always` for living beings), ignored words, the channel's default presenter hands |
