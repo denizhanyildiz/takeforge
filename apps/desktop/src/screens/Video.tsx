@@ -36,6 +36,8 @@ interface Props {
   job: string;
   /** The video's title: the name of a saved copy. */
   title: string;
+  /** The jobs list says this video is finished. */
+  done: boolean;
   /** The job's files changed (video built): refresh the jobs list. */
   onChanged: () => void;
   /** Go to the Clips stage (clips missing). */
@@ -60,7 +62,7 @@ const STEPS: { stage: string; title: string; detail: string }[] = [
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
-export default function Video({ job, title, onChanged, onClips, onVoice }: Props) {
+export default function Video({ job, title, done, onChanged, onClips, onVoice }: Props) {
   const run = useHeavyRun();
   const [data, setData] = useState<VideoStage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -105,6 +107,12 @@ export default function Video({ job, title, onChanged, onClips, onVoice }: Props
     }
     wasMine.current = mine;
   }, [mine, job, load, onChanged]);
+
+  // Reading the stage gave back the video of a stopped build: the list must say so too.
+  const givenBack = Boolean(data?.video) && !done && !busy;
+  useEffect(() => {
+    if (givenBack) onChanged();
+  }, [givenBack, onChanged]);
 
   const build = () => {
     setError(null);

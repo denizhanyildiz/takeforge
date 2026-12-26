@@ -1290,6 +1290,28 @@ def test_a_killed_rebuild_gives_back_the_upload_text_too(all_clips):
     assert (job / "video.mp4").read_text() == "final video"
 
 
+@pytest.mark.parametrize("at", ["thumbnails", "upload_text"])
+def test_a_rebuild_whose_app_is_gone_gives_back_the_old_video_and_its_text(
+    all_clips, monkeypatch, at
+):
+    """The app quit: the next progress message fails, which is not a failed thumbnail."""
+    bridge, job, _ = all_clips
+    bridge.assemble({"job": str(job), "record_topic": False})
+    (job / "youtube.txt").write_text("old text")
+    (job / "video.mp4").write_text("old video")
+
+    def notify(_method, params):
+        if params["stage"] == at:
+            raise BrokenPipeError(32, "Broken pipe")
+
+    monkeypatch.setattr(bridge.server, "notify", notify)
+    with pytest.raises(BridgeError):
+        bridge.assemble({"job": str(job), "record_topic": False})
+    assert (job / "youtube.txt").read_text() == "old text"
+    assert (job / "video.mp4").read_text() == "old video"
+    assert not (job / ".assembling.json").exists()
+
+
 def test_reworded_script_with_the_same_scene_count_is_refused(all_clips):
     """Tester note 73."""
     bridge, job, _ = all_clips

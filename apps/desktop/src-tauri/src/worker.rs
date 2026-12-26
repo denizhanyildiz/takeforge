@@ -320,6 +320,17 @@ impl Worker {
         }
     }
 
+    /// The app is ending: stop the worker with everything it started, also in a long job. Waits
+    /// at most two seconds, for a light call that is just being answered.
+    pub async fn stop(&self) {
+        self.cancel();
+        let lock = tokio::time::timeout(std::time::Duration::from_secs(2), self.state.lock());
+        if let Ok(mut state) = lock.await {
+            state.running = None;
+            state.spec = None; // nothing starts it again
+        }
+    }
+
     async fn ensure_running<'a>(
         &self,
         state: &'a mut State,
@@ -615,6 +626,37 @@ mod tests {
         std::fs::write(&fake, "#!/bin/sh\nsleep 30\n").expect("script");
         std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).expect("chmod");
         (Arc::new(Worker::new(Arc::new(|_| {}))), dir)
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn stop_ends_a_running_long_job_and_nothing_starts_after_it() {
+        let (worker, dir) = silent_worker("stop");
+        worker
+            .configure(Some(WorkerSpec {
+                python: dir.join("python"),
+                package_dir: dir.clone(),
+                shorts_root: None,
+            }))
+            .await;
+        worker.begin_long_job();
+        let call = {
+            let worker = Arc::clone(&worker);
+            tokio::spawn(async move { worker.call("shorts.assemble", json!({}), &|_, _| {}).await })
+        };
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        tokio::time::timeout(std::time::Duration::from_secs(1), worker.stop())
+            .await
+            .expect("stop does not wait for the job");
+        assert!(matches!(
+            call.await.expect("task"),
+            Err(WorkerError::Cancelled)
+        ));
+        assert!(matches!(
+            worker.call("ping", json!({}), &|_, _| {}).await,
+            Err(WorkerError::NotConfigured)
+        ));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[cfg(unix)]
