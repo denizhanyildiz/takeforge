@@ -14,7 +14,8 @@ Run `Takeforge_<version>_x64-setup.exe`. If SmartScreen says "Windows protected 
 These are the steps, all in macOS's own windows.
 
 1. Open `Takeforge_<version>_aarch64.dmg` (Apple Silicon) or `_x64.dmg` (Intel) and drag
-   **Takeforge** onto **Applications**.
+   **Takeforge** onto **Applications**. On an Intel Mac the app opens and scenarios work, but videos
+   cannot be made: PyTorch, which the voice needs, has no current build for Intel Macs.
 2. The first time, macOS says it cannot check the app. Open **System Settings → Privacy &
    Security**, scroll to the message about Takeforge and press **Open Anyway**, then **Open**.
 3. Takeforge asks for its Documents folder (where `Takeforge/` or an existing engine folder

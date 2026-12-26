@@ -126,6 +126,8 @@ export interface MediaEnv {
   base: string | null;
   /** No Python was found, but the install can download a pinned one (TF-00116). */
   canDownload: boolean;
+  /** False on Intel Macs, where the media tools cannot be installed. */
+  supported: boolean;
 }
 export const mediaEnvStatus = () => invoke<MediaEnv>("media_env_status");
 /** Make the environment and install the media libraries; progress comes as `media-setup` events. */
