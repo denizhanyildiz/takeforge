@@ -18,6 +18,7 @@ import { Textarea } from "@/components/panelui/textarea";
 import { ApiKeys } from "@/screens/ApiKeys";
 import { ConnectedModels } from "@/screens/ConnectedModels";
 import { Models } from "@/screens/Models";
+import { Style } from "@/screens/Style";
 import { deleteTemplate, saveTemplate, savedTemplates } from "@/lib/slash";
 import { savedHelper, saveHelper, type Helper } from "@/lib/polish";
 import {
@@ -239,10 +240,11 @@ function Updates() {
   );
 }
 
-type Page = "engine" | "roles" | "models" | "keys" | "templates" | "updates";
+type Page = "engine" | "style" | "roles" | "models" | "keys" | "templates" | "updates";
 
 const PAGES: { id: Page; label: string }[] = [
   { id: "engine", label: "Video engine" },
+  { id: "style", label: "Look & sound" },
   { id: "roles", label: "Models" },
   { id: "models", label: "Connected models" },
   { id: "keys", label: "API keys" },
@@ -381,6 +383,12 @@ export function Settings({ onPathsChanged }: Props) {
       </nav>
       <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
       <section className="mx-auto flex max-w-3xl flex-col gap-5">
+        {page === "style" && (
+          <>
+            <h1 className="text-2xl font-semibold tracking-tight">Look & sound</h1>
+            <Style />
+          </>
+        )}
         {page === "roles" && <Models onOpenKeys={() => setPage("keys")} />}
         {page === "models" && <ConnectedModels onOpenKeys={() => setPage("keys")} />}
         {page === "keys" && (

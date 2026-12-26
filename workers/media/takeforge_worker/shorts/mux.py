@@ -35,6 +35,8 @@ def mux(job):
                     "video_raw.mp4",
                     "-i",
                     "narration.wav",
+                    "-stream_loop",
+                    "-1",  # a short piece repeats; the voice ends the mix
                     "-i",
                     str(music_path),
                     "-filter_complex",

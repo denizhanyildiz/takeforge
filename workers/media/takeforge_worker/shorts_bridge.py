@@ -63,6 +63,21 @@ YOUTUBE_URL = re.compile(
 ASSEMBLY_MARKER = ".assembling.json"
 #: The video built before, kept until the new one is complete.
 PREVIOUS_VIDEO = ".video-previous.mp4"
+#: Settings → Look & sound: the name the app uses, where it is in ``settings.json``, the value when
+#: it is not there (the same as in ``shorts/``), and the range or pattern a new value must fit.
+STYLE: dict[str, tuple[tuple[str, ...], Any, Any]] = {
+    "speed": (("speech_speed",), 1.0, (0.7, 1.3)),
+    "words": (("subtitle_words",), 3, (1, 5)),
+    "size": (("subtitles", "size"), 84, (40, 110)),
+    "height": (("subtitles", "margin_v"), 650, (300, 1400)),
+    "highlight": (("subtitles", "highlight_on"), True, None),
+    "fill": (("subtitles", "fill_color"), "#FFF8F0", r"#[0-9a-fA-F]{6}"),
+    "outline": (("subtitles", "outline_color"), "#3E2723", r"#[0-9a-fA-F]{6}"),
+    "accent": (("subtitles", "highlight_color"), "#E85D04", r"#[0-9a-fA-F]{6}"),
+    "musicLevel": (("music_level",), 0.16, (0, 0.5)),
+}
+MUSIC_TYPES = {".mp3", ".m4a", ".aac", ".wav", ".ogg", ".flac"}
+
 #: What each build step is called in messages.
 ASSEMBLY_STEPS = {
     "fit": "fitting the clips",
@@ -211,6 +226,11 @@ def _restore_extras(job: Path) -> None:
         if path.is_file():
             os.replace(path, job / path.name)
     shutil.rmtree(keep, ignore_errors=True)
+
+
+def _same_kind(default: Any) -> tuple[type, ...]:
+    """The types a setting may have: a whole number stays whole, and True is not a number."""
+    return (int, float) if type(default) is float else (type(default),)
 
 
 def _drop_extras(job: Path) -> None:
@@ -383,6 +403,8 @@ class ShortsBridge:
             "upload",
             "save_published",
             "carousel",
+            "style",
+            "save_style",
         ):
             server.method(f"shorts.{name}")(getattr(self, name))
 
@@ -529,6 +551,87 @@ class ShortsBridge:
             "python": sys.executable,
             "root": str(self.root),
         }
+
+    def _settings(self) -> dict[str, Any]:
+        try:
+            data = json.loads((self.root / "settings.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise BridgeError(
+                "The settings.json file in the engine folder cannot be read. "
+                "Check the folder in Settings → Video engine."
+            ) from exc
+        if not isinstance(data, dict):
+            raise BridgeError("The settings.json file in the engine folder is damaged.")
+        return data
+
+    def style(self, _params: dict[str, Any]) -> dict[str, Any]:
+        """How every video looks and sounds (Settings → Look & sound, TF-00162)."""
+        data = self._settings()
+        result: dict[str, Any] = {}
+        for name, (path, default, _rule) in STYLE.items():
+            value: Any = data
+            for key in path:
+                value = value.get(key) if isinstance(value, dict) else None
+            result[name] = value if type(value) in _same_kind(default) else default
+        music = data.get("music_file")
+        found = isinstance(music, str) and music and (self.root / music).is_file()
+        result["music"] = str(self.root / music) if found else None
+        return result
+
+    def save_style(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Change the given style values in ``settings.json`` and keep everything else in it.
+        ``music`` is a file to copy into the engine folder's ``music/``, or null for none."""
+        data = self._settings()
+        for name, value in params.items():
+            if name == "music":
+                data["music_file"] = self._add_music(value) if value else ""
+                continue
+            if name not in STYLE:
+                raise BridgeError(f"'{name}' is not a setting of the video's look.")
+            path, default, rule = STYLE[name]
+            ok = type(value) in _same_kind(default)
+            if ok and isinstance(rule, tuple):
+                ok = rule[0] <= value <= rule[1]
+            elif ok and rule:
+                ok = re.fullmatch(rule, value) is not None
+            if not ok:
+                raise BridgeError(f"That value for '{name}' cannot be used.")
+            place = data
+            for key in path[:-1]:
+                if not isinstance(place.get(key), dict):
+                    place[key] = {}
+                place = place[key]
+            place[path[-1]] = value
+        # A linked settings.json stays a link: the file it points at is replaced.
+        target = (self.root / "settings.json").resolve()
+        tmp = target.with_name(".settings.json.tmp")
+        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, target)
+        # The pipeline modules share this dict and read it when they run.
+        cfg = self._module("config").CFG
+        cfg.clear()
+        cfg.update(data)
+        return self.style({})
+
+    def _add_music(self, value: Any) -> str:
+        """Copy the file into ``music/`` (unless it is there) and return its settings value."""
+        source = Path(plain_path(str(value)))
+        if source.suffix.lower() not in MUSIC_TYPES or not source.is_file():
+            raise BridgeError("Choose a music file: MP3, M4A, AAC, WAV, OGG or FLAC.")
+        if self._module("ffmpeg_utils").dur(source) <= 0:
+            raise BridgeError("That music file cannot be played. Choose another one.")
+        folder = self.root / "music"
+        folder.mkdir(exist_ok=True)
+        target = folder / source.name
+        for n in itertools.count(2):
+            if not target.exists() or target.samefile(source) or _same_bytes(target, source):
+                break
+            target = folder / f"{source.stem}-{n}{source.suffix}"
+        if not target.exists():
+            tmp = folder / f".{target.name}.tmp"
+            shutil.copyfile(source, tmp)
+            os.replace(tmp, target)
+        return f"music/{target.name}"
 
     def topics(self, _params: dict[str, Any]) -> list[dict[str, Any]]:
         """Every produced video (topic, title, date)."""

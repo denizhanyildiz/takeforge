@@ -417,6 +417,23 @@ pub async fn save_published(
     .await
 }
 
+/// How every video looks and sounds: speed, subtitles, music (`shorts.style`, TF-00162).
+#[tauri::command]
+pub async fn video_style(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
+    call_worker(&app, &state, "shorts.style", json!({})).await
+}
+
+/// Save the given style values (`shorts.save_style`; the worker checks them and copies a chosen
+/// music file into the engine folder).
+#[tauri::command]
+pub async fn save_video_style(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    change: Value,
+) -> Result<Value, String> {
+    call_worker(&app, &state, "shorts.save_style", change).await
+}
+
 /// Fixed YouTube Studio upload page opened by the Video stage ("Open YouTube Studio").
 const YOUTUBE_STUDIO_URL: &str = "https://studio.youtube.com/";
 
