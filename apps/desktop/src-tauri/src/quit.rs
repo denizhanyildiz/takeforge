@@ -68,6 +68,13 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
     }
 }
 
+/// The app ends, whichever way: the media worker must not go on (and change files) without it.
+pub fn stop_worker(app: &AppHandle) {
+    if let Some(state) = app.try_state::<AppState>() {
+        tauri::async_runtime::block_on(state.worker.stop());
+    }
+}
+
 /// The standard menu with a Quit item of our own: the system's ends the app without telling it.
 #[cfg(target_os = "macos")]
 pub fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {

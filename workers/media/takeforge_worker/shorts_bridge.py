@@ -1538,7 +1538,9 @@ class ShortsBridge:
             TypeError,
             AttributeError,
         ) as exc:
-            if current in ("thumbnails", "upload_text") and video.is_file():
+            # A broken pipe is the app being gone (it quit), not a failed thumbnail.
+            gone = isinstance(exc, BrokenPipeError)
+            if current in ("thumbnails", "upload_text") and video.is_file() and not gone:
                 # The video itself is complete; only its extras failed. Keep it (a rebuild takes
                 # minutes) and say what is missing.
                 warning = f"{warning} " if warning else ""

@@ -324,6 +324,7 @@ function StudioView({ view, onScreen, onOpen, onBack, onChanged, revision }: Stu
         key={`${job.path}:${revision}`}
         job={job.path}
         title={job.title || job.id}
+        done={job.step === "done"}
         onChanged={onChanged}
         onClips={() => onScreen("clips")}
         onVoice={() => onScreen("voice")}

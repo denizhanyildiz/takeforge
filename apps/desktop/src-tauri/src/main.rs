@@ -199,6 +199,11 @@ fn main() {
             engine::engine_create,
             commands::cancel_job,
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to start the Takeforge window");
+        .build(tauri::generate_context!())
+        .expect("failed to start the Takeforge window")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                quit::stop_worker(app);
+            }
+        });
 }
