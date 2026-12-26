@@ -98,7 +98,7 @@ pub struct WorkerSpec {
 #[derive(Debug, Error)]
 pub enum WorkerError {
     /// No pipeline configured yet.
-    #[error("The pipeline is not set up yet. Choose its folder in Settings → Pipeline.")]
+    #[error("This step needs the video folder and the media tools. Set them up in Settings → Video engine.")]
     NotConfigured,
     /// The interpreter could not be started.
     #[error("Could not start Python at {python}: {source}")]

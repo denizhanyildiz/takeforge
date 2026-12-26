@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 
 # Data root (settings.json, fonts/, music/, voices/, output/): the pipeline folder the user chose
-# in Settings → Pipeline, handed over by the bridge (TF-00096: the code lives in Takeforge now).
+# in Settings → Video engine, handed over by the bridge (TF-00096: the code lives in Takeforge now).
 ROOT = Path(os.environ.get("TAKEFORGE_SHORTS_ROOT") or Path(__file__).resolve().parents[1])
 CFG = json.loads((ROOT / "settings.json").read_text(encoding="utf-8"))
 

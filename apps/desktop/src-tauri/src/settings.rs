@@ -1,4 +1,4 @@
-//! Persistent pipeline settings (Settings → Pipeline).
+//! Persistent pipeline settings (Settings → Video engine).
 //!
 //! Stored as a small JSON file in the OS app-config directory. A missing or unreadable file is
 //! not an error: we fall back to auto-detection of the legacy pipeline in its usual place.

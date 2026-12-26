@@ -493,7 +493,7 @@ pub fn cancel_job(state: State<'_, AppState>) {
 pub struct JobsList {
     jobs: Vec<JobSummary>,
     /// Set when no pipeline folder is configured, or the folder cannot be read; the UI links to
-    /// Settings → Pipeline (or to the privacy settings when `denied`).
+    /// Settings → Video engine (or to the privacy settings when `denied`).
     hint: Option<String>,
     /// The system refused to let the app read the videos folder (macOS: Documents access denied).
     denied: bool,
@@ -517,7 +517,7 @@ pub async fn list_jobs(state: State<'_, AppState>) -> Result<JobsList, String> {
         return Ok(JobsList {
             jobs: Vec::new(),
             hint: Some(
-                "Choose your pipeline folder in Settings → Pipeline to see your videos.".into(),
+                "Choose your pipeline folder in Settings → Video engine to see your videos.".into(),
             ),
             denied: false,
         });

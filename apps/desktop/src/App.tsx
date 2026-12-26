@@ -11,7 +11,14 @@ import { NavRail } from "@/components/panelui/nav-rail";
 import { Spinner } from "@/components/panelui/spinner";
 import { LogoMark } from "@/components/Logo";
 import { onAgentChange } from "@/lib/chat";
-import { appInfo, listJobs, type AppInfo, type JobSummary } from "@/lib/ipc";
+import {
+  appInfo,
+  getPipelineSettings,
+  listJobs,
+  type AppInfo,
+  type JobSummary,
+  type PipelineSettings,
+} from "@/lib/ipc";
 import { STEP_BADGE, stageIndex } from "@/lib/jobs";
 import { Library } from "@/screens/Library";
 
@@ -31,7 +38,7 @@ type StageScreen = "topic" | "scenario" | "quality" | "cast" | "voice" | "clips"
 
 type View =
   | { kind: "library" }
-  | { kind: "settings" }
+  | { kind: "settings"; page?: "engine" | "models" }
   | { kind: "studio"; screen: StageScreen; job: JobSummary | null };
 
 /** How many recent videos the rail lists. */
@@ -49,12 +56,15 @@ export default function App() {
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [hint, setHint] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
+  const [paths, setPaths] = useState<PipelineSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadJobs = useCallback(async () => {
     setLoading(true);
     setError(null);
+    // Apart from the list, which can wait for macOS's question about the Documents folder.
+    getPipelineSettings().then(setPaths, () => {});
     try {
       const list = await listJobs();
       setJobs(list.jobs);
@@ -116,7 +126,7 @@ export default function App() {
 
   let body;
   if (view.kind === "settings") {
-    body = <Settings onPathsChanged={loadJobs} />;
+    body = <Settings start={view.page} onPathsChanged={loadJobs} />;
   } else if (view.kind === "studio") {
     // Prefer the job's latest summary, so the stage follows changes once the list reloads.
     const job = (view.job && jobs.find((j) => j.path === view.job?.path)) ?? view.job;
@@ -141,7 +151,8 @@ export default function App() {
         onRefresh={loadJobs}
         onNewVideo={() => setView({ kind: "studio", screen: "topic", job: null })}
         onOpenJob={openJob}
-        onOpenSettings={() => setView({ kind: "settings" })}
+        onOpenSettings={(page) => setView({ kind: "settings", page })}
+        paths={paths}
       />
     );
   }
