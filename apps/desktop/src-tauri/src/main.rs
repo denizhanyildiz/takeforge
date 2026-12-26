@@ -23,6 +23,7 @@ mod media_env;
 mod models;
 #[cfg(feature = "personal-cli")]
 mod permission;
+mod quit;
 mod settings;
 #[cfg(feature = "personal-cli")]
 mod tools;
@@ -74,7 +75,10 @@ fn main() {
     if std::env::args().any(|a| a == "--mcp-bridge") {
         std::process::exit(i32::from(bridge::run().is_err()));
     }
-    tauri::Builder::default()
+    let builder = tauri::Builder::default().on_window_event(quit::on_window_event);
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(quit::menu).on_menu_event(quit::on_menu_event);
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         // One process-wide heavy-job lock shared by every command (PERFORMANCE.md rule 2).
