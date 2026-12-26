@@ -26,6 +26,9 @@ use crate::AppState;
 /// The pinned media libraries, compiled in so the installer never depends on the source tree.
 const REQUIREMENTS: &str = include_str!("../../../../workers/media/requirements-media.txt");
 
+/// PyTorch stopped building for Intel Macs at 2.2.2; the pinned libraries need a newer one.
+const SUPPORTED: bool = !cfg!(all(target_os = "macos", target_arch = "x86_64"));
+
 /// Where a Python 3.12+ is usually found on macOS (Homebrew, python.org) and Linux.
 const PYTHONS: &[&str] = &[
     "/opt/homebrew/bin/python3.13",
@@ -284,6 +287,8 @@ pub struct MediaEnv {
     pub base: Option<PathBuf>,
     /// No Python was found, but the install can download one (about 22 MB).
     pub can_download: bool,
+    /// False on Intel Macs: PyTorch, which the voice needs, has no build for them.
+    supported: bool,
 }
 
 fn env_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -339,6 +344,7 @@ pub async fn media_env_status(app: AppHandle) -> Result<MediaEnv, String> {
         python: installed.then_some(python),
         base: find_base(&app).await,
         can_download: RUNTIME.is_some(),
+        supported: SUPPORTED,
     })
 }
 
@@ -414,6 +420,9 @@ pub async fn media_env_install(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<PathBuf, String> {
+    if !SUPPORTED {
+        return Err("The media tools cannot be installed on a Mac with an Intel chip.".to_owned());
+    }
     let _one = state
         .media_setup
         .try_lock()

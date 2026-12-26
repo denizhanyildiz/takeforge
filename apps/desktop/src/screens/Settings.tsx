@@ -543,12 +543,12 @@ function MediaTools({ python, onInstalled }: { python: string | null; onInstalle
                 : "Takeforge can set up its own environment for voice, subtitles and video (about 1 GB, a few minutes). Your engine folder keeps its settings, music and videos."}
             </Frame.Description>
           </Frame.Content>
-          <Frame.Actions>
+          {env?.supported !== false && <Frame.Actions>
             {/* Shown in use too: Update fetches what is missing (e.g. FFmpeg, TF-00118). */}
             <Button size="sm" variant={inUse ? "secondary" : undefined} onClick={install} loading={busy} disabled={busy || env === null || (!env.base && !env.canDownload)}>
               {inUse ? "Update" : own ? "Use and update" : "Install media tools"}
             </Button>
-          </Frame.Actions>
+          </Frame.Actions>}
         </Frame.Row>
         {busy && progress && (
           <Frame.Row>
@@ -560,14 +560,25 @@ function MediaTools({ python, onInstalled }: { python: string | null; onInstalle
             </Frame.Content>
           </Frame.Row>
         )}
-        {env !== null && !env.base && !own && env.canDownload && (
+        {env?.supported === false && (
+          <Frame.Row>
+            <Frame.Content className="whitespace-normal">
+              <ErrorText>
+                This is the Intel version of Takeforge, and the voice and video tools do not exist for Intel Macs. You
+                can write and check scenarios here, but making videos needs a Mac with Apple Silicon (M1 or later) or a
+                Windows computer. If this Mac has Apple Silicon, install the download that ends in _aarch64.dmg instead.
+              </ErrorText>
+            </Frame.Content>
+          </Frame.Row>
+        )}
+        {env !== null && env.supported && !env.base && !own && env.canDownload && (
           <Frame.Row>
             <Frame.Content className="whitespace-normal">
               <Frame.Description>No Python 3.12 was found on this computer, so the install downloads one first (about 22 MB).</Frame.Description>
             </Frame.Content>
           </Frame.Row>
         )}
-        {env !== null && !env.base && !own && !env.canDownload && (
+        {env !== null && env.supported && !env.base && !own && !env.canDownload && (
           <Frame.Row>
             <Frame.Content className="whitespace-normal">
               <ErrorText>Takeforge needs Python 3.12 or newer on this computer. Install it from python.org, then open this page again.</ErrorText>
