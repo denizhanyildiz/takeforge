@@ -25,8 +25,10 @@ def subs(tmp_path, monkeypatch):
         sys.modules.pop(f"takeforge_worker.shorts.{name}", None)
 
 
-def tok(text, space, start=None, end=None):
-    return SimpleNamespace(text=text, whitespace=space, start_ts=start, end_ts=end)
+def tok(text, space, start=None, end=None, read=None):
+    """A Kokoro token; ``read`` is how it is spoken (its text when that has letters or digits)."""
+    said = read or ("wun" if any(c.isalnum() for c in text) else text)
+    return SimpleNamespace(text=text, whitespace=space, phonemes=said, start_ts=start, end_ts=end)
 
 
 def test_tokens_become_the_scripts_words(subs):
@@ -38,12 +40,14 @@ def test_tokens_become_the_scripts_words(subs):
         tok("5.50", " ", 1.8, 2.5),
         tok('"', "", 2.5, 2.6),
         tok("rule", "", 2.6, 3.0),
-        tok('"', "", 3.0, 3.1),
+        tok('"', " ", 3.0, 3.1),
+        tok("+", " ", 3.1, 3.4, read="plus"),
     ]
     assert subs.spoken_words(tokens) == [
         [1.0, 1.6, "cups;"],
         [1.8, 2.5, "$5.50"],
         [2.6, 3.0, '"rule"'],
+        [3.1, 3.4, "+"],
     ]
     assert subs.spoken_words(None) == []
 
@@ -63,7 +67,10 @@ def test_the_recorded_times_and_spelling_reach_the_file(subs, tmp_path):
     assert "FROTH" in first and "B1MILK" in second and "{\\b1}" not in second.lower()
 
 
-@pytest.mark.parametrize("record", [None, "not json", '[["x"]]', "[]"])
+@pytest.mark.parametrize(
+    "record",
+    [None, "not json", '[["x"]]', "[]", '[[NaN, 1, "x"]]', '[[-2, 1, "x"]]', '[[3, 1, "x"]]'],
+)
 def test_an_older_recording_gets_estimated_times_inside_each_scene(subs, tmp_path, record):
     if record is not None:
         (tmp_path / "words.json").write_text(record)

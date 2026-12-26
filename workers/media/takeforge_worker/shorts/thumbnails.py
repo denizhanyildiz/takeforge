@@ -113,7 +113,7 @@ def make_thumbnails(job, data, scene_clips):
         hook = hook.split()
     hook = [w for w in hook if w][:3] or [obj]
     d2 = [
-        f"drawtext=expansion=none:fontfile={ff}:text='{esc(obj)}':fontsize=56:fontcolor={oc}:x=70:y=80"
+        f"drawtext=expansion=none:fontfile={ff}:text='{esc(obj)}':fontsize={_fit(font, obj.upper(), 56)}:fontcolor={oc}:x=70:y=80"
     ]
     y = 150
     for i, w in enumerate(hook):
