@@ -231,7 +231,7 @@ pub fn topic_of(job: &Path) -> Option<String> {
     (!topic.is_empty()).then(|| topic.to_string())
 }
 
-const TOPIC_LOG: &str = "produced_topics.json";
+pub const TOPIC_LOG: &str = "produced_topics.json";
 
 fn same_topic(entry: &Value, topic: &str) -> bool {
     entry
@@ -242,6 +242,14 @@ fn same_topic(entry: &Value, topic: &str) -> bool {
 
 /// Similarity (0..1) at or above which a new topic counts as a duplicate of a produced one.
 const DUPLICATE_THRESHOLD: f64 = 0.8;
+
+/// Whether `topic` is a duplicate of one of `videos` (entries in the topic log's shape).
+pub fn is_known(topic: &str, videos: &[Value]) -> bool {
+    takeforge_packs::topics::similar(topic, videos, 1)
+        .first()
+        .and_then(|m| m["score"].as_f64())
+        .is_some_and(|s| s >= DUPLICATE_THRESHOLD)
+}
 
 /// Closest produced videos for `topic` and whether it is blocked as a duplicate (the legacy
 /// bridge's `duplicates`, now from the pack's topic log code).

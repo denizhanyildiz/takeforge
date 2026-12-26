@@ -101,7 +101,7 @@ pub async fn create_job(state: State<'_, AppState>, topic: String) -> Result<Val
 }
 
 /// The configured pipeline folder, or a plain-words error when none is set.
-async fn pipeline_root(state: &AppState) -> Result<PathBuf, String> {
+pub(crate) async fn pipeline_root(state: &AppState) -> Result<PathBuf, String> {
     state
         .settings
         .lock()
