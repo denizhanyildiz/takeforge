@@ -1271,6 +1271,47 @@ def test_mark_published_refuses_links_that_are_not_youtube(all_clips, url):
     assert not (job / "published.json").exists()
 
 
+def test_the_users_own_upload_text_survives_a_rebuild_and_can_be_taken_back(all_clips):
+    bridge, job, _ = all_clips
+    call = {"job": str(job), "record_topic": False}
+    bridge.assemble(call)
+    made = bridge.upload(call)
+    assert made["edited"] is False
+    text = {"title": " My \n title ", "description": "One\r\n#two", "hashtags": "a, #b #ç"}
+    mine = bridge.save_upload_text({**call, "text": text})
+    expected = {"title": "My title", "description": "One\n#two", "hashtags": "#a #b #ç"}
+    assert {k: mine[k] for k in expected} == expected and mine["edited"]
+    assert "My title" in mine["captions"]["tiktok"]
+    bridge.assemble(call)
+    assert bridge.upload(call)["title"] == "My title"
+    assert bridge.save_upload_text({**call, "text": None}) == made
+
+
+@pytest.mark.parametrize(
+    ("change", "says"),
+    [
+        ({"title": "  "}, "empty"),
+        ({"title": "x" * 101}, "101 characters"),
+        ({"description": "ç" * 2600}, "too long"),
+        ({"description": "a <b>"}, "< and >"),
+    ],
+)
+def test_upload_text_youtube_would_refuse_is_not_saved(all_clips, change, says):
+    bridge, job, _ = all_clips
+    text = {"title": "t", "description": "d", "hashtags": "", **change}
+    with pytest.raises(BridgeError, match=says):
+        bridge.save_upload_text({"job": str(job), "text": text})
+    assert not (job / "upload_edit.json").exists()
+
+
+def test_a_damaged_upload_edit_falls_back_to_the_builds_text(all_clips):
+    bridge, job, _ = all_clips
+    bridge.assemble({"job": str(job), "record_topic": False})
+    (job / "upload_edit.json").write_text('{"title": 3}')
+    result = bridge.upload({"job": str(job)})
+    assert result["title"] and not result["edited"]
+
+
 def test_a_damaged_published_file_reads_as_not_published(all_clips):
     bridge, job, _ = all_clips
     (job / "published.json").write_text("[1, 2]")

@@ -311,6 +311,23 @@ def parse_upload_text(text: str) -> dict[str, str]:
     return {"title": title, "description": description, "hashtags": hashtags}
 
 
+#: The user's own upload text; it wins over the build's ``youtube.txt`` and survives a rebuild.
+UPLOAD_EDIT_FILE = "upload_edit.json"
+UPLOAD_FIELDS = ("title", "description", "hashtags")
+#: What YouTube accepts: characters in a title, bytes in a description, and no angle brackets.
+YOUTUBE_TITLE_LIMIT = 100
+YOUTUBE_DESCRIPTION_LIMIT = 5000
+
+
+def _upload_edit(job: Path) -> dict[str, str] | None:
+    try:
+        edit = json.loads((job / UPLOAD_EDIT_FILE).read_text(encoding="utf-8"))
+        text = {name: edit[name] for name in UPLOAD_FIELDS}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return text if all(isinstance(value, str) for value in text.values()) else None
+
+
 # Caption limits (TF-00112): both apps cap a caption at 2,200 characters; Instagram allows at
 # most 5 hashtags since its December 2025 change, TikTok counts them in the caption only.
 CAPTION_LIMIT = 2200
@@ -433,6 +450,7 @@ class ShortsBridge:
             "assemble",
             "upload",
             "save_published",
+            "save_upload_text",
             "carousel",
             "style",
             "save_style",
@@ -1375,6 +1393,7 @@ class ShortsBridge:
             "title": "",
             "description": "",
             "hashtags": "",
+            "edited": False,
             "thumbnails": sorted(str(p) for p in job.glob("thumbnail_*.png")),
             "published": None,
             "srt": (job / SRT_FILE).is_file(),
@@ -1383,7 +1402,9 @@ class ShortsBridge:
         }
         if text_file.is_file():
             try:
-                result.update(parse_upload_text(text_file.read_text(encoding="utf-8")))
+                edit = _upload_edit(job)
+                result["edited"] = edit is not None
+                result.update(edit or parse_upload_text(text_file.read_text(encoding="utf-8")))
                 result["captions"] = captions(
                     result["title"], result["description"], result["hashtags"]
                 )
@@ -1393,6 +1414,48 @@ class ShortsBridge:
                 ) from exc
         result["published"] = self._published(job)
         return result
+
+    def save_upload_text(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Keep the user's own title, description and hashtags; without ``text`` the ones the
+        build wrote count again."""
+        job = self._job(params)
+        target = job / UPLOAD_EDIT_FILE
+        text = params.get("text")
+        if text is None:
+            target.unlink(missing_ok=True)
+            return self.upload({"job": str(job)})
+        if not isinstance(text, dict):
+            raise BridgeError("That upload text cannot be used.")
+        title, description, tags = (str(text.get(name) or "") for name in UPLOAD_FIELDS)
+        title = " ".join(title.split())
+        description = description.replace("\r\n", "\n").strip()
+        words = (word.strip("#") for word in re.split(r"[\s,]+", tags))
+        hashtags = " ".join(f"#{word}" for word in words if word)
+        if not title:
+            raise BridgeError("The title is empty. YouTube needs one.")
+        if len(title) > YOUTUBE_TITLE_LIMIT:
+            raise BridgeError(
+                f"The title has {len(title)} characters; YouTube allows {YOUTUBE_TITLE_LIMIT}."
+            )
+        size = len(f"{description}\n\n{hashtags}".encode())
+        if size > YOUTUBE_DESCRIPTION_LIMIT:
+            raise BridgeError(
+                "The description with its hashtags is too long for YouTube. Shorten it by about "
+                f"{size - YOUTUBE_DESCRIPTION_LIMIT} characters."
+            )
+        if re.search("[<>]", title + description + hashtags):
+            raise BridgeError("YouTube does not accept the signs < and >. Take them out.")
+        edit = dict(zip(UPLOAD_FIELDS, (title, description, hashtags), strict=True))
+        tmp = target.with_suffix(".tmp")
+        try:
+            tmp.write_text(json.dumps(edit, indent=2, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, target)
+        except OSError as exc:
+            raise BridgeError(
+                "The text could not be saved in the video's folder. Check that the disk is not "
+                "full."
+            ) from exc
+        return self.upload({"job": str(job)})
 
     @staticmethod
     def _published(job: Path) -> dict[str, Any] | None:
