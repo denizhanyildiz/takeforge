@@ -34,7 +34,7 @@ import {
   voiceSample,
   fileUrl,
 } from "@/lib/ipc";
-import { runHeavy, useHeavyRun } from "@/lib/heavy";
+import { runHeavy, takeFailure, useHeavyRun } from "@/lib/heavy";
 import { VOICES, voiceName } from "@/lib/voices";
 
 /** Descriptions in a row are single-line by default; these ones are sentences and must wrap. */
@@ -91,6 +91,12 @@ function Listen({ voice, onError }: { voice: string; onError: (message: string |
     };
   }, [voice]);
 
+  // A recording that failed while this screen was closed still says why.
+  useEffect(() => {
+    const failure = takeFailure("", "voice-sample");
+    if (failure) onError(failure);
+  }, [onError]);
+
   const play = async () => {
     onError(null);
     try {
@@ -100,10 +106,14 @@ function Listen({ voice, onError }: { voice: string; onError: (message: string |
       audio.current = el;
       el.onended = stop;
       setPlaying(true);
-      await el.play();
+      await el.play().catch(() => {
+        if (audio.current !== el) return; // stopped before it began
+        stop();
+        onError("The sample could not be played. Try Listen again.");
+      });
     } catch (e) {
-      if (wanted.current !== voice) return;
-      stop();
+      if (wanted.current === null) return; // left: shown when the screen opens again
+      takeFailure("", "voice-sample");
       if (String(e) !== CANCELLED) onError(String(e));
     }
   };

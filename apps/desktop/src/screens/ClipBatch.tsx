@@ -6,7 +6,6 @@
  * A file that holds several shots is left out and named at the end: its shot has to be picked on
  * its own card. One bad file does not stop the others; Cancel does.
  */
-import { useState } from "react";
 import { Button } from "@/components/panelui/button";
 import { Dialog } from "@/components/panelui/dialog";
 import { Select } from "@/components/panelui/select";
@@ -29,20 +28,22 @@ export interface BatchResult {
 
 export const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
-/** First guess: a file with a scene's own file name goes there, the rest fill the empty scenes in
- * file-name order. A scene that has a clip is never chosen by itself. */
-export function guessScenes(paths: string[], cards: ClipCard[]): BatchItem[] {
+/** First guess for new files, next to those that have a scene already (`placed`). A file named after
+ * a scene goes there or nowhere; the rest fill the empty scenes in file-name order. A scene that
+ * has a clip is never chosen by itself. */
+export function guessScenes(paths: string[], cards: ClipCard[], placed: BatchItem[] = []): BatchItem[] {
   const sorted = [...paths].sort((a, b) => fileName(a).localeCompare(fileName(b), undefined, { numeric: true }));
-  const named = (src: string) => cards.find((c) => c.file.toLowerCase() === fileName(src).toLowerCase() && !c.clip);
-  const taken = new Set<number>();
-  const own = sorted.map((src) => {
-    const scene = named(src)?.index ?? 0;
+  const taken = new Set([...placed.map((i) => i.scene), ...cards.filter((c) => c.clip).map((c) => c.index)]);
+  const take = (scene: number) => {
     if (taken.has(scene)) return 0;
-    if (scene) taken.add(scene);
+    taken.add(scene);
     return scene;
+  };
+  const own = sorted.map((src) => {
+    const card = cards.find((c) => c.file.toLowerCase() === fileName(src).toLowerCase());
+    return card ? take(card.index) : null;
   });
-  const free = cards.filter((c) => !c.clip && !taken.has(c.index)).map((c) => c.index);
-  return sorted.map((src, i) => ({ src, scene: own[i] || (free.shift() ?? 0) }));
+  return sorted.map((src, i) => ({ src, scene: own[i] ?? take(cards.find((c) => !taken.has(c.index))?.index ?? 0) }));
 }
 
 /** Import the files one by one. `onItem` runs before each one; `stopped` is asked between steps. */
@@ -69,17 +70,27 @@ export async function importBatch(
 }
 
 export function BatchDialog({
-  paths,
+  items,
   cards,
+  busy,
+  onChange,
   onClose,
   onStart,
 }: {
-  paths: string[];
+  items: BatchItem[];
   cards: ClipCard[];
+  /** Another long job runs: importing waits. */
+  busy: boolean;
+  onChange: (items: BatchItem[]) => void;
   onClose: () => void;
   onStart: (items: BatchItem[]) => void;
 }) {
-  const [items, setItems] = useState(() => guessScenes(paths, cards));
+  // Files of the same name in different folders are told apart by the folder.
+  const name = (src: string) => {
+    const own = fileName(src);
+    if (items.filter((i) => fileName(i.src) === own).length < 2) return own;
+    return src.split(/[\\/]/).slice(-2).join(" / ");
+  };
   const used = items.filter((i) => i.scene > 0);
   const replaced = used.filter((i) => cards.find((c) => c.index === i.scene)?.clip);
   const options = [
@@ -88,8 +99,8 @@ export function BatchDialog({
   ];
   // A scene takes one file: choosing it here takes it away from the file that had it.
   const choose = (src: string, scene: number) =>
-    setItems((all) =>
-      all.map((i) => (i.src === src ? { ...i, scene } : scene > 0 && i.scene === scene ? { ...i, scene: 0 } : i)),
+    onChange(
+      items.map((i) => (i.src === src ? { ...i, scene } : scene > 0 && i.scene === scene ? { ...i, scene: 0 } : i)),
     );
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
@@ -102,15 +113,15 @@ export function BatchDialog({
           <ul className="flex flex-col gap-2">
             {items.map((item) => (
               <li key={item.src} className="flex items-center gap-3">
-                <span className="min-w-0 flex-1 truncate text-sm" title={fileName(item.src)}>
-                  {fileName(item.src)}
+                <span className="min-w-0 flex-1 truncate text-sm" title={item.src}>
+                  {name(item.src)}
                 </span>
                 <Select
                   items={options}
                   value={String(item.scene)}
                   onValueChange={(v) => choose(item.src, Number(v))}
                 >
-                  <Select.Trigger aria-label={`Scene for ${fileName(item.src)}`} className="w-60 shrink-0">
+                  <Select.Trigger aria-label={`Scene for ${name(item.src)}`} className="w-60 shrink-0">
                     <Select.Value />
                   </Select.Trigger>
                   <Select.Content>
@@ -130,10 +141,15 @@ export function BatchDialog({
               move to the old_clips folder.
             </p>
           )}
+          {busy && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Another long job is running. You can import these when it is done.
+            </p>
+          )}
         </Dialog.Body>
         <Dialog.Footer>
           <Dialog.Close render={<Button variant="secondary" />}>Cancel</Dialog.Close>
-          <Button disabled={used.length === 0} onClick={() => onStart(used)}>
+          <Button disabled={busy || used.length === 0} onClick={() => onStart(used)}>
             {used.length === 1 ? "Import 1 clip" : `Import ${used.length} clips`}
           </Button>
         </Dialog.Footer>

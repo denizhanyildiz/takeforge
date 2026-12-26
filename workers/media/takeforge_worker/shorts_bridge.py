@@ -17,6 +17,7 @@ Cancelling a long step = the host terminates the worker; every legacy step is re
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import itertools
 import json
@@ -602,7 +603,8 @@ class ShortsBridge:
         style["music"] = Path(style["music"]).name if style["music"] else None
         if style["music"] is None:
             del style["musicLevel"]
-        return style
+        # A colour picker writes #ffc300 for the #FFC300 of the settings file.
+        return {k: v.lower() if k in ("fill", "outline", "accent") else v for k, v in style.items()}
 
     def _note_style(self, job: Path) -> None:
         """Keep what this build uses. Only a reminder depends on it, so it never stops a build."""
@@ -610,7 +612,8 @@ class ShortsBridge:
             text = json.dumps(self._build_style(), ensure_ascii=False)
             (job / BUILT_STYLE_FILE).write_text(text, encoding="utf-8")
         except (OSError, BridgeError):
-            (job / BUILT_STYLE_FILE).unlink(missing_ok=True)
+            with contextlib.suppress(OSError):
+                (job / BUILT_STYLE_FILE).unlink(missing_ok=True)
 
     def _restyled(self, job: Path) -> bool:
         """Whether the look or the music changed since the video was built."""

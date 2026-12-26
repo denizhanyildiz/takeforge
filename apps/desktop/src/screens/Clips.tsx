@@ -59,7 +59,7 @@ import {
   type ClipsData,
 } from "@/lib/ipc";
 import { runHeavy, takeFailure, useHeavyRun } from "@/lib/heavy";
-import { BatchDialog, type BatchItem, type BatchResult, fileName, importBatch } from "@/screens/ClipBatch";
+import { BatchDialog, type BatchItem, type BatchResult, fileName, guessScenes, importBatch } from "@/screens/ClipBatch";
 import { Loading } from "@/screens/Studio";
 
 interface Props {
@@ -112,6 +112,15 @@ const leftNotices = new Map<string, Notice>();
 /** A merged file whose shots were read while the stage was closed: the picker opens on return. */
 const leftPicks = new Map<string, Pick>();
 
+/** The Clips screen on show, if any. An import outlives the screen it was started from: what it has
+ * to say goes to the one open now, also when that is a later one for the same job. */
+let live: {
+  job: string;
+  setData: (next: (now: ClipsData | null) => ClipsData | null) => void;
+  setNotice: (next: Notice) => void;
+  setPick: (next: Pick) => void;
+} | null = null;
+
 /** Cancel was pressed: an import of several clips stops, also when it is between two of them. */
 let stopBatch = false;
 
@@ -121,7 +130,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
   const [pick, setPick] = useState<Pick | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   /** Several files waiting for the user to say which scene each belongs to. */
-  const [batch, setBatch] = useState<string[] | null>(null);
+  const [batch, setBatch] = useState<BatchItem[] | null>(null);
   const [dropOver, setDropOver] = useState<number | null>(null);
   // Which video model makes the clips and where it opens, chosen under Open and kept on this computer.
   const [services, setServices] = useState<Browser[]>([]);
@@ -159,10 +168,13 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
   const open = useRef(true);
   useEffect(() => {
     open.current = true;
+    const me = { job, setData, setNotice, setPick };
+    live = me;
     return () => {
       open.current = false;
+      if (live === me) live = null;
     };
-  }, []);
+  }, [job]);
 
   const load = useCallback(
     (refreshList = false) => {
@@ -209,7 +221,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
   /** Show `next`, or keep it for the stage's next opening if it was left meanwhile. */
   const say = useCallback(
     (next: Notice) => {
-      if (open.current) setNotice(next);
+      if (live?.job === job) live.setNotice(next);
       else leftNotices.set(job, next);
     },
     [job],
@@ -217,7 +229,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
 
   const finish = useCallback(
     (result: ClipImported, label: string, replaced: boolean) => {
-      if (open.current) setData(result);
+      if (live?.job === job) live.setData(() => result);
       onChanged();
       say(importNotice(result, label, replaced));
     },
@@ -241,7 +253,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
           // finished just before Cancel arrived: say what the scene really holds now.
           clips(job)
             .then((fresh) => {
-              if (open.current) setData(fresh);
+              if (live?.job === job) live.setData(() => fresh);
               const now = fresh.cards.find((c) => c.index === card.index);
               const changed = (now?.clip ?? null) !== card.clip || (now?.modified ?? null) !== card.modified;
               say(changed ? finishedBeforeCancel(card) : cancelledNotice(card));
@@ -276,7 +288,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
             // The last shot is the new scene, unless it is a sliver too short to cut.
             chosen: [...found.segments].reverse().find((shot) => shot.usable)?.n ?? found.segments.length,
           };
-          if (open.current) setPick(next);
+          if (live?.job === job) live.setPick(next);
           else leftPicks.set(job, next);
         })
         .catch((e) => {
@@ -288,18 +300,27 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
   );
 
   const startBatch = (items: BatchItem[]) => {
+    if (busyRef.current) return; // the dialog says why its button waits
     setBatch(null);
     setError(null);
     setNotice(null);
     stopBatch = false;
     const onItem = (item: BatchItem, last: ClipImported | null) => {
       importScene = item.scene;
-      if (open.current) setData((now) => last ?? (now && { ...now })); // shows which card is worked on
+      if (live?.job === job) live.setData((now) => last ?? (now && { ...now })); // shows which card is worked on
     };
     void runHeavy(job, IMPORT, () => importBatch(job, items, onItem, () => stopBatch)).then((result) => {
       say(batchNotice(result, items.length));
       load(true);
     });
+  };
+
+  /** Files dropped or chosen together: into the dialog, next to those already waiting there. */
+  const addToBatch = (paths: string[]) => {
+    const isVideo = (path: string) => VIDEO_EXTENSIONS.some((end) => path.toLowerCase().endsWith(`.${end}`));
+    const videos = [...new Set(paths)].filter((p) => isVideo(p) && !batch?.some((i) => i.src === p));
+    if (videos.length) setBatch([...(batch ?? []), ...guessScenes(videos, cards.current, batch ?? [])]);
+    else if (!batch) setError("None of those files is a video Takeforge can use: MP4, MOV, M4V or WebM.");
   };
 
   const chooseSeveral = async () => {
@@ -310,7 +331,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
         directory: false,
         filters: [{ name: "Video", extensions: VIDEO_EXTENSIONS }],
       });
-      if (paths?.length) setBatch(paths);
+      if (paths?.length) addToBatch(paths);
     } catch (e) {
       setError(String(e));
     }
@@ -337,6 +358,12 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
   startRef.current = startImport;
   const busyRef = useRef(busy);
   busyRef.current = busy;
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
+  const batchRef = useRef(batch);
+  batchRef.current = batch;
+  const addToBatchRef = useRef(addToBatch);
+  addToBatchRef.current = addToBatch;
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     let gone = false;
@@ -357,10 +384,14 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
             const scene = sceneAt(payload.position.x, payload.position.y);
             const card = cards.current.find((c) => c.index === scene);
             const [first] = payload.paths;
-            if (!first) return;
+            if (!first || pickRef.current) return; // the shot picker covers the cards
+            if (batchRef.current) {
+              addToBatchRef.current(payload.paths);
+              return;
+            }
             if (payload.paths.length > 1 && cards.current.length > 0) {
               if (busyRef.current) setError("Another long job is running. Wait for it to finish, then try again.");
-              else setBatch(payload.paths);
+              else addToBatchRef.current(payload.paths);
               return;
             }
             if (!card) {
@@ -557,7 +588,14 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
       </div>
 
       {batch && (
-        <BatchDialog paths={batch} cards={data.cards} onClose={() => setBatch(null)} onStart={startBatch} />
+        <BatchDialog
+          items={batch}
+          cards={data.cards}
+          busy={busy}
+          onChange={setBatch}
+          onClose={() => setBatch(null)}
+          onStart={startBatch}
+        />
       )}
 
       {pick && (

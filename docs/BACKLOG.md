@@ -315,3 +315,5 @@ Open questions for the user are listed with the ADR (TF-00052): which cloud mode
 | TF-00097 | `desktop` + `workers/media`: first-run setup — Takeforge makes its own Python environment and installs the media libraries with progress (screen, no terminal), voices and Whisper fetched on first use. Prototype first. | A fresh Mac with no legacy folder gets a working worker from a button; released. |
 | TF-00098 | `desktop`: Takeforge's own data folder (settings, fonts, music, output) with an import of the legacy folder's data. | The app runs with the legacy folder removed; released. |
 See [ARCHITECTURE.md §10](ARCHITECTURE.md): media port + first-run setup wizard (M3), MCP host for third-party servers (M4), Windows parity + signed installers (M5), extras (M6).
+
+**Known limit (found by the tester 2026-12-27, older than TF-00167):** a build killed in the short moment while the old upload text and thumbnails are being set aside loses those not yet moved (`_set_aside_extras` / `_restore_extras`); the video itself is safe, and Build again makes them anew.

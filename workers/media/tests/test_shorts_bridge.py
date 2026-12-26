@@ -1548,6 +1548,7 @@ def test_a_changed_look_is_told_until_the_video_is_built_again(all_clips):
     params = {"job": str(job)}
     assert bridge.assemble(params)["restyled"] is False
     bridge.save_style({"speed": 1.2, "musicLevel": 0.3})  # neither is used by this build
+    bridge.save_style({"accent": bridge.style({})["accent"].swapcase()})  # the same colour
     assert bridge.video(params)["restyled"] is False
     bridge.save_style({"size": 90})
     assert bridge.video(params)["restyled"] is True
