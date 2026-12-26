@@ -343,6 +343,9 @@ impl Worker {
             .arg(IDLE_TIMEOUT_SECS.to_string())
             .env("PYTHONPATH", &spec.package_dir)
             .env("PYTHONUNBUFFERED", "1")
+            // Windows would read our UTF-8 requests in its own code page and garble a topic or a
+            // folder with letters like "ı" or "ş".
+            .env("PYTHONUTF8", "1")
             .env("PATH", worker_path(&spec.python))
             // Compiled files go to a temp folder, never into the installed app's own folder.
             .env(
