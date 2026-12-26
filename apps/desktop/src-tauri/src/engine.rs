@@ -31,7 +31,7 @@ pub fn create_in(dir: &Path) -> Result<(), String> {
             .is_some()
     {
         return Err(format!(
-            "{} already exists and is not a Takeforge folder. Move it, or choose a folder in Details.",
+            "{} already exists and is not a Takeforge folder. Move it, or use another folder.",
             dir.display()
         ));
     }

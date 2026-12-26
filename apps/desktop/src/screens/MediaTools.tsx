@@ -10,8 +10,37 @@ import { Micro } from "@/components/panelui/micro";
 import { ErrorText } from "@/components/ScreenHeader";
 import { mediaEnvInstall, mediaEnvStatus, type MediaEnv } from "@/lib/ipc";
 
-/** The install that is going on. It takes minutes, so it outlives the screen that started it. */
+interface Progress {
+  step: number;
+  of: number;
+  label: string;
+  line: string;
+}
+
+// The install takes minutes, so it outlives the screen that started it: where it is and why the
+// last one failed are kept here for the next time the card opens.
 let running: Promise<string> | null = null;
+let reached: Progress | null = null;
+let failure: string | null = null;
+
+function startInstall(): Promise<string> {
+  if (running) return running;
+  reached = null;
+  failure = null;
+  const off = listen<Progress>("media-setup", (e) => {
+    reached = e.payload;
+  });
+  running = mediaEnvInstall()
+    .catch((e) => {
+      failure = String(e);
+      throw e;
+    })
+    .finally(() => {
+      running = null;
+      void off.then((f) => f());
+    });
+  return running;
+}
 
 /** "Media tools" (TF-00097): Takeforge's own Python environment for voice, subtitles and video. */
 export function MediaTools({
@@ -26,12 +55,12 @@ export function MediaTools({
 }) {
   const [env, setEnv] = useState<MediaEnv | null>(null);
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<{ step: number; of: number; label: string; line: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<Progress | null>(running && reached);
+  const [error, setError] = useState<string | null>(failure);
 
   useEffect(() => {
     mediaEnvStatus().then(setEnv, (e) => setError(String(e)));
-    const off = listen<{ step: number; of: number; label: string; line: string }>("media-setup", (e) =>
+    const off = listen<Progress>("media-setup", (e) =>
       setProgress(e.payload),
     );
     return () => {
@@ -52,10 +81,7 @@ export function MediaTools({
   };
   const install = () => {
     setProgress(null);
-    running ??= mediaEnvInstall().finally(() => {
-      running = null;
-    });
-    follow(running);
+    follow(startInstall());
   };
   // Opened again while the install goes on: show it instead of offering to start another.
   useEffect(() => {
@@ -80,7 +106,7 @@ export function MediaTools({
                 : "Takeforge can set up its own environment for voice, subtitles and video (about 1 GB, a few minutes). Your engine folder keeps its settings, music and videos."}
             </Frame.Description>}
           </Frame.Content>
-          {env?.supported !== false && <Frame.Actions>
+          {env?.supported && <Frame.Actions>
             {/* Shown in use too: Update fetches what is missing (e.g. FFmpeg, TF-00118). */}
             <Button size="sm" variant={inUse ? "secondary" : undefined} onClick={install} loading={busy} disabled={busy || env === null || (!env.base && !env.canDownload)}>
               {inUse ? "Update" : own ? "Use and update" : "Install media tools"}

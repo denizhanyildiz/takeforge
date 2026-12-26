@@ -251,7 +251,7 @@ rest of M1. M1's worker methods are reused as agent tools. Ordered items live in
 - **M0 — Scaffold:** done (v0.0.1).
 - **M1 — Shorts flow in the app (bridge):** the nine screens in [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md)
   wrapping the legacy `shorts` package through the media worker; manual hand-off + one local
-  OpenAI-compatible provider for scenario writing; Settings → Pipeline health check; jobs list.
+  OpenAI-compatible provider for scenario writing; Settings → Video engine health check; jobs list.
   Done = a full Short made end to end without opening a terminal. **Done 2026-12-18** (TF-00023,
   TF-00050); the testing phase with independent tester agents follows.
 - **M2 — Native text pipeline:** provider adapters (Anthropic, OpenAI, Gemini BYOK), keychain,

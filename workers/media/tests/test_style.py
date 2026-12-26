@@ -15,6 +15,7 @@ def bridge(tmp_path, monkeypatch):
     root = tmp_path / "engine"
     root.mkdir()
     (root / "settings.json").write_text('{"voice": "af_bella", "subtitles": {"font": "Poppins"}}')
+    monkeypatch.setattr("shutil.which", lambda name: name)
     bridge = ShortsBridge(Server(), root)
     config = SimpleNamespace(CFG={"old": 1})
     monkeypatch.setitem(sys.modules, "takeforge_worker.shorts.config", config)

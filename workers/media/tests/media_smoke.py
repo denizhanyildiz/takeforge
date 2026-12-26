@@ -67,6 +67,9 @@ def main() -> None:
             ],
             check=True,
         )
+    from takeforge_worker.shorts.ffmpeg_utils import has_sound
+
+    assert has_sound(job / "narration.wav") and not has_sound(clips / "01.mp4")
     result = bridge.assemble(params)
     assert result["video"] and not result.get("warning"), result
     subtitles = (job / "subtitles.ass").read_text(encoding="utf-8")

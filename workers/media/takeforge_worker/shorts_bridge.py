@@ -628,6 +628,10 @@ class ShortsBridge:
         source = Path(plain_path(str(value)))
         if source.suffix.lower() not in MUSIC_TYPES or not source.is_file():
             raise BridgeError("Choose a music file: MP3, M4A, AAC, WAV, OGG or FLAC.")
+        if shutil.which("ffmpeg") is None:
+            raise BridgeError(
+                "FFmpeg is missing. Open Settings → Video engine and press Install media tools."
+            )
         if not self._module("ffmpeg_utils").has_sound(source):
             raise BridgeError("That file has no sound that can be played. Choose another one.")
         folder = self.root / "music"
@@ -638,7 +642,7 @@ class ShortsBridge:
                 break
             target = folder / f"{source.stem}-{n}{source.suffix}"
         if not target.exists():
-            tmp = folder / f".{target.name}.tmp"
+            tmp = folder / ".new-music.tmp"
             shutil.copyfile(source, tmp)
             os.replace(tmp, target)
         return f"music/{target.name}"

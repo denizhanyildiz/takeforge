@@ -19,7 +19,7 @@ interface Props {
 }
 
 export function Setup({ paths, onChanged, onOpenSettings }: Props) {
-  const [supported, setSupported] = useState(true);
+  const [supported, setSupported] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const folder = paths.shortsRoot;
@@ -27,7 +27,7 @@ export function Setup({ paths, onChanged, onOpenSettings }: Props) {
   useEffect(() => {
     mediaEnvStatus().then(
       (env) => setSupported(env.supported),
-      () => {},
+      () => setSupported(true), // the card itself shows what went wrong
     );
   }, []);
 
@@ -45,7 +45,7 @@ export function Setup({ paths, onChanged, onOpenSettings }: Props) {
   };
 
   // An Intel Mac can never finish this list; with its folder made there is nothing left to do.
-  if (folder && !supported) return null;
+  if (folder && supported !== true) return null;
   return (
     <section aria-label="Get Takeforge ready" className="flex flex-col gap-4">
       <div>

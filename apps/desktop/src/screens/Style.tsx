@@ -38,16 +38,19 @@ export function Style() {
       // Only the newest save's answer is shown, and a change still waiting stays on screen.
       (saved) => {
         if (mine !== newest.current) return;
-        setError(null);
         setStyle({ ...saved, ...waiting.current });
       },
       (e) => {
-        setError(String(e));
-        videoStyle().then(setStyle, () => {});
+        setError(String(e)); // stays until the next change
+        videoStyle().then(
+          (saved) => mine === newest.current && setStyle({ ...saved, ...waiting.current }),
+          () => {},
+        );
       },
     );
   };
   const change = (patch: Partial<VideoStyle>) => {
+    setError(null);
     setStyle((s) => s && { ...s, ...patch });
     waiting.current = { ...waiting.current, ...patch };
     window.clearTimeout(timer.current);
