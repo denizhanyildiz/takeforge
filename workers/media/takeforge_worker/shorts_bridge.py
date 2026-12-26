@@ -39,6 +39,8 @@ from .rpc import Server
 NARRATION_LINES = "narration_lines.json"
 #: When each word is spoken, written with the recording (shorts/tts.py).
 WORDS_FILE = "words.json"
+#: Captions to upload next to the video, written by the build (shorts/subtitles.py).
+SRT_FILE = "captions.srt"
 
 #: Preview frames of a dropped clip's shots live here until the clip is imported.
 IMPORT_DIR = ".import"
@@ -187,7 +189,9 @@ EXTRAS_DIR = ".video-previous-extras"
 
 
 def _extras(job: Path) -> list[Path]:
-    return [p for p in [job / "youtube.txt", *job.glob("thumbnail*")] if p.is_file()]
+    return [
+        p for p in [job / "youtube.txt", job / SRT_FILE, *job.glob("thumbnail*")] if p.is_file()
+    ]
 
 
 def _set_aside_extras(job: Path) -> None:
@@ -1155,6 +1159,7 @@ class ShortsBridge:
             "hashtags": "",
             "thumbnails": sorted(str(p) for p in job.glob("thumbnail_*.png")),
             "published": None,
+            "srt": (job / SRT_FILE).is_file(),
             "captions": {"tiktok": "", "instagram": ""},
             "carousel": sorted(str(p) for p in (job / CAROUSEL_DIR).glob("slide-*.png")),
         }
