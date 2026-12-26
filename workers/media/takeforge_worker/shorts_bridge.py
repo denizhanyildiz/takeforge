@@ -611,7 +611,7 @@ class ShortsBridge:
         try:
             text = json.dumps(self._build_style(), ensure_ascii=False)
             (job / BUILT_STYLE_FILE).write_text(text, encoding="utf-8")
-        except (OSError, BridgeError):
+        except (OSError, ValueError, BridgeError):
             with contextlib.suppress(OSError):
                 (job / BUILT_STYLE_FILE).unlink(missing_ok=True)
 

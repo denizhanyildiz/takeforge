@@ -319,8 +319,10 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
   const addToBatch = (paths: string[]) => {
     const isVideo = (path: string) => VIDEO_EXTENSIONS.some((end) => path.toLowerCase().endsWith(`.${end}`));
     const videos = [...new Set(paths)].filter((p) => isVideo(p) && !batch?.some((i) => i.src === p));
-    if (videos.length) setBatch([...(batch ?? []), ...guessScenes(videos, cards.current, batch ?? [])]);
-    else if (!batch) setError("None of those files is a video Takeforge can use: MP4, MOV, M4V or WebM.");
+    if (videos.length) {
+      setError(null);
+      setBatch([...(batch ?? []), ...guessScenes(videos, cards.current, batch ?? [])]);
+    } else if (!batch) setError("None of those files is a video Takeforge can use: MP4, MOV, M4V or WebM.");
   };
 
   const chooseSeveral = async () => {
@@ -587,7 +589,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
         ))}
       </div>
 
-      {batch && (
+      {batch && !pick && (
         <BatchDialog
           items={batch}
           cards={data.cards}
