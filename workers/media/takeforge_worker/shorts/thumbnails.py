@@ -7,6 +7,30 @@ from .config import CFG, FONTS, H, W
 from .console import log
 from .ffmpeg_utils import ffmpeg, filter_path
 
+TEXT_WIDTH = W - 120  # 60 px free on each side
+
+
+def _width(font, text, size):
+    from PIL import ImageFont
+
+    return ImageFont.truetype(str(font), size).getlength(text)
+
+
+def _fit(font, text, size, width=TEXT_WIDTH):
+    """``size``, or the largest smaller one at which ``text`` fits ``width``."""
+    return min(size, int(size * width / max(_width(font, text, size), 1)))
+
+
+def _title_lines(font, words, size, width=TEXT_WIDTH):
+    """The words on as many lines as they need at ``size``."""
+    lines = []
+    for word in words:
+        if lines and _width(font, f"{lines[-1]} {word}", size) <= width:
+            lines[-1] += f" {word}"
+        else:
+            lines.append(word)
+    return lines
+
 
 def _grab_still(clip, out):
     """Grab a single PNG frame from the middle of a clip (a hero candidate)."""
@@ -46,7 +70,8 @@ def make_thumbnails(job, data, scene_clips):
     candidate (it carries the CTA banner) -> drop the last clip."""
     log("Generating thumbnails...")
     t = CFG.get("thumbnail", {})
-    ff = filter_path(FONTS / f"{t.get('font', 'Poppins')}-Bold.ttf")
+    font = FONTS / f"{t.get('font', 'Poppins')}-Bold.ttf"
+    ff = filter_path(font)
     fill = "0x" + t.get("fill_color", "#FFF8F0").lstrip("#")
     accent = "0x" + t.get("highlight_color", "#E85D04").lstrip("#")
     oc = "0x" + t.get("outline_color", "#3E2723").lstrip("#")
@@ -61,24 +86,24 @@ def make_thumbnails(job, data, scene_clips):
     def esc(s):
         return s.upper().replace("\\", "").replace(":", r"\:").replace("'", "’")
 
-    def dt(text, size, color, x, y):
+    def dt(text, size, color, x, y, width=TEXT_WIDTH):
+        size = _fit(font, text.upper(), size, width)
         return (
             f"drawtext=expansion=none:fontfile={ff}:text='{esc(text)}':fontsize={size}:fontcolor={color}:"
             f"borderw={ob}:bordercolor={oc}:shadowcolor={oc}@0.4:shadowx=3:shadowy=4:x={x}:y={y}"
         )
 
-    # Variant 1 "Topic": small top line + a huge object word
+    # Variant 1 "Topic": the title on top + a huge object word
     words = (data.get("title") or "VIDEO").split()
     obj = words[-1] if words else "VIDEO"
-    d = (
-        [
-            f"drawtext=expansion=none:fontfile={ff}:text='{esc(' '.join(words[:-1]))}':fontsize=64:"
-            f"fontcolor={oc}:x=(w-tw)/2:y=135"
-        ]
-        if len(words) > 1
-        else []
-    )
-    d.append(dt(obj, 104, accent, "(w-tw)/2", 210 if len(words) > 1 else 150))
+    d, y = [], 135
+    for line in _title_lines(font, [w.upper() for w in words[:-1]], 64):
+        d.append(
+            f"drawtext=expansion=none:fontfile={ff}:text='{esc(line)}':"
+            f"fontsize={_fit(font, line, 64)}:fontcolor={oc}:x=(w-tw)/2:y={y}"
+        )
+        y += 75
+    d.append(dt(obj, 104, accent, "(w-tw)/2", y if d else 150))
     vf1 = f"crop=648:1152:(in_w-648)/2:(in_h-1152)/2,scale={W}:{H}," + ",".join(d)
     ffmpeg(["-i", str(heroes[0]), "-vf", vf1, "-frames:v", "1", str(job / "thumbnail_1.png")])
 
@@ -92,7 +117,7 @@ def make_thumbnails(job, data, scene_clips):
     ]
     y = 150
     for i, w in enumerate(hook):
-        d2.append(dt(w, 122, accent if (i == 1 and len(hook) > 1) else fill, "66", y))
+        d2.append(dt(w, 122, accent if (i == 1 and len(hook) > 1) else fill, "66", y, W - 126))
         y += 135
     vf2 = f"scale={W}:{H}," + ",".join(d2)
     ffmpeg(["-i", str(heroes[1]), "-vf", vf2, "-frames:v", "1", str(job / "thumbnail_2.png")])
