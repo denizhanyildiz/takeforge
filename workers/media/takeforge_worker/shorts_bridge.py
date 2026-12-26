@@ -29,6 +29,7 @@ import subprocess
 import sys
 import time
 import wave
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -232,6 +233,18 @@ def _extras(job: Path) -> list[Path]:
         ]
         if p.is_file()
     ]
+
+
+@contextlib.contextmanager
+def _plain_disk_error() -> Iterator[None]:
+    """A recording that cannot be kept, in plain words."""
+    try:
+        yield
+    except OSError as exc:
+        raise BridgeError(
+            "The recording could not be saved in the video's folder. Check that the disk is not "
+            "full and that no other program is using the video's files, then try again."
+        ) from exc
 
 
 def _set_aside_extras(job: Path) -> None:
@@ -477,9 +490,10 @@ class ShortsBridge:
         """Move a finished recording into the job; one that was interrupted here goes on."""
         ready = job / VOICE_READY_DIR
         if ready.is_dir() and not ready.is_symlink():
-            for path in ready.iterdir():
-                os.replace(path, job / path.name)
-            ready.rmdir()
+            with _plain_disk_error():
+                for path in ready.iterdir():
+                    os.replace(path, job / path.name)
+                ready.rmdir()
 
     @staticmethod
     def _read_scenario_file(job: Path) -> dict[str, Any]:
@@ -748,21 +762,23 @@ class ShortsBridge:
         voice = self._voice(params)
         new = job / NEW_VOICE_DIR
         shutil.rmtree(new, ignore_errors=True)  # left by a recording that was stopped
-        new.mkdir()
+        with _plain_disk_error():
+            new.mkdir()
         try:
             durations = self._run_stage(job, "narration", self._record, voice, scenes, new)
         except BaseException:
             shutil.rmtree(new, ignore_errors=True)
             raise
-        (new / "timing.json").write_text(
-            json.dumps({"scene_durations": durations}, indent=2, ensure_ascii=False),
-            encoding="utf-8",
-        )
-        # The words as read aloud: after the legacy clean-up (hype words, spacing), like `data`.
-        (new / NARRATION_LINES).write_text(
-            json.dumps(narration_lines(data), indent=2, ensure_ascii=False), encoding="utf-8"
-        )
-        os.replace(new, job / VOICE_READY_DIR)
+        with _plain_disk_error():
+            (new / "timing.json").write_text(
+                json.dumps({"scene_durations": durations}, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            # The words as read aloud: after the legacy clean-up (hype words, spacing), like `data`.
+            (new / NARRATION_LINES).write_text(
+                json.dumps(narration_lines(data), indent=2, ensure_ascii=False), encoding="utf-8"
+            )
+            os.replace(new, job / VOICE_READY_DIR)
         self._take_new_voice(job)
         self._run_stage(job, "brief", brief.write_brief, job, data, scenes, durations)
         (job / self._module("config").VEO_DIR).mkdir(exist_ok=True)
@@ -1424,8 +1440,10 @@ class ShortsBridge:
         if previous.is_file():
             # The old video was set aside, after its extras: what is in the job now is the
             # stopped build's. The extras go first, while `previous` still says so.
-            for path in _extras(job):
-                path.unlink(missing_ok=True)
+            # (v0.1.3 moved the video first: without the folder, the extras are still the old ones.)
+            if (job / EXTRAS_DIR).is_dir():
+                for path in _extras(job):
+                    path.unlink(missing_ok=True)
             os.replace(previous, job / "video.mp4")
         elif not moved:
             # A first build: nothing was built before, so a video.mp4 here is the stopped one.

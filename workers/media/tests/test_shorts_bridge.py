@@ -1378,6 +1378,28 @@ def test_a_rebuild_killed_at_any_file_change_keeps_the_old_video_whole(
     assert not [p.name for p in job.iterdir() if p.name.startswith((".video", ".assembl"))]
 
 
+def test_a_build_killed_by_version_0_1_3_before_it_moved_the_extras_keeps_them(all_clips):
+    bridge, job, _ = all_clips
+    bridge.assemble({"job": str(job), "record_topic": False})
+    old_text = (job / "youtube.txt").read_text()
+    (job / ".assembling.json").write_text(json.dumps({"moved": True}))
+    os.replace(job / "video.mp4", job / ".video-previous.mp4")
+    assert bridge.video({"job": str(job)})["video"]
+    assert (job / "youtube.txt").read_text() == old_text
+
+
+def test_a_recording_that_cannot_be_kept_says_so_plainly(fake_bridge, monkeypatch):
+    bridge, job = fake_bridge
+    _approved(job)
+
+    def full(_source, _target):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(os, "replace", full)
+    with pytest.raises(BridgeError, match="disk is not full"):
+        bridge.prepare({"job": str(job)})
+
+
 def test_reworded_script_with_the_same_scene_count_is_refused(all_clips):
     """Tester note 73."""
     bridge, job, _ = all_clips
