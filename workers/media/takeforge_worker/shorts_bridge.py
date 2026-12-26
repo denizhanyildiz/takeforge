@@ -78,6 +78,14 @@ STYLE: dict[str, tuple[tuple[str, ...], Any, Any]] = {
 }
 MUSIC_TYPES = {".mp3", ".m4a", ".aac", ".wav", ".ogg", ".flac"}
 
+
+def _is_kind(value: Any, default: Any) -> bool:
+    """Whether a value has its default's type: a whole number stays whole, True is no number."""
+    if type(default) is float:
+        return type(value) in (int, float) and math.isfinite(value)
+    return type(value) is type(default)
+
+
 #: What each build step is called in messages.
 ASSEMBLY_STEPS = {
     "fit": "fitting the clips",
@@ -226,11 +234,6 @@ def _restore_extras(job: Path) -> None:
         if path.is_file():
             os.replace(path, job / path.name)
     shutil.rmtree(keep, ignore_errors=True)
-
-
-def _same_kind(default: Any) -> tuple[type, ...]:
-    """The types a setting may have: a whole number stays whole, and True is not a number."""
-    return (int, float) if type(default) is float else (type(default),)
 
 
 def _drop_extras(job: Path) -> None:
@@ -572,7 +575,7 @@ class ShortsBridge:
             value: Any = data
             for key in path:
                 value = value.get(key) if isinstance(value, dict) else None
-            result[name] = value if type(value) in _same_kind(default) else default
+            result[name] = value if _is_kind(value, default) else default
         music = data.get("music_file")
         found = isinstance(music, str) and music and (self.root / music).is_file()
         result["music"] = str(self.root / music) if found else None
@@ -584,12 +587,11 @@ class ShortsBridge:
         data = self._settings()
         for name, value in params.items():
             if name == "music":
-                data["music_file"] = self._add_music(value) if value else ""
-                continue
+                continue  # last, so nothing is copied when another value is refused
             if name not in STYLE:
                 raise BridgeError(f"'{name}' is not a setting of the video's look.")
             path, default, rule = STYLE[name]
-            ok = type(value) in _same_kind(default)
+            ok = _is_kind(value, default)
             if ok and isinstance(rule, tuple):
                 ok = rule[0] <= value <= rule[1]
             elif ok and rule:
@@ -605,8 +607,16 @@ class ShortsBridge:
         # A linked settings.json stays a link: the file it points at is replaced.
         target = (self.root / "settings.json").resolve()
         tmp = target.with_name(".settings.json.tmp")
-        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, target)
+        try:
+            if "music" in params:
+                data["music_file"] = self._add_music(params["music"]) if params["music"] else ""
+            tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            os.replace(tmp, target)
+        except OSError as exc:
+            raise BridgeError(
+                "The change could not be saved in the engine folder. Check that the disk is not "
+                f"full and that you may write to {self.root}."
+            ) from exc
         # The pipeline modules share this dict and read it when they run.
         cfg = self._module("config").CFG
         cfg.clear()
@@ -618,8 +628,8 @@ class ShortsBridge:
         source = Path(plain_path(str(value)))
         if source.suffix.lower() not in MUSIC_TYPES or not source.is_file():
             raise BridgeError("Choose a music file: MP3, M4A, AAC, WAV, OGG or FLAC.")
-        if self._module("ffmpeg_utils").dur(source) <= 0:
-            raise BridgeError("That music file cannot be played. Choose another one.")
+        if not self._module("ffmpeg_utils").has_sound(source):
+            raise BridgeError("That file has no sound that can be played. Choose another one.")
         folder = self.root / "music"
         folder.mkdir(exist_ok=True)
         target = folder / source.name

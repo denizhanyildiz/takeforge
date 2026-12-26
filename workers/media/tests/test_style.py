@@ -21,7 +21,7 @@ def bridge(tmp_path, monkeypatch):
     monkeypatch.setitem(
         sys.modules,
         "takeforge_worker.shorts.ffmpeg_utils",
-        SimpleNamespace(dur=lambda p: 0.0 if "broken" in p.name else 9.0),
+        SimpleNamespace(has_sound=lambda p: "broken" not in p.name),
     )
     bridge.config = config
     return bridge
@@ -69,8 +69,11 @@ def test_a_change_keeps_the_other_settings_and_reaches_the_pipeline(bridge):
 )
 def test_a_bad_value_changes_nothing(bridge, bad):
     before = saved(bridge)
+    song = bridge.root.parent / "song.mp3"
+    song.write_bytes(b"one")
     with pytest.raises(BridgeError):
-        bridge.save_style({"speed": 1.1, **bad})
+        bridge.save_style({"music": str(song), "speed": 1.1, **bad})
+    assert not (bridge.root / "music").exists()
     assert saved(bridge) == before
 
 
@@ -90,5 +93,15 @@ def test_music_is_copied_and_never_overwrites_another_file(bridge, tmp_path):
     assert len(list((bridge.root / "music").iterdir())) == 2
     assert bridge.save_style({"music": None})["music"] is None
     (tmp_path / "broken.mp3").write_bytes(b"x")
-    with pytest.raises(BridgeError, match="cannot be played"):
+    with pytest.raises(BridgeError, match="has no sound"):
         bridge.save_style({"music": str(tmp_path / "broken.mp3")})
+
+
+def test_a_failed_write_is_told_in_plain_words(bridge, monkeypatch):
+    def full(*_a):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("os.replace", full)
+    with pytest.raises(BridgeError, match="disk is not full"):
+        bridge.save_style({"speed": 1.1})
+    assert bridge.config.CFG == {"old": 1}

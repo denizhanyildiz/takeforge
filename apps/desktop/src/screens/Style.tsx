@@ -26,15 +26,18 @@ export function Style() {
   const busy = useHeavyRun() !== null;
   const waiting = useRef<Partial<VideoStyle>>({});
   const timer = useRef<number | undefined>(undefined);
+  const newest = useRef(0);
 
   const save = () => {
     window.clearTimeout(timer.current);
     const patch = waiting.current;
     waiting.current = {};
     if (Object.keys(patch).length === 0) return;
+    const mine = ++newest.current;
     saveStyle(patch).then(
-      // A newer change that is still waiting stays on screen.
+      // Only the newest save's answer is shown, and a change still waiting stays on screen.
       (saved) => {
+        if (mine !== newest.current) return;
         setError(null);
         setStyle({ ...saved, ...waiting.current });
       },

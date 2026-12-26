@@ -344,7 +344,7 @@ export function Settings({ onPathsChanged }: Props) {
       tone: "bg-warning/15 text-warning",
       title: "Not found",
       text: paths?.shortsRoot
-        ? "Install the media tools below, or choose the engine's Python in Details."
+        ? "See Media tools below, or choose the engine's Python in Details."
         : "No engine folder yet. Create a Takeforge folder, or choose an existing one below.",
     };
   } else if (health?.ok) {
@@ -545,11 +545,11 @@ function MediaTools({ python, onInstalled }: { python: string | null; onInstalle
         <Frame.Row>
           <Frame.Content className="whitespace-normal">
             <Frame.Title as="p">{inUse ? "Takeforge's own media tools are in use" : own ? "Installed" : "Not installed"}</Frame.Title>
-            <Frame.Description className="in-data-[slot=frame-content]:overflow-visible in-data-[slot=frame-content]:text-clip in-data-[slot=frame-content]:whitespace-normal">
+            {env?.supported !== false && <Frame.Description className="in-data-[slot=frame-content]:overflow-visible in-data-[slot=frame-content]:text-clip in-data-[slot=frame-content]:whitespace-normal">
               {inUse
                 ? "Voice, subtitles and video run in Takeforge's own environment, with its own FFmpeg if this computer has none."
                 : "Takeforge can set up its own environment for voice, subtitles and video (about 1 GB, a few minutes). Your engine folder keeps its settings, music and videos."}
-            </Frame.Description>
+            </Frame.Description>}
           </Frame.Content>
           {env?.supported !== false && <Frame.Actions>
             {/* Shown in use too: Update fetches what is missing (e.g. FFmpeg, TF-00118). */}
