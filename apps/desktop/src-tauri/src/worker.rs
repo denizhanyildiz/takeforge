@@ -199,6 +199,8 @@ pub struct Worker {
     cancel_pending: AtomicBool,
     /// A long call is reading the worker's reply right now.
     long_running: AtomicBool,
+    /// The app is ending: no worker is started any more (see `stop`).
+    stopping: AtomicBool,
 }
 
 impl Worker {
@@ -211,6 +213,7 @@ impl Worker {
             cancel: Notify::new(),
             cancel_pending: AtomicBool::new(false),
             long_running: AtomicBool::new(false),
+            stopping: AtomicBool::new(false),
         }
     }
 
@@ -323,11 +326,11 @@ impl Worker {
     /// The app is ending: stop the worker with everything it started, also in a long job. Waits
     /// at most two seconds, for a light call that is just being answered.
     pub async fn stop(&self) {
+        self.stopping.store(true, Ordering::SeqCst);
         self.cancel();
         let lock = tokio::time::timeout(std::time::Duration::from_secs(2), self.state.lock());
         if let Ok(mut state) = lock.await {
             state.running = None;
-            state.spec = None; // nothing starts it again
         }
     }
 
@@ -341,6 +344,9 @@ impl Worker {
             }
         }
         if state.running.is_none() {
+            if self.stopping.load(Ordering::SeqCst) {
+                return Err(WorkerError::Exited);
+            }
             let spec = state.spec.as_ref().ok_or(WorkerError::NotConfigured)?;
             state.running = Some(self.spawn(spec)?);
         }
@@ -645,6 +651,12 @@ mod tests {
             tokio::spawn(async move { worker.call("shorts.assemble", json!({}), &|_, _| {}).await })
         };
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        // Waits behind the long job, and must not start a new worker once that is stopped.
+        let queued = {
+            let worker = Arc::clone(&worker);
+            tokio::spawn(async move { worker.call("ping", json!({}), &|_, _| {}).await })
+        };
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         tokio::time::timeout(std::time::Duration::from_secs(1), worker.stop())
             .await
             .expect("stop does not wait for the job");
@@ -653,8 +665,8 @@ mod tests {
             Err(WorkerError::Cancelled)
         ));
         assert!(matches!(
-            worker.call("ping", json!({}), &|_, _| {}).await,
-            Err(WorkerError::NotConfigured)
+            queued.await.expect("task"),
+            Err(WorkerError::Exited)
         ));
         let _ = std::fs::remove_dir_all(dir);
     }

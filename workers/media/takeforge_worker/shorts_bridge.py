@@ -40,6 +40,10 @@ from .rpc import Server
 NARRATION_LINES = "narration_lines.json"
 #: When each word is spoken, written with the recording (shorts/tts.py).
 WORDS_FILE = "words.json"
+#: A new recording is made in the first folder, so one that is stopped changes nothing. Renamed to
+#: the second it counts, and its files are moved into the job (by the next call, if need be).
+NEW_VOICE_DIR = ".new-voice"
+VOICE_READY_DIR = ".new-voice-ready"
 #: Captions to upload next to the video, written by the build (shorts/subtitles.py).
 SRT_FILE = "captions.srt"
 #: The subtitle look and the music the video was built with, to tell when they changed since.
@@ -241,8 +245,6 @@ def _restore_extras(job: Path) -> None:
     keep = job / EXTRAS_DIR
     if not keep.is_dir():
         return
-    for path in _extras(job):
-        path.unlink(missing_ok=True)  # the stopped build's
     for path in keep.iterdir():
         if path.is_file():
             os.replace(path, job / path.name)
@@ -467,7 +469,17 @@ class ShortsBridge:
             )
         if not (job / "scenario.json").is_file():
             raise BridgeError(f"Job folder {job} has no scenario.json.")
+        self._take_new_voice(job)
         return job
+
+    @staticmethod
+    def _take_new_voice(job: Path) -> None:
+        """Move a finished recording into the job; one that was interrupted here goes on."""
+        ready = job / VOICE_READY_DIR
+        if ready.is_dir() and not ready.is_symlink():
+            for path in ready.iterdir():
+                os.replace(path, job / path.name)
+            ready.rmdir()
 
     @staticmethod
     def _read_scenario_file(job: Path) -> dict[str, Any]:
@@ -733,19 +745,25 @@ class ShortsBridge:
         pipeline, brief = (self._module(m) for m in ("pipeline", "brief"))
         topic = data.get("topic") or data.get("title") or job.name
         scenes = pipeline._full_scenes(data, topic)
-        # An old record of the words must never vouch for a new recording that is cut short.
-        (job / NARRATION_LINES).unlink(missing_ok=True)
-        (job / WORDS_FILE).unlink(missing_ok=True)
         voice = self._voice(params)
-        durations = self._run_stage(job, "narration", self._record, voice, scenes, job)
-        (job / "timing.json").write_text(
+        new = job / NEW_VOICE_DIR
+        shutil.rmtree(new, ignore_errors=True)  # left by a recording that was stopped
+        new.mkdir()
+        try:
+            durations = self._run_stage(job, "narration", self._record, voice, scenes, new)
+        except BaseException:
+            shutil.rmtree(new, ignore_errors=True)
+            raise
+        (new / "timing.json").write_text(
             json.dumps({"scene_durations": durations}, indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
         # The words as read aloud: after the legacy clean-up (hype words, spacing), like `data`.
-        (job / NARRATION_LINES).write_text(
+        (new / NARRATION_LINES).write_text(
             json.dumps(narration_lines(data), indent=2, ensure_ascii=False), encoding="utf-8"
         )
+        os.replace(new, job / VOICE_READY_DIR)
+        self._take_new_voice(job)
         self._run_stage(job, "brief", brief.write_brief, job, data, scenes, durations)
         (job / self._module("config").VEO_DIR).mkdir(exist_ok=True)
         return self.narration({"job": str(job), "voice": voice})
@@ -1404,13 +1422,17 @@ class ShortsBridge:
         except (OSError, ValueError, AttributeError):
             moved = True
         if previous.is_file():
-            # The old video was set aside: whatever is at video.mp4 is the stopped build's.
+            # The old video was set aside, after its extras: what is in the job now is the
+            # stopped build's. The extras go first, while `previous` still says so.
+            for path in _extras(job):
+                path.unlink(missing_ok=True)
             os.replace(previous, job / "video.mp4")
-            _restore_extras(job)
         elif not moved:
             # A first build: nothing was built before, so a video.mp4 here is the stopped one.
             (job / "video.mp4").unlink(missing_ok=True)
-        # Otherwise the build stopped before the old video was set aside: it is intact.
+        # Otherwise the old video is in place: the build stopped before it was set aside, or
+        # an earlier recovery stopped here. Its extras may still be aside.
+        _restore_extras(job)
         if marker.is_dir() and not marker.is_symlink():
             shutil.rmtree(marker, ignore_errors=True)
         else:
@@ -1467,8 +1489,8 @@ class ShortsBridge:
         _drop_extras(job)
         marker.write_text(json.dumps({"started": time.time(), "moved": moved}), encoding="utf-8")
         if moved:
+            _set_aside_extras(job)  # before the video: see _recover_assembly
             os.replace(video, previous)
-            _set_aside_extras(job)
         self._note_style(job)
         current = "fit"
         warning: str | None = None
@@ -1550,11 +1572,7 @@ class ShortsBridge:
                     "upload text."
                 )
             else:
-                video.unlink(missing_ok=True)
-                if previous.is_file():
-                    os.replace(previous, video)
-                    _restore_extras(job)
-                marker.unlink(missing_ok=True)
+                self._recover_assembly(job)
                 raise BridgeError(
                     f"Building the video stopped at {ASSEMBLY_STEPS.get(current, current)}: "
                     f"{_last_line(exc)}"

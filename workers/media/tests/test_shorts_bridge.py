@@ -5,6 +5,8 @@ only when it is present on this machine (``TAKEFORGE_SHORTS_ROOT`` or ``~/Docume
 and are skipped elsewhere (e.g. CI).
 """
 
+import contextlib
+import itertools
 import json
 import os
 import shutil
@@ -545,19 +547,51 @@ def test_fresh_recording_of_an_uncleaned_scenario_is_not_stale(fake_bridge, monk
     assert json.loads((job / "narration_lines.json").read_text())[0] == "a line"
 
 
-def test_prepare_drops_an_old_word_record_before_recording(fake_bridge):
+class Killed(BaseException):
+    """The worker process ended here: nothing after this runs."""
+
+
+def _die_at(monkeypatch, step):
+    """End the "process" just before the ``step``-th change of a file name."""
+    real, calls = os.replace, itertools.count()
+
+    def replace(source, target):
+        if next(calls) == step:
+            raise Killed
+        real(source, target)
+
+    monkeypatch.setattr(os, "replace", replace)
+
+
+VOICE_FILES = ("narration.wav", "words.json", "timing.json", "narration_lines.json")
+
+
+@pytest.mark.parametrize("step", [None, 0, 1, 2, 3, 4])
+def test_a_stopped_recording_leaves_all_of_the_old_voice_or_all_of_the_new(
+    fake_bridge, monkeypatch, step
+):
+    """``None``: stopped while recording."""
     bridge, job = fake_bridge
     _approved(job)
-    (job / "narration_lines.json").write_text(json.dumps(["old", "words"]))
-    tts = bridge._module("tts")
+    for name in VOICE_FILES:
+        (job / name).write_text("old")
 
-    def killed(_scenes, _job):
-        raise RuntimeError("worker killed mid-recording")
+    def make_voice(_scenes, folder):
+        (folder / "narration.wav").write_text("new")
+        if step is None:
+            raise Killed
+        (folder / "words.json").write_text("new")
+        return [1.0]
 
-    tts.make_voice = killed
-    with pytest.raises(RuntimeError):
-        bridge.prepare({"job": str(job)})
-    assert not (job / "narration_lines.json").exists()
+    bridge._module("tts").make_voice = make_voice
+    with monkeypatch.context() as patch:
+        _die_at(patch, step)
+        with pytest.raises(Killed):
+            bridge.prepare({"job": str(job)})
+    bridge._job({"job": str(job)})  # any next call
+    old = [(job / name).read_text() == "old" for name in VOICE_FILES]
+    assert old == [step in (None, 0)] * 4
+    assert not (job / ".new-voice-ready").exists()
 
 
 # ---- clips (TF-00018/19) --------------------------------------------------------------------
@@ -1310,6 +1344,38 @@ def test_a_rebuild_whose_app_is_gone_gives_back_the_old_video_and_its_text(
     assert (job / "youtube.txt").read_text() == "old text"
     assert (job / "video.mp4").read_text() == "old video"
     assert not (job / ".assembling.json").exists()
+
+
+@pytest.mark.parametrize("at", range(8))
+@pytest.mark.parametrize("again", [None, *range(8)])
+def test_a_rebuild_killed_at_any_file_change_keeps_the_old_video_whole(
+    all_clips, monkeypatch, at, again
+):
+    """``again``: the recovery is killed as well, at that change."""
+    bridge, job, _ = all_clips
+    call = {"job": str(job), "record_topic": False}
+    bridge.assemble(call)
+    files = ("video.mp4", "youtube.txt", "captions.srt", "thumbnail_1.png", "thumbnail_2.png")
+    for name in files:
+        (job / name).write_text("old")
+
+    def last(_job, _data):
+        for name in files[1:]:
+            (job / name).write_text("new")
+        raise Killed
+
+    with monkeypatch.context() as patch:
+        patch.setattr(bridge._module("youtube"), "write_youtube", last)
+        _die_at(patch, at)
+        with pytest.raises(Killed):
+            bridge.assemble(call)
+    if again is not None:
+        with monkeypatch.context() as patch, contextlib.suppress(Killed):
+            _die_at(patch, again)
+            bridge.video(call)
+    bridge.video(call)
+    assert {name: (job / name).read_text() for name in files} == dict.fromkeys(files, "old")
+    assert not [p.name for p in job.iterdir() if p.name.startswith((".video", ".assembl"))]
 
 
 def test_reworded_script_with_the_same_scene_count_is_refused(all_clips):
