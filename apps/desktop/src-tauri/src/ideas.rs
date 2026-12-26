@@ -116,7 +116,9 @@ pub async fn topic_ideas(
         .await
         .map_err(|e| e.to_string())?;
     let reply = takeforge_packs::scenario::extract_json(&reply.text)
-        .map_err(|_| "The reply was not a list of ideas. Try again.".to_owned())?;
+        .ok()
+        .filter(|r| r["ideas"].as_array().is_some_and(|a| !a.is_empty()))
+        .ok_or("The reply was not a list of ideas. Try again.")?;
     let pack = tauri::async_runtime::spawn_blocking(|| Pack::load(&models::pack_dir()))
         .await
         .map_err(|e| e.to_string())?

@@ -16,8 +16,8 @@ not rewritten, for the first release:
 - The media worker (`workers/media`) imports the `shorts` package and exposes its pipeline
   functions as JSON-RPC methods. The UI never shows or runs a CLI command.
 - The legacy repo path and its virtual environment are chosen once in **Settings → Pipeline**
-  (folder picker); a health check shows green/red per dependency (Python, Kokoro voices, Whisper
-  model, FFmpeg with libass).
+  (folder picker); a health check shows green/red per dependency (Python, Kokoro voices,
+  FFmpeg with libass).
 - Jobs keep the legacy layout (`output/<job>/scenario.json`, `veo_clips/`, `BRIEF.md`, ...) so a
   job can be continued from either side during the transition.
 - M3 replaces the bridge with code ported into `workers/media` + `packs/`; the screens stay.
@@ -41,7 +41,7 @@ not rewritten, for the first release:
   responsive. The heavy-job lock queues them; the queue is visible.
 - **Every error is actionable** in plain language ("FFmpeg without libass — click to install the
   supported build"), never a stack trace or a command to type.
-- **First-run setup is a wizard:** downloads (Python runtime, voices, Whisper model, FFmpeg) with
+- **First-run setup is a wizard:** downloads (Python runtime, voices, FFmpeg) with
   sizes, licences and progress; nothing requires a shell.
 - **Jobs list** on the home screen: every job with its current step, resumable at any screen.
 - Licence reminder for Veo/Gemini output terms is shown once per project and on the upload screen.
