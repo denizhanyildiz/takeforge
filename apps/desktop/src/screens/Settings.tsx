@@ -18,6 +18,7 @@ import { Textarea } from "@/components/panelui/textarea";
 import { ApiKeys } from "@/screens/ApiKeys";
 import { ConnectedModels } from "@/screens/ConnectedModels";
 import { Models } from "@/screens/Models";
+import { Style } from "@/screens/Style";
 import { deleteTemplate, saveTemplate, savedTemplates } from "@/lib/slash";
 import { savedHelper, saveHelper, type Helper } from "@/lib/polish";
 import {
@@ -239,10 +240,11 @@ function Updates() {
   );
 }
 
-type Page = "engine" | "roles" | "models" | "keys" | "templates" | "updates";
+type Page = "engine" | "style" | "roles" | "models" | "keys" | "templates" | "updates";
 
 const PAGES: { id: Page; label: string }[] = [
   { id: "engine", label: "Video engine" },
+  { id: "style", label: "Look & sound" },
   { id: "roles", label: "Models" },
   { id: "models", label: "Connected models" },
   { id: "keys", label: "API keys" },
@@ -342,7 +344,7 @@ export function Settings({ onPathsChanged }: Props) {
       tone: "bg-warning/15 text-warning",
       title: "Not found",
       text: paths?.shortsRoot
-        ? "Install the media tools below, or choose the engine's Python in Details."
+        ? "See Media tools below, or choose the engine's Python in Details."
         : "No engine folder yet. Create a Takeforge folder, or choose an existing one below.",
     };
   } else if (health?.ok) {
@@ -381,6 +383,12 @@ export function Settings({ onPathsChanged }: Props) {
       </nav>
       <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
       <section className="mx-auto flex max-w-3xl flex-col gap-5">
+        {page === "style" && (
+          <>
+            <h1 className="text-2xl font-semibold tracking-tight">Look & sound</h1>
+            <Style />
+          </>
+        )}
         {page === "roles" && <Models onOpenKeys={() => setPage("keys")} />}
         {page === "models" && <ConnectedModels onOpenKeys={() => setPage("keys")} />}
         {page === "keys" && (
@@ -537,11 +545,11 @@ function MediaTools({ python, onInstalled }: { python: string | null; onInstalle
         <Frame.Row>
           <Frame.Content className="whitespace-normal">
             <Frame.Title as="p">{inUse ? "Takeforge's own media tools are in use" : own ? "Installed" : "Not installed"}</Frame.Title>
-            <Frame.Description className="in-data-[slot=frame-content]:overflow-visible in-data-[slot=frame-content]:text-clip in-data-[slot=frame-content]:whitespace-normal">
+            {env?.supported !== false && <Frame.Description className="in-data-[slot=frame-content]:overflow-visible in-data-[slot=frame-content]:text-clip in-data-[slot=frame-content]:whitespace-normal">
               {inUse
                 ? "Voice, subtitles and video run in Takeforge's own environment, with its own FFmpeg if this computer has none."
                 : "Takeforge can set up its own environment for voice, subtitles and video (about 1 GB, a few minutes). Your engine folder keeps its settings, music and videos."}
-            </Frame.Description>
+            </Frame.Description>}
           </Frame.Content>
           {env?.supported !== false && <Frame.Actions>
             {/* Shown in use too: Update fetches what is missing (e.g. FFmpeg, TF-00118). */}

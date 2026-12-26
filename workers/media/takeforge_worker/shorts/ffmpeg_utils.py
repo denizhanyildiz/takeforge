@@ -37,6 +37,15 @@ def dur(p):
         return 0.0
 
 
+def has_sound(p):
+    """Whether FFmpeg can decode sound from the file (a silent video renamed .mp3 has none)."""
+    r = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(p), "-map", "0:a:0", "-t", "1", "-f", "null", "-"],
+        capture_output=True,
+    )
+    return r.returncode == 0 and dur(p) > 0
+
+
 def slugify(s):
     s = re.sub(r"[^a-zA-Z0-9]+", "-", s.lower()).strip("-")
     return s[:50] or "video"

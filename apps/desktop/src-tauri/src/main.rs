@@ -179,6 +179,8 @@ fn main() {
             commands::upload_text,
             commands::carousel_make,
             commands::save_published,
+            commands::video_style,
+            commands::save_video_style,
             commands::open_youtube_studio,
             commands::open_privacy_settings,
             gemini::gemini_open,

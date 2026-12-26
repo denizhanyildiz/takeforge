@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00162** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00163** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 **Resume here (2026-12-26):** M1, M2, M3, M5 (free parts) and M6 are done; M4 was removed (ADR-0013). v0.1.2 is published on the user's OK and `main` points at it. The user asked to go on with useful features; publishing the next version needs their OK again. Open, needs the user: the first in-app update (0.1.1 → 0.1.2); the app by hand on Windows; Google sign-in and a clip download in the Gemini window; live runs of the Codex CLI route (not installed here). Only open feature item: TF-00093 (local video models, user undecided); TF-00074 (live API-key checks) is parked.

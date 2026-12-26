@@ -132,6 +132,29 @@ export interface MediaEnv {
 export const mediaEnvStatus = () => invoke<MediaEnv>("media_env_status");
 /** Make the environment and install the media libraries; progress comes as `media-setup` events. */
 export const mediaEnvInstall = () => invoke<string>("media_env_install");
+/** How every video looks and sounds (TF-00162), from the engine folder's `settings.json`. */
+export interface VideoStyle {
+  /** Speaking speed, 1 = the voice's own. */
+  speed: number;
+  /** Subtitle words shown together. */
+  words: number;
+  /** Subtitle size and distance from the bottom, in pixels of the 1080×1920 picture. */
+  size: number;
+  height: number;
+  /** Colour the word being spoken with `accent`. */
+  highlight: boolean;
+  /** Colours as `#rrggbb`. */
+  fill: string;
+  outline: string;
+  accent: string;
+  /** The music file, or null for none. Saving another file's path copies it into the engine folder. */
+  music: string | null;
+  /** Music volume under the voice, 0 to 0.5. */
+  musicLevel: number;
+}
+export const videoStyle = () => invoke<VideoStyle>("video_style");
+/** Save the given values only; returns the whole style as saved. */
+export const saveStyle = (change: Partial<VideoStyle>) => invoke<VideoStyle>("save_video_style", { change });
 /** Make (or reuse) ~/Documents/Takeforge as the engine folder (TF-00098); returns its path. */
 export const engineCreate = () => invoke<string>("engine_create");
 
