@@ -25,11 +25,11 @@ import {
   cancelJob,
   fileUrl,
   revealJob,
-  saveVideoCopy,
   SHOW_IN_FILES,
   videoStage,
   type VideoStage,
 } from "@/lib/ipc";
+import { saveVideoCopy } from "@/lib/saveCopy";
 import { runHeavy, takeFailure, useHeavyRun, type HeavyRun } from "@/lib/heavy";
 
 interface Props {
@@ -193,7 +193,7 @@ export default function Video({ job, title, onChanged, onClips, onVoice }: Props
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-5">
       <div className="flex flex-wrap items-end gap-4">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-60">
           <h2 className="text-lg font-semibold">Video</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {data.duration > 0 ? `${clock(data.duration)} · ` : ""}Watch it once before you upload it.
@@ -204,7 +204,7 @@ export default function Video({ job, title, onChanged, onClips, onVoice }: Props
             <FolderIcon />
             {SHOW_IN_FILES}
           </Button>
-          <Button variant="secondary" onClick={() => saveVideoCopy(job, title).catch((e) => setError(String(e)))}>
+          <Button variant="secondary" onClick={() => void saveVideoCopy(job, title)}>
             <DownloadIcon />
             Save a copy…
           </Button>

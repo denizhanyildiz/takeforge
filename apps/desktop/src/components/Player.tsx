@@ -8,7 +8,8 @@ import { DownloadIcon, FolderIcon } from "lucide-react";
 import { Button } from "@/components/panelui/button";
 import { Dialog } from "@/components/panelui/dialog";
 import { ErrorText } from "@/components/ScreenHeader";
-import { fileUrl, revealJob, saveVideoCopy, SHOW_IN_FILES, type JobSummary } from "@/lib/ipc";
+import { fileUrl, revealJob, SHOW_IN_FILES, type JobSummary } from "@/lib/ipc";
+import { saveVideoCopy } from "@/lib/saveCopy";
 import { jobDate } from "@/lib/jobs";
 
 interface Props {
@@ -40,7 +41,7 @@ export function Player({ job, onClose }: Props) {
           </Button>
           <Button
             variant="secondary"
-            onClick={() => job && saveVideoCopy(job.path, job.title || job.id).catch((e) => setError(String(e)))}
+            onClick={() => job && void saveVideoCopy(job.path, job.title || job.id)}
           >
             <DownloadIcon />
             Save a copy…

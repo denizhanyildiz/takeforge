@@ -34,12 +34,12 @@ import {
   jobDeleteInfo,
   openPrivacySettings,
   revealJob,
-  saveVideoCopy,
   SHOW_IN_FILES,
   type DeleteInfo,
   type JobSummary,
   type PipelineSettings,
 } from "@/lib/ipc";
+import { saveVideoCopy } from "@/lib/saveCopy";
 import { jobDate, STEP_BADGE } from "@/lib/jobs";
 import { Setup } from "@/screens/Setup";
 
@@ -290,14 +290,10 @@ function JobCard({
   onOpen: () => void;
   /** Open its stages, also when it is finished (the card itself plays it then). */
   onStages: () => void;
-  onError: (message: string | null) => void;
+  onError: (message: string) => void;
   onDelete: () => void;
 }) {
   const title = job.title || job.id;
-  const run = (work: Promise<unknown>) => {
-    onError(null);
-    work.catch((e) => onError(String(e)));
-  };
   return (
     <div className="group relative">
       <Menu>
@@ -319,12 +315,12 @@ function JobCard({
             Open its stages
           </Menu.Item>
           {job.video && (
-            <Menu.Item onClick={() => run(saveVideoCopy(job.path, title))}>
+            <Menu.Item onClick={() => void saveVideoCopy(job.path, title)}>
               <DownloadIcon />
               Save a copy…
             </Menu.Item>
           )}
-          <Menu.Item onClick={() => run(revealJob(job.path))}>
+          <Menu.Item onClick={() => revealJob(job.path).catch((e) => onError(String(e)))}>
             <FolderIcon />
             {SHOW_IN_FILES}
           </Menu.Item>
