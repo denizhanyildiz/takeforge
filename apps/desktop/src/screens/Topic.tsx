@@ -2,20 +2,25 @@
  * Screen 1 — Topic. The user types a topic; after a short pause in typing the worker checks it
  * against produced videos (one timer per pause, none while idle — PERFORMANCE.md rule 5).
  * Near-duplicates are blocked with the closest video shown; Create makes the job folder and hands
- * over to the Scenario screen.
+ * over to the Scenario screen. "Need an idea?" asks the writer's model for topics that fit the
+ * channel (TF-00157); picking one puts it in the box, where the same check runs.
  */
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { CheckCircle2Icon } from "lucide-react";
+import { CheckCircle2Icon, SparklesIcon } from "lucide-react";
 import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
+import { Field } from "@/components/panelui/field";
 import { Input } from "@/components/panelui/input";
 import { ErrorText, ScreenHeader } from "@/components/ScreenHeader";
-import { checkTopic, createJob, type TopicCheck, type TopicMatch } from "@/lib/ipc";
+import { checkTopic, createJob, topicIdeas, type TopicCheck, type TopicIdea, type TopicMatch } from "@/lib/ipc";
 
 /** Pause in typing before the duplicate check runs. */
 const DEBOUNCE_MS = 450;
 /** Shorter input is not checked (nothing meaningful to compare yet). */
 const MIN_CHARS = 4;
+
+/** Where "what is your channel about" is kept (localStorage). */
+const ABOUT_KEY = "takeforge.channelAbout";
 
 const percent = (score: number) => `${Math.round(score * 100)}%`;
 const label = (m: TopicMatch) => m.title || m.topic || "an earlier video";
@@ -55,8 +60,7 @@ export function Topic({ onCreated, onCancel }: Props) {
     }
   }
 
-  function onInput(e: ChangeEvent<HTMLInputElement>) {
-    const value = e.currentTarget.value;
+  function change(value: string) {
     setTopic(value);
     clearTimeout(timer.current);
     timer.current = undefined;
@@ -119,7 +123,7 @@ export function Topic({ onCreated, onCancel }: Props) {
           <form onSubmit={create} className="flex gap-2">
             <Input
               value={topic}
-              onChange={onInput}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => change(e.currentTarget.value)}
               placeholder="e.g. How to poach an egg"
               aria-label="Topic"
               maxLength={200}
@@ -136,6 +140,81 @@ export function Topic({ onCreated, onCancel }: Props) {
           </div>
         </Card.Content>
       </Card>
+      <Ideas onPick={change} />
     </section>
+  );
+}
+
+/** Topic suggestions for the channel. They stay until the screen closes or new ones arrive. */
+function Ideas({ onPick }: { onPick: (topic: string) => void }) {
+  const [about, setAbout] = useState(() => localStorage.getItem(ABOUT_KEY) ?? "");
+  const [ideas, setIdeas] = useState<TopicIdea[]>([]);
+  /** Every idea shown so far, newest first, so asking again brings new ones. */
+  const seen = useRef<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function suggest(e: FormEvent) {
+    e.preventDefault();
+    if (busy || !about.trim()) return;
+    localStorage.setItem(ABOUT_KEY, about.trim());
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await topicIdeas(about, seen.current);
+      seen.current = [...next.map((i) => i.topic), ...seen.current];
+      setIdeas(next);
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className="mt-5">
+      <Card.Header>
+        <Card.Title>Need an idea?</Card.Title>
+        <Card.Description>
+          Your writer model (Settings → Models) suggests topics you have not made yet.
+        </Card.Description>
+      </Card.Header>
+      <Card.Content className="flex flex-col gap-4">
+        <form onSubmit={suggest} className="flex items-end gap-2">
+          <Field className="flex-1">
+            <Field.Label>What is your channel about?</Field.Label>
+            <Input
+              value={about}
+              onChange={(e) => setAbout(e.target.value)}
+              placeholder="e.g. simple home cooking for beginners"
+              maxLength={300}
+            />
+          </Field>
+          <Button type="submit" variant="secondary" disabled={!about.trim()} loading={busy}>
+            <SparklesIcon />
+            {ideas.length ? "More ideas" : "Suggest topics"}
+          </Button>
+        </form>
+        <div aria-live="polite" className="empty:hidden">
+          {error && <ErrorText>{error}</ErrorText>}
+          {busy && <p className="text-sm text-muted-foreground">Thinking of topics, about half a minute…</p>}
+          {!busy && ideas.length > 0 && (
+            <ul className="flex flex-col gap-2">
+              {ideas.map((idea) => (
+                <li key={idea.topic} className="flex items-center gap-3 rounded-lg border p-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">{idea.topic}</p>
+                    <p className="text-xs text-muted-foreground">{idea.why}</p>
+                  </div>
+                  <Button size="sm" variant="ghost" aria-label={`Use “${idea.topic}”`} onClick={() => onPick(idea.topic)}>
+                    Use
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Card.Content>
+    </Card>
   );
 }

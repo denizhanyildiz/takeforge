@@ -207,6 +207,16 @@ export interface TopicCheck {
   matches: TopicMatch[];
 }
 
+/** One suggested topic (from `topic_ideas`). */
+export interface TopicIdea {
+  topic: string;
+  why: string;
+}
+
+/** Ask the writer's model for topics that fit the channel, not made yet and not in `shown`. */
+export const topicIdeas = (about: string, shown: string[]) =>
+  invoke<TopicIdea[]>("topic_ideas", { about, shown });
+
 /** One AI-slop finding (`severity` is "block" or a warning level). */
 export interface SlopFinding {
   severity: string;

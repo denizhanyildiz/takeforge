@@ -31,7 +31,7 @@ pub struct WriteRuns(Mutex<Option<AbortHandle>>);
 const SIGN_IN_FIRST: &str = "Switch on \"Use my own plan\" in the chat and sign in first.";
 
 /// The provider a route names, ready to call, or a plain-words reason it cannot be.
-async fn provider_for(
+pub(crate) async fn provider_for(
     app: &tauri::AppHandle,
     id: &str,
     role: &str,

@@ -16,6 +16,7 @@ mod cli_provider;
 mod commands;
 mod engine;
 mod gemini;
+mod ideas;
 mod jobs;
 mod keys;
 mod media_env;
@@ -184,6 +185,7 @@ fn main() {
             gemini::gemini_browsers,
             gemini::video_services,
             claude_scene::claude_scene_make,
+            ideas::topic_ideas,
             media_env::media_env_status,
             media_env::media_env_install,
             engine::engine_create,
