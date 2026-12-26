@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00165** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00168** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 **Resume here (2026-12-27):** M1, M2, M3, M5 (free parts) and M6 are done; M4 was removed (ADR-0013). v0.1.2 is published on the user's OK and `main` points at it. v0.1.3 (TF-00164) is prepared as a draft. The user asked to go on with useful features; publishing the next version needs their OK again. Open, needs the user: the first in-app update (0.1.1 → 0.1.2); Google sign-in and a clip download in the Gemini window; live runs of the Codex CLI route (not installed here). Only open feature item: TF-00093 (local video models, user undecided); TF-00074 (live API-key checks) is parked. Known limit: narration stops the worker when the media tools' path is too long for espeak (about 160 characters for `espeak-ng-data`; on a Mac a home folder path of about 40 characters or more).
@@ -315,3 +315,5 @@ Open questions for the user are listed with the ADR (TF-00052): which cloud mode
 | TF-00097 | `desktop` + `workers/media`: first-run setup — Takeforge makes its own Python environment and installs the media libraries with progress (screen, no terminal), voices and Whisper fetched on first use. Prototype first. | A fresh Mac with no legacy folder gets a working worker from a button; released. |
 | TF-00098 | `desktop`: Takeforge's own data folder (settings, fonts, music, output) with an import of the legacy folder's data. | The app runs with the legacy folder removed; released. |
 See [ARCHITECTURE.md §10](ARCHITECTURE.md): media port + first-run setup wizard (M3), MCP host for third-party servers (M4), Windows parity + signed installers (M5), extras (M6).
+
+**Known limit (found by the tester 2026-12-27, older than TF-00167):** a build killed in the short moment while the old upload text and thumbnails are being set aside loses those not yet moved (`_set_aside_extras` / `_restore_extras`); the video itself is safe, and Build again makes them anew.

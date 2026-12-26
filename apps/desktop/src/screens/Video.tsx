@@ -215,6 +215,13 @@ export default function Video({ job, onChanged, onClips, onVoice }: Props) {
           <Alert.Description>Build it again so the video has the latest clips and narration.</Alert.Description>
         </Alert>
       )}
+      {data.restyled && !data.stale && (
+        <Alert tone="info">
+          <Alert.Icon />
+          <Alert.Title>You changed the look or the music after this video was built</Alert.Title>
+          <Alert.Description>Build it again to use the new subtitles and music. The video below keeps the old ones.</Alert.Description>
+        </Alert>
+      )}
       {cancelled && (
         <Alert tone="info">
           <Alert.Icon />

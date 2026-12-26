@@ -6,6 +6,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { workEnded } from "@/lib/attention";
 import type { WorkerProgress } from "@/lib/ipc";
 
 export interface HeavyRun {
@@ -60,7 +61,8 @@ export async function runHeavy<T>(
   ensureListening();
   // A new run of the same work replaces its old failure; other jobs' failures stay until seen.
   failures.delete(failureKey(job, kind));
-  set({ job, kind, stage: null, startedAt: Date.now() });
+  const startedAt = Date.now();
+  set({ job, kind, stage: null, startedAt });
   try {
     return await work();
   } catch (e) {
@@ -68,6 +70,7 @@ export async function runHeavy<T>(
     throw e;
   } finally {
     set(null);
+    workEnded(startedAt);
   }
 }
 
