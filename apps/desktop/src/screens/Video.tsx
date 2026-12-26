@@ -1,7 +1,7 @@
 /**
  * Video stage (TF-00020): build `video.mp4` from the clips and the narration, then watch it.
  *
- * Building runs the legacy steps in the media worker (fit each clip to its scene, join, Whisper
+ * Building runs the legacy steps in the media worker (fit each clip to its scene, join, word-timed
  * subtitles, mix with music, thumbnails, upload text), usually a few minutes. The worker reports
  * each step as it starts, and the clip fitting scene by scene, so the screen shows real progress
  * instead of an invented percentage. The run lives in `lib/heavy`: leaving the stage keeps it,
@@ -48,7 +48,7 @@ const BUILD = "assembly";
 const STEPS: { stage: string; title: string; detail: string }[] = [
   { stage: "fit", title: "Fit the clips", detail: "Each clip is trimmed to its scene's narration." },
   { stage: "join", title: "Join", detail: "The scenes become one video." },
-  { stage: "subtitles", title: "Subtitles", detail: "Whisper times every spoken word." },
+  { stage: "subtitles", title: "Subtitles", detail: "Each word is timed to the voice." },
   { stage: "mix", title: "Sound", detail: "Narration and music, at YouTube loudness." },
   { stage: "thumbnails", title: "Thumbnails", detail: "Cover pictures from the best scenes." },
   { stage: "upload_text", title: "Upload text", detail: "Title, description and hashtags." },

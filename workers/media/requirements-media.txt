@@ -8,4 +8,3 @@ pillow==13.0.0
 kokoro==0.9.4
 misaki[en]==0.9.4
 torch==2.15.0
-mlx-whisper==0.4.3; sys_platform == "darwin" and platform_machine == "arm64"

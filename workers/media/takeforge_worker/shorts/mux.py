@@ -2,13 +2,14 @@
 
 from .config import CFG, ENC, FONTS, ROOT, SR
 from .console import log
-from .ffmpeg_utils import dur, ffmpeg
+from .ffmpeg_utils import dur, ffmpeg, filter_path
 
 
 def mux(job):
+    """Write video.mp4. False when the subtitles could not be burned in (the video has none)."""
     log("Muxing video (FFmpeg)...")
     lufs = CFG.get("target_lufs", -14)
-    sub = f"ass=subtitles.ass:fontsdir={FONTS}"
+    sub = f"ass=subtitles.ass:fontsdir={filter_path(FONTS)}"
     music = CFG.get("music_file")
     music_path = (ROOT / music) if music else None
 
@@ -82,3 +83,5 @@ def mux(job):
         log("Could not burn in subtitles; continuing without them.")
         print(str(e)[:400])
         run(None)
+        return False
+    return True

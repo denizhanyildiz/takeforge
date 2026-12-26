@@ -5,7 +5,7 @@ import numpy as np
 
 from .config import CFG, FONTS, H, W
 from .console import log
-from .ffmpeg_utils import ffmpeg
+from .ffmpeg_utils import ffmpeg, filter_path
 
 
 def _grab_still(clip, out):
@@ -46,7 +46,7 @@ def make_thumbnails(job, data, scene_clips):
     candidate (it carries the CTA banner) -> drop the last clip."""
     log("Generating thumbnails...")
     t = CFG.get("thumbnail", {})
-    ff = str(FONTS / f"{t.get('font', 'Poppins')}-Bold.ttf")
+    ff = filter_path(FONTS / f"{t.get('font', 'Poppins')}-Bold.ttf")
     fill = "0x" + t.get("fill_color", "#FFF8F0").lstrip("#")
     accent = "0x" + t.get("highlight_color", "#E85D04").lstrip("#")
     oc = "0x" + t.get("outline_color", "#3E2723").lstrip("#")
@@ -63,7 +63,7 @@ def make_thumbnails(job, data, scene_clips):
 
     def dt(text, size, color, x, y):
         return (
-            f"drawtext=expansion=none:fontfile='{ff}':text='{esc(text)}':fontsize={size}:fontcolor={color}:"
+            f"drawtext=expansion=none:fontfile={ff}:text='{esc(text)}':fontsize={size}:fontcolor={color}:"
             f"borderw={ob}:bordercolor={oc}:shadowcolor={oc}@0.4:shadowx=3:shadowy=4:x={x}:y={y}"
         )
 
@@ -72,7 +72,7 @@ def make_thumbnails(job, data, scene_clips):
     obj = words[-1] if words else "VIDEO"
     d = (
         [
-            f"drawtext=expansion=none:fontfile='{ff}':text='{esc(' '.join(words[:-1]))}':fontsize=64:"
+            f"drawtext=expansion=none:fontfile={ff}:text='{esc(' '.join(words[:-1]))}':fontsize=64:"
             f"fontcolor={oc}:x=(w-tw)/2:y=135"
         ]
         if len(words) > 1
@@ -88,7 +88,7 @@ def make_thumbnails(job, data, scene_clips):
         hook = hook.split()
     hook = [w for w in hook if w][:3] or [obj]
     d2 = [
-        f"drawtext=expansion=none:fontfile='{ff}':text='{esc(obj)}':fontsize=56:fontcolor={oc}:x=70:y=80"
+        f"drawtext=expansion=none:fontfile={ff}:text='{esc(obj)}':fontsize=56:fontcolor={oc}:x=70:y=80"
     ]
     y = 150
     for i, w in enumerate(hook):

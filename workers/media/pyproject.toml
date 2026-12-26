@@ -3,7 +3,7 @@ name = "takeforge-worker"
 version = "0.1.0"
 description = "Takeforge media worker: JSON-RPC over stdio for TTS, STT and FFmpeg assembly."
 requires-python = ">=3.12"
-dependencies = []  # media deps (kokoro, whisper) are added per backend in M2
+dependencies = []  # media deps (kokoro) are added per backend in M2
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.8"]
