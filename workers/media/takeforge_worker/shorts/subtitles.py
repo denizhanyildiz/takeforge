@@ -9,6 +9,7 @@ from .config import CFG, H, W
 from .console import log
 
 WORDS_FILE = "words.json"  # [[start_s, end_s, word], ...] over the whole narration.wav
+SRT_FILE = "captions.srt"
 
 
 def spoken_words(tokens):
@@ -66,10 +67,37 @@ def estimated_words(lines, durations):
     return out
 
 
+def srt(words):
+    """The words as a SubRip file for YouTube's own captions: one cue per sentence part, at most
+    42 characters, which players show on one line."""
+
+    def at(t):
+        ms = round(t * 1000)
+        return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
+
+    cues, cur = [], []
+    for w in words:
+        if cur and len(" ".join(x[2] for x in [*cur, w])) > 42:
+            cues.append(cur)
+            cur = []
+        cur.append(w)
+        if re.search(r"[.!?]$", w[2]):
+            cues.append(cur)
+            cur = []
+    if cur:
+        cues.append(cur)
+    return "".join(
+        f"{i}\n{at(c[0][0])} --> {at(c[-1][1])}\n{' '.join(x[2] for x in c)}\n\n"
+        for i, c in enumerate(cues, 1)
+    )
+
+
 def make_subs(job, lines, durations):
-    """Write subtitles.ass for the narration: ``lines`` and ``durations`` are its scenes in order."""
+    """Write subtitles.ass (burned into the video) and captions.srt (to upload with it) for the
+    narration: ``lines`` and ``durations`` are its scenes in order."""
     log("Making the subtitles...")
     words = recorded_words(job) or estimated_words(lines, durations)
+    (job / SRT_FILE).write_text(srt(words), encoding="utf-8")
     n = CFG.get("subtitle_words", 3)
     chunks, cur = [], []
     for w in words:

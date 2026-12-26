@@ -130,6 +130,22 @@ export function Upload({ job, version, onChanged }: Props) {
           </div>
         )}
 
+        {data.srt && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
+            <div className="flex min-w-64 flex-1 flex-col gap-0.5">
+              <span className="text-sm font-medium">Subtitle file (captions.srt)</span>
+              <p className="text-xs text-muted-foreground">
+                Add it in YouTube Studio under Subtitles, with timing. Viewers can then turn captions on or have
+                them translated.
+              </p>
+            </div>
+            <Button variant="ghost" onClick={() => revealJob(job).catch((e) => setError(String(e)))}>
+              <FolderOpenIcon />
+              {SHOW_IN_FILES}
+            </Button>
+          </div>
+        )}
+
         <div className="flex flex-col gap-3 rounded-lg border p-3">
           <div className="flex flex-col gap-0.5">
             <span className="text-sm font-medium">Also post it on TikTok or Instagram Reels</span>

@@ -468,6 +468,8 @@ export interface UploadText {
   thumbnails: string[];
   /** Set when the user marked the video published: when, and its link if they gave one. */
   published: { at: string; url: string | null } | null;
+  /** The build wrote `captions.srt`, YouTube's subtitle file (TF-00158). */
+  srt: boolean;
   /** The same text as TikTok and Instagram Reels captions, within their limits (TF-00112). */
   captions: { tiktok: string; instagram: string };
   /** Carousel slides made from the scenario (TF-00114), in order; empty until made. */

@@ -72,3 +72,15 @@ def test_an_older_recording_gets_estimated_times_inside_each_scene(subs, tmp_pat
     words = subs.estimated_words(["one two", "three"], [2.0, 1.0])
     assert [w for *_, w in words] == ["one", "two", "three"]
     assert words[0][0] == 0 and words[1][1] <= 2.0 and words[2][0] == 2.0 and words[2][1] <= 3.0
+
+
+def test_the_srt_breaks_at_sentences_and_at_42_characters(subs, tmp_path):
+    text = "Warm the mug. Then pour slowly until the milk is just below the rim"
+    words = [[i * 0.5, i * 0.5 + 0.4, w] for i, w in enumerate(text.split())]
+    (tmp_path / "words.json").write_text(json.dumps(words))
+    subs.make_subs(tmp_path, ["ignored"], [9.0])
+    cues = (tmp_path / "captions.srt").read_text(encoding="utf-8").strip().split("\n\n")
+    assert cues[0] == "1\n00:00:00,000 --> 00:00:01,400\nWarm the mug."
+    assert cues[1].splitlines()[2] == "Then pour slowly until the milk is just"
+    assert cues[2] == "3\n00:00:05,500 --> 00:00:06,900\nbelow the rim"
+    assert subs.srt([(3661.042, 3662.5, "Hi.")]) == "1\n01:01:01,042 --> 01:01:02,500\nHi.\n\n"
