@@ -3,6 +3,7 @@ spoken-word highlight. No speech recognition: the words are the script's, so the
 written, and it works the same on every system."""
 
 import json
+import math
 import re
 
 from .config import CFG, H, W
@@ -16,12 +17,13 @@ def spoken_words(tokens):
     """Kokoro's tokens joined into the script's words, as [start_s, end_s, word].
 
     A word runs to the next space ("rule" + ":" is one), and is timed by its spoken parts: a "$"
-    has no time of its own. A lone dash or quote is left out."""
+    has no time of its own. What is not read aloud (a lone dash) is left out; a "+" is read."""
     words, text, times = [], "", []
     for t in [*(tokens or []), None]:
         if t is not None:
             text += t.text
-            if t.start_ts is not None and t.end_ts is not None and re.search(r"\w", t.text):
+            read = any(c.isalpha() for c in t.phonemes or "")
+            if read and t.start_ts is not None and t.end_ts is not None:
                 times += [t.start_ts, t.end_ts]
         if t is None or t.whitespace:
             if times:
@@ -45,9 +47,12 @@ def recorded_words(job):
     """The words Kokoro timed while it read them (tts.py), or [] when there is no usable record."""
     try:
         rows = json.loads((job / WORDS_FILE).read_text(encoding="utf-8"))
-        return [(float(st), float(en), str(w)) for st, en, w in rows if str(w).strip()]
-    except (OSError, ValueError, TypeError):
+        words = [(float(st), float(en), str(w)) for st, en, w in rows if str(w).strip()]
+    except (OSError, ValueError, TypeError, OverflowError):
         return []
+    times = [t for st, en, _ in words for t in (st, en)]
+    usable = all(math.isfinite(t) and t >= 0 for t in times) and times == sorted(times)
+    return words if usable else []
 
 
 def estimated_words(lines, durations):

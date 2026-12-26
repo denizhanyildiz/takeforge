@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00159** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00160** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 **Resume here (2026-12-26):** M1, M2, M3, M5 (free parts) and M6 are done on `release`; M4 was removed (ADR-0013). v0.1.1 is published and `main` points at it. The user asked on 2026-12-26 for a v0.1.2 **draft** (publish only on their explicit OK): TF-00155 fix, tester run, version bump, tag `v0.1.2`. Open, needs the user: a real download/install of v0.1.1 (Open Anyway / SmartScreen) and the first in-app update to v0.1.2; Google sign-in and a clip download in the Gemini window; live runs of the Codex CLI route (not installed here). Intel Macs cannot install the media tools (PyTorch has no build for them after 2.2.2; the README supports Apple Silicon and Windows only): decide whether to stop shipping the Intel .dmg or say so in the app. Only open feature: TF-00093 (local video models, user undecided); TF-00074 (live API-key checks) is parked.

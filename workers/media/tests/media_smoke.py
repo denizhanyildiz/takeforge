@@ -97,6 +97,15 @@ def main() -> None:
     )
     changed = sum(abs(a - b) > 60 for a, b in zip(raw, video, strict=True))
     assert changed > 500, f"no subtitles on the picture ({changed} pixels differ)"
+    from takeforge_worker.shorts import thumbnails
+
+    font = root / "fonts" / "Poppins-Bold.ttf"
+    title = ["HOW", "TO", "WATCH", "A", "MARADONA", "LIFE", "DOCUMENTARY", "WITH", "A", "BACKPACK"]
+    rows = thumbnails._title_lines(font, title, 64)
+    assert " ".join(rows).split() == title and len(rows) > 1, rows
+    assert all(thumbnails._width(font, r, 64) <= thumbnails.TEXT_WIDTH for r in rows)
+    long = "UNCHARACTERISTICALLY"
+    assert thumbnails._width(font, long, thumbnails._fit(font, long, 122)) <= thumbnails.TEXT_WIDTH
     print(f"ok: {len(words)} words, {changed} subtitle pixels")
 
 

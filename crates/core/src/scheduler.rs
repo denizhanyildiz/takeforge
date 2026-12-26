@@ -1,6 +1,6 @@
 //! Heavy-job arbitration.
 //!
-//! On a 16 GB machine a local LLM, Whisper, Kokoro and a video model cannot share memory.
+//! On a 16 GB machine a local LLM, Kokoro and a video model cannot share memory.
 //! [`HeavyJobLock`] guarantees that at most one heavy job runs at a time (PERFORMANCE.md rule 2).
 //! It is a single-permit semaphore: the permit is released when the
 //! [`HeavyJobGuard`] is dropped — including on error or panic unwinding — so it cannot leak.
