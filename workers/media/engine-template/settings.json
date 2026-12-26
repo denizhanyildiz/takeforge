@@ -7,7 +7,6 @@
   "target_lufs": -14,
   "music_file": "music/balance.mp3",
   "music_level": 0.16,
-  "whisper_model": "mlx-community/whisper-large-v3-turbo",
   "subtitle_words": 3,
   "veo_clip_dir": "veo_clips",
   "veo_lengths": [

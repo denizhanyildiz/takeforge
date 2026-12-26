@@ -43,7 +43,7 @@ automatic browser driving of Gemini/ChatGPT (rejected: token cost + provider ter
                                 │ JSON-RPC 2.0 over stdio (spawned on demand, exits when idle)
                ┌────────────────▼─────────────────┐       ┌──────────────────────────────┐
                │ Python media worker (workers/media)│       │ Local LLM runtime (external) │
-               │ TTS (Kokoro), STT (Whisper),       │       │ Ollama / LM Studio /         │
+               │ TTS (Kokoro), word-timed subtitles,│       │ Ollama / LM Studio /         │
                │ FFmpeg assembly, thumbnails,       │       │ llama-server / mlx_lm.server │
                │ = ported `shorts` package          │       │ OpenAI-compatible localhost  │
                └────────────────────────────────────┘       └──────────────────────────────┘
@@ -54,12 +54,13 @@ automatic browser driving of Gemini/ChatGPT (rejected: token cost + provider ter
 | Shell + core | **Rust** (Tauri 2) | Small binary (~10–15 MB), system WebView (WebKit on Mac, WebView2 on Windows), low idle RAM vs Electron (~200 MB+). Native keychain, sidecar processes, updater, signed bundles. |
 | UI | **React 19 + TS, Tailwind v4, PanelUI web** | One accessible component library for every screen (ADR-0009); screens lazy-loaded. |
 | Provider adapters, caching | **Rust** | All network I/O in one async runtime (tokio + reqwest). No Python needed just to chat. |
-| Media/ML workers | **Python 3.12** | Kokoro, Whisper, existing `shorts` code. Only spawned when a media step runs. |
+| Media/ML workers | **Python 3.12** | Kokoro, existing `shorts` code. Only spawned when a media step runs. |
 | Heavy native tools | FFmpeg binary | Downloaded on first run (see §8 licensing). |
 | Prompt packs | Markdown + TOML + JSON Schema | Rules are data, diff-able in Git, versioned, testable. |
 
 Platform-specific worker backends (same JSON-RPC interface):
-- STT: macOS `mlx-whisper`; Windows `faster-whisper` (CTranslate2, CPU/CUDA).
+- Subtitles: no speech recognition (TF-00156). The words are the script's and Kokoro reports when it
+  speaks each one, on every system.
 - TTS: Kokoro (PyTorch on Mac/MPS; `kokoro-onnx` on Windows to avoid a 2 GB torch install).
 
 ---
@@ -186,7 +187,7 @@ just another adapter whose `complete()` waits for a human paste.
 - Realistic on 16 GB unified memory (4-bit quants, leave ~5 GB for OS + app + workers):
   Qwen3 8B (good drafter, tool calling), Gemma 3 12B, Qwen3 14B (tight), Llama 3.1 8B.
   30B+ dense models: no. Qwen3-30B-A3B MoE: only very low quants, not recommended alongside TTS.
-- Scheduler holds a **heavy-job lock**: LLM inference, Whisper, TTS and (later) local video never run
+- Scheduler holds a **heavy-job lock**: LLM inference, TTS and (later) local video never run
   concurrently; ask Ollama to unload (`keep_alive: 0`) before media steps.
 
 ## 7b. Video generation
@@ -204,7 +205,7 @@ just another adapter whose `complete()` waits for a human paste.
   ARM64 later). GitHub Actions matrix build on tag.
 - **Python worker**: not baked into the installer (keeps it ~15 MB). On first media use, the app
   downloads a pinned `python-build-standalone` + `uv`, then `uv sync` a locked worker env into the app
-  data dir. Model weights (Kokoro, Whisper) fetched from Hugging Face on demand with checksum.
+  data dir. Model weights (Kokoro) fetched from Hugging Face on demand with checksum.
 - **FFmpeg**: fetched on first use from a pinned **LGPL** build that includes libass (libass is ISC),
   so subtitles burn in without GPL distribution obligations. Checksum-verified.
 - **Signing**: macOS needs an Apple Developer ID ($99/yr) for notarization to avoid Gatekeeper
@@ -259,7 +260,7 @@ rest of M1. M1's worker methods are reused as agent tools. Ordered items live in
 - **M3 — Media port:** TTS, fit/assemble, subtitles, mix, thumbnails, clip import moved into
   `workers/media`; first-run setup wizard downloads runtime pieces; no dependency on the legacy repo.
 - **M4 — MCP host: removed (2026-12-24, TF-00108).** The user chose to work only through the LLM CLIs (claude, codex, agy), which bring their own tools; Takeforge does not host third-party MCP servers. See ADR-0013.
-- **M5 — Windows parity + packaging:** ONNX/faster-whisper backends, signed installers, updater.
+- **M5 — Windows parity + packaging:** the same media backends as macOS, signed installers, updater.
 - **M6 — Extras:** more recipes (Reels/TikTok, carousel), local video (Wan 2.2) plugin.
 
 ## 11. Decisions (2026-12-11)

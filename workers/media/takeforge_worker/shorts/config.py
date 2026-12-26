@@ -3,7 +3,7 @@
 Architecture (2026-12 migration): video GENERATION no longer happens locally — the
 imagery/motion is produced with Google Gemini/Veo inside Google Flow (the manager,
 Claude, writes the brief; the user generates the clips). This package is the LOCAL ASSEMBLY +
-branding side: Kokoro narration, Whisper subtitles, music, CTA, thumbnails and FFmpeg muxing.
+branding side: Kokoro narration, word-timed subtitles, music, CTA, thumbnails and FFmpeg muxing.
 The data folders (fonts/ music/ voices/ output/ and settings.json) stay in the project root.
 ROOT = project root (one level above this package).
 """

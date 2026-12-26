@@ -339,7 +339,7 @@ def assemble(job, allow_missing=False):
         cwd=job,
     )
 
-    make_subs(job)
+    make_subs(job, [s["narration"] for s in scenes], durs)
     mux(job)
     make_thumbnails(job, data, parts)
     write_youtube(job, data)

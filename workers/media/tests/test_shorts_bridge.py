@@ -219,9 +219,9 @@ FAKE_LEGACY = {
     ),
     "subtitles.py": (
         "import os\n"
-        "def make_subs(job):\n"
+        "def make_subs(job, lines, durations):\n"
         "    if os.environ.get('FAIL_AT') == 'subtitles':\n"
-        "        raise ImportError('No module named mlx_whisper', name='mlx_whisper')\n"
+        "        raise ImportError('No module named kokoro', name='kokoro')\n"
         "    (job / 'subtitles.ass').write_text('ass')\n"
     ),
     "mux.py": (

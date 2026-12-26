@@ -364,7 +364,7 @@ pub async fn video(
     call_worker(&app, &state, "shorts.video", json!({ "job": job })).await
 }
 
-/// Build `video.mp4` from the clips and the narration (`shorts.assemble`: fit, join, Whisper
+/// Build `video.mp4` from the clips and the narration (`shorts.assemble`: fit, join, word-timed
 /// subtitles, mix, thumbnails, upload text; a few minutes). Holds the heavy-job permit;
 /// progress arrives as `worker-progress` events and `cancel_job` stops it with its FFmpeg.
 #[tauri::command]

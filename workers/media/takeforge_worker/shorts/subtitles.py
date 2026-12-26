@@ -1,9 +1,32 @@
-"""Subtitles (mlx-whisper -> ASS). Word-timed, Poppins Bold, golden spoken-word highlight."""
+"""Subtitles (script words + Kokoro's own timing -> ASS). Word-timed, Poppins Bold, golden
+spoken-word highlight. No speech recognition: the words are the script's, so they are spelled as
+written, and it works the same on every system."""
 
+import json
 import re
 
 from .config import CFG, H, W
 from .console import log
+
+WORDS_FILE = "words.json"  # [[start_s, end_s, word], ...] over the whole narration.wav
+
+
+def spoken_words(tokens):
+    """Kokoro's tokens joined into the script's words, as [start_s, end_s, word].
+
+    A word runs to the next space ("rule" + ":" is one), and is timed by its spoken parts: a "$"
+    has no time of its own. A lone dash or quote is left out."""
+    words, text, times = [], "", []
+    for t in [*(tokens or []), None]:
+        if t is not None:
+            text += t.text
+            if t.start_ts is not None and t.end_ts is not None and re.search(r"\w", t.text):
+                times += [t.start_ts, t.end_ts]
+        if t is None or t.whitespace:
+            if times:
+                words.append([times[0], times[-1], text])
+            text, times = "", []
+    return words
 
 
 def ass_time(t):
@@ -17,22 +40,36 @@ def ass_color(hex_str, alpha="00"):
     return f"&H{alpha}{h[4:6]}{h[2:4]}{h[0:2]}".upper()
 
 
-def make_subs(job):
-    log("Extracting subtitles (Whisper)...")
-    import mlx_whisper
+def recorded_words(job):
+    """The words Kokoro timed while it read them (tts.py), or [] when there is no usable record."""
+    try:
+        rows = json.loads((job / WORDS_FILE).read_text(encoding="utf-8"))
+        return [(float(st), float(en), str(w)) for st, en, w in rows if str(w).strip()]
+    except (OSError, ValueError, TypeError):
+        return []
 
-    res = mlx_whisper.transcribe(
-        str(job / "narration.wav"),
-        path_or_hf_repo=CFG["whisper_model"],
-        word_timestamps=True,
-        language="en",
-    )
-    words = [
-        (w["start"], w["end"], w["word"].strip())
-        for seg in res.get("segments", [])
-        for w in seg.get("words", [])
-        if w["word"].strip()
-    ]
+
+def estimated_words(lines, durations):
+    """Word times for a narration recorded before words.json existed: each scene's length shared
+    out by word length. Close, not exact; making the narration again gives the exact times."""
+    out, at = [], 0.0
+    for line, length in zip(lines, durations, strict=True):
+        words = line.split()
+        spoken = max(length - CFG.get("scene_gap_s", 0.25), 0.1)
+        step = spoken / max(sum(len(w) + 1 for w in words), 1)
+        t = at
+        for w in words:
+            end = t + (len(w) + 1) * step
+            out.append((t, end, w))
+            t = end
+        at += length
+    return out
+
+
+def make_subs(job, lines, durations):
+    """Write subtitles.ass for the narration: ``lines`` and ``durations`` are its scenes in order."""
+    log("Making the subtitles...")
+    words = recorded_words(job) or estimated_words(lines, durations)
     n = CFG.get("subtitle_words", 3)
     chunks, cur = [], []
     for w in words:
@@ -74,7 +111,8 @@ def make_subs(job):
     ]
 
     def clean(s):
-        return re.sub(r"[.,!?;:]+$", "", s).upper()
+        # Braces and backslashes are ASS commands, never text.
+        return re.sub(r"[.,!?;:]+$", "", re.sub(r"[{}\\]", "", s)).upper()
 
     pop = r"{\fscx85\fscy85\t(0,90,\fscx100\fscy100)}"
     for i, c in enumerate(chunks):

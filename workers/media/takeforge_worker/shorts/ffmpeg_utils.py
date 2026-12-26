@@ -1,12 +1,24 @@
 """FFmpeg / FFprobe wrappers and small helpers."""
 
+import os
 import re
 import subprocess
 
 
+def filter_path(p):
+    """A file path as an FFmpeg filter value (unquoted). FFmpeg reads it twice, as an option and
+    as part of the filter graph, so a Windows drive ("C:") or an apostrophe is escaped twice."""
+    option = re.sub(r"([\\':])", r"\\\1", str(p).replace("\\", "/") if os.name == "nt" else str(p))
+    return re.sub(r"([\\',;\[\]])", r"\\\1", option)
+
+
 def ffmpeg(args, cwd=None):
     r = subprocess.run(
-        ["ffmpeg", "-y", "-loglevel", "error", *args], cwd=cwd, capture_output=True, text=True
+        ["ffmpeg", "-y", "-loglevel", "error", *args],
+        cwd=cwd,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
     )
     if r.returncode != 0:
         raise RuntimeError("FFmpeg error:\n" + r.stderr[-1500:])
@@ -32,7 +44,6 @@ def slugify(s):
 
 def scene_cuts(p, threshold=0.08):
     """Times (s) of hard cuts inside a video (ffprobe scene-change detection)."""
-    src = str(p).replace("\\", "\\\\").replace(":", "\\:").replace(",", "\\,").replace("'", "\\'")
     r = subprocess.run(
         [
             "ffprobe",
@@ -41,7 +52,7 @@ def scene_cuts(p, threshold=0.08):
             "-f",
             "lavfi",
             "-i",
-            f"movie={src},select=gt(scene\\,{threshold})",
+            f"movie={filter_path(p)},select=gt(scene\\,{threshold})",
             "-show_entries",
             "frame=pts_time",
             "-of",

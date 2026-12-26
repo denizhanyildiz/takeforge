@@ -5,7 +5,7 @@ clips now arrive as real motion from Veo; the local side only scales and brands.
 import re
 
 from .config import CFG, ENC, FONTS, FPS, VEO_LENGTHS, H, W
-from .ffmpeg_utils import dur, ffmpeg
+from .ffmpeg_utils import dur, ffmpeg, filter_path
 
 
 def suggested_veo_length(narration_dur):
@@ -69,12 +69,12 @@ def cta_banner(clip):
     # Overlay a plain, single-line branded "LIKE & SUBSCRIBE" on the outro clip
     # (we ask Veo not to write text; we burn the brand line in with FFmpeg drawtext).
     a = CFG.get("subtitles", {})
-    ff = str(FONTS / f"{a.get('font', 'Poppins')}-Bold.ttf")
+    ff = filter_path(FONTS / f"{a.get('font', 'Poppins')}-Bold.ttf")
     accent = "0x" + a.get("highlight_color", "#FFC300").lstrip("#")
     oc = "0x" + a.get("outline_color", "#3E2723").lstrip("#")
 
     vf = (
-        f"drawtext=fontfile='{ff}':text='LIKE & SUBSCRIBE':fontsize=58:fontcolor={accent}:"
+        f"drawtext=fontfile={ff}:text='LIKE & SUBSCRIBE':fontsize=58:fontcolor={accent}:"
         f"borderw=4:bordercolor={oc}:shadowcolor={oc}@0.35:shadowx=2:shadowy=2:"
         f"x=(w-tw)/2:y=200"
     )

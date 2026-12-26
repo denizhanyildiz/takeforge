@@ -8,7 +8,7 @@ findings; here we call the underlying pure functions instead and return structur
 can render.
 
 Memory: the legacy package is imported lazily, per method. Light methods (health, topics,
-duplicates, check, cast) never import the TTS/Whisper stack; only ``prepare``/``assemble`` do.
+duplicates, check, cast) never import the TTS stack; only ``prepare`` does.
 
 Method names are ``shorts.<verb>``; all params/results are JSON objects. Long steps send
 ``progress`` notifications: ``{"job": str, "stage": str, "state": "started" | "finished"}``.
@@ -37,6 +37,8 @@ from .rpc import Server
 #: Sidecar written by ``prepare``: the lines that were read aloud, so ``narration`` can tell
 #: whether the words changed since (a re-saved cast changes the file, not the words).
 NARRATION_LINES = "narration_lines.json"
+#: When each word is spoken, written with the recording (shorts/tts.py).
+WORDS_FILE = "words.json"
 
 #: Preview frames of a dropped clip's shots live here until the clip is imported.
 IMPORT_DIR = ".import"
@@ -570,6 +572,7 @@ class ShortsBridge:
         scenes = pipeline._full_scenes(data, topic)
         # An old record of the words must never vouch for a new recording that is cut short.
         (job / NARRATION_LINES).unlink(missing_ok=True)
+        (job / WORDS_FILE).unlink(missing_ok=True)
         # The voice chosen in Settings → Models wins over the legacy settings.json for this call.
         cfg = getattr(self._module("config"), "CFG", None)
         voice = self._voice(params)
@@ -1230,7 +1233,7 @@ class ShortsBridge:
         )
 
     def assemble(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Build ``video.mp4``: fit every clip to its narration, join them, subtitles (Whisper),
+        """Build ``video.mp4``: fit every clip to its narration, join them, subtitles,
         mix narration and music, thumbnails and the upload text. Returns the Video stage.
 
         Replays the legacy ``pipeline.assemble`` step by step (it opens a Finder window and
@@ -1318,10 +1321,16 @@ class ShortsBridge:
             )
             current = "subtitles"
             self._progress(job, current)
-            self._module("subtitles").make_subs(job)
+            self._module("subtitles").make_subs(
+                job, [_as_dict(s).get("narration") or "" for s in scenes], durations
+            )
             current = "mix"
             self._progress(job, current)
-            self._module("mux").mux(job)
+            if self._module("mux").mux(job) is False:
+                warning = (
+                    "The video is ready, but without subtitles: this FFmpeg could not draw them. "
+                    "Open Settings → Video engine, press Install media tools, then build it again."
+                )
             if not video.is_file():
                 raise RuntimeError("FFmpeg did not write video.mp4")
             current = "thumbnails"
@@ -1342,7 +1351,8 @@ class ShortsBridge:
             if current in ("thumbnails", "upload_text") and video.is_file():
                 # The video itself is complete; only its extras failed. Keep it (a rebuild takes
                 # minutes) and say what is missing.
-                warning = (
+                warning = f"{warning} " if warning else ""
+                warning += (
                     f"The video is ready, but {ASSEMBLY_STEPS.get(current, current)} stopped: "
                     f"{_last_line(exc)} Build the video again to get the thumbnails and the "
                     "upload text."
