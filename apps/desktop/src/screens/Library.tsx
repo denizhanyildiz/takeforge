@@ -92,7 +92,10 @@ export function Library({
     return jobs.filter((j) => {
       const done = j.step === "done";
       const byStep =
-        filter.length === 0 || (filter.includes("done") && done) || (filter.includes("progress") && !done);
+        filter.length === 0 ||
+        (filter.includes("done") && done) ||
+        (filter.includes("publish") && done && !j.published) ||
+        (filter.includes("progress") && !done);
       return byStep && (q === "" || (j.title || j.id).toLowerCase().includes(q));
     });
   }, [jobs, filter, query]);
@@ -158,6 +161,7 @@ export function Library({
             <div className="flex flex-wrap items-center gap-3">
               <Chip.Group value={filter} onValueChange={setFilter} aria-label="Show">
                 <Chip value="done">Finished</Chip>
+                <Chip value="publish">To publish</Chip>
                 <Chip value="progress">In progress</Chip>
               </Chip.Group>
               <Input.Group className="ml-auto w-64">
