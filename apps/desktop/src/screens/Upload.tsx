@@ -9,7 +9,7 @@
  * (AGENTS.md rule 2). The published mark is a small file in the job folder (`published.json`)
  * written by the worker, which also checks that a link is a YouTube one.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CopyIcon, ExternalLinkIcon, FolderOpenIcon, GalleryHorizontalIcon, PencilIcon, UndoIcon, UploadIcon } from "lucide-react";
 import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
@@ -54,6 +54,8 @@ export function Upload({ job, version, onChanged }: Props) {
   const [drawn, setDrawn] = useState(0);
   /** The text being edited; null while it is only shown. */
   const [draft, showDraft] = useState<UploadWords | null>(() => drafts.get(job) ?? null);
+  /** Edit text was pressed here: only then the form takes the focus (and the scroll). */
+  const pressed = useRef(false);
   const [textError, setTextError] = useState<string | null>(null);
   const setDraft = (text: UploadWords | null) => {
     if (text) drafts.set(job, text);
@@ -153,7 +155,7 @@ export function Upload({ job, version, onChanged }: Props) {
             <fieldset disabled={saving} className="contents">
               <Field invalid={titleLength > TITLE_LIMIT}>
                 <Field.Label>Title</Field.Label>
-                <Input autoFocus value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+                <Input autoFocus={pressed.current} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
                 <Field.Description>
                   {titleLength} of {TITLE_LIMIT} characters
                 </Field.Description>
@@ -210,7 +212,9 @@ export function Upload({ job, version, onChanged }: Props) {
                 disabled={saving}
                 onClick={() => {
                   setTextError(null);
-                  setDraft({ title: data.title, description: data.description, hashtags: data.hashtags });
+                  pressed.current = true;
+                  // Not kept as a draft before something is typed.
+                  showDraft({ title: data.title, description: data.description, hashtags: data.hashtags });
                 }}
               >
                 <PencilIcon />

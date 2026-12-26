@@ -1428,11 +1428,12 @@ class ShortsBridge:
         text = params.get("text")
         if not isinstance(text, dict):
             raise BridgeError("That upload text cannot be used.")
-        if text == self.upload({"job": str(job)})["original"]:
+        typed = {name: str(text.get(name) or "").strip() for name in UPLOAD_FIELDS}
+        if typed == self.upload({"job": str(job)})["original"]:
             with _plain_disk_error("text"):
                 target.unlink(missing_ok=True)
             return self.upload({"job": str(job)})
-        title, description, tags = (str(text.get(name) or "") for name in UPLOAD_FIELDS)
+        title, description, tags = typed.values()
         title = " ".join(title.split())
         description = description.replace("\r\n", "\n").strip()
         words = (w.strip(".:!?()[]{}\"'-") for w in re.split(r"[\s,;،、#]+", tags))

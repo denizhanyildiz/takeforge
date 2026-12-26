@@ -489,8 +489,6 @@ export const videoStage = (job: string) => invoke<VideoStage>("video", { job });
 export const assembleJob = (job: string) => invoke<VideoStage>("assemble_job", { job });
 
 /** Mirrors the result of `shorts.upload`: what to paste into YouTube. */
-export type UploadWords = Pick<UploadText, "title" | "description" | "hashtags">;
-
 export interface UploadText {
   job: string;
   /** The build wrote the upload text. */
@@ -512,6 +510,8 @@ export interface UploadText {
   /** Carousel slides made from the scenario (TF-00114), in order; empty until made. */
   carousel: string[];
 }
+
+export type UploadWords = Pick<UploadText, "title" | "description" | "hashtags">;
 
 export const uploadText = (job: string) => invoke<UploadText>("upload_text", { job });
 /** Keep the user's own upload text; saving `original` takes that version away. */
