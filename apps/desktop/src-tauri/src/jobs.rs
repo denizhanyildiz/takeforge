@@ -191,6 +191,34 @@ pub fn reveal_target(shorts_root: &Path, job: &Path) -> Option<PathBuf> {
     Some(if video.is_file() { video } else { job })
 }
 
+/// Copy a job's finished video to `target`, replacing a file there (the save dialog asked).
+///
+/// Refused inside the videos folder: a copy over one of a job's own files, its video included,
+/// would destroy it.
+pub fn copy_video(shorts_root: &Path, job: &Path, target: &Path) -> Result<(), String> {
+    let job = job_dir(shorts_root, job)?;
+    let video = job.join("video.mp4");
+    if !video.is_file() {
+        return Err("This video is not built yet.".into());
+    }
+    let folder = target
+        .parent()
+        .and_then(|p| p.canonicalize().ok())
+        .ok_or("That folder was not found. Choose another place.")?;
+    let inside = |path: &Path| job.parent().is_some_and(|output| path.starts_with(output));
+    // The second check follows a link at the target itself.
+    if inside(&folder) || target.canonicalize().is_ok_and(|t| inside(&t)) {
+        return Err("Choose a place outside Takeforge's videos folder.".into());
+    }
+    let new = !target.exists();
+    std::fs::copy(&video, target).map(|_| ()).map_err(|e| {
+        if new {
+            let _ = std::fs::remove_file(target); // half a video helps nobody
+        }
+        format!("The video could not be saved there ({e}). Check that the disk is not full, or choose another place.")
+    })
+}
+
 /// The folder a delete may remove: `job` must be a real folder (not a link) directly inside
 /// `<shorts_root>/output` that holds a `scenario.json`, after resolving `..`, so the UI can never
 /// make the app remove anything else. Returns the resolved path.
@@ -1108,6 +1136,50 @@ mod tests {
             std::os::unix::fs::symlink(&job, &link).expect("symlink");
             assert_eq!(delete_target(&root, &link), None);
         }
+    }
+
+    #[test]
+    fn a_finished_video_is_copied_only_outside_the_videos_folder() {
+        let root = temp("copy-video");
+        let job = job(&root, "20261218-2113_a", "{}");
+        let out = root.join("My video.mp4");
+        assert!(copy_video(&root, &job, &out).is_err(), "not built yet");
+        std::fs::write(job.join("video.mp4"), "new").expect("write");
+        std::fs::write(&out, "an older, longer file").expect("write");
+        copy_video(&root, &job, &out).expect("copied");
+        assert_eq!(std::fs::read_to_string(&out).expect("read"), "new");
+        // Never over the video itself or another file of a job, also through a link.
+        for inside in [
+            job.join("video.mp4"),
+            job.join("x.mp4"),
+            root.join("output/x.mp4"),
+        ] {
+            assert!(copy_video(&root, &job, &inside).is_err());
+        }
+        #[cfg(unix)]
+        {
+            let link = root.join("link.mp4");
+            std::os::unix::fs::symlink(job.join("video.mp4"), &link).expect("symlink");
+            assert!(copy_video(&root, &job, &link).is_err());
+        }
+        assert_eq!(
+            std::fs::read_to_string(job.join("video.mp4")).expect("read"),
+            "new"
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let locked = root.join("locked.mp4");
+            std::fs::write(&locked, "mine").expect("write");
+            std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o444))
+                .expect("chmod");
+            // A copy that failed must not remove the file that was there. (Root may write anyway.)
+            if copy_video(&root, &job, &locked).is_err() {
+                assert_eq!(std::fs::read_to_string(&locked).expect("read"), "mine");
+            }
+        }
+        assert!(copy_video(&root, &root, &out).is_err(), "not a job");
+        assert!(copy_video(&root, &job, &root.join("gone/x.mp4")).is_err());
     }
 
     #[test]

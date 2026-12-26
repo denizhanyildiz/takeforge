@@ -4,11 +4,11 @@
  * you are not using). Files load through the Tauri asset protocol, scoped to the videos folder.
  */
 import { useState } from "react";
-import { FolderIcon } from "lucide-react";
+import { DownloadIcon, FolderIcon } from "lucide-react";
 import { Button } from "@/components/panelui/button";
 import { Dialog } from "@/components/panelui/dialog";
 import { ErrorText } from "@/components/ScreenHeader";
-import { fileUrl, revealJob, SHOW_IN_FILES, type JobSummary } from "@/lib/ipc";
+import { fileUrl, revealJob, saveVideoCopy, SHOW_IN_FILES, type JobSummary } from "@/lib/ipc";
 import { jobDate } from "@/lib/jobs";
 
 interface Props {
@@ -37,6 +37,13 @@ export function Player({ job, onClose }: Props) {
           >
             <FolderIcon />
             {SHOW_IN_FILES}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => job && saveVideoCopy(job.path, job.title || job.id).catch((e) => setError(String(e)))}
+          >
+            <DownloadIcon />
+            Save a copy…
           </Button>
           <Dialog.Close render={<Button />}>Done</Dialog.Close>
         </Dialog.Footer>

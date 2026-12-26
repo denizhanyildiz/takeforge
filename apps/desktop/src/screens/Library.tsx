@@ -5,7 +5,18 @@
  * (PERFORMANCE.md rule 5). Covers load lazily and off-screen cards skip layout (rule 6).
  */
 import { useEffect, useMemo, useState } from "react";
-import { FilmIcon, MoreVerticalIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from "lucide-react";
+import {
+  ClapperboardIcon,
+  DownloadIcon,
+  FilmIcon,
+  FolderIcon,
+  MoreVerticalIcon,
+  PlayIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SearchIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { AlertDialog } from "@/components/panelui/alert-dialog";
 import { Menu } from "@/components/panelui/menu";
 import { Switch } from "@/components/panelui/switch";
@@ -22,6 +33,9 @@ import {
   IS_MAC,
   jobDeleteInfo,
   openPrivacySettings,
+  revealJob,
+  saveVideoCopy,
+  SHOW_IN_FILES,
   type DeleteInfo,
   type JobSummary,
   type PipelineSettings,
@@ -164,7 +178,13 @@ export function Library({
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-4">
                 {shown.map((job) => (
                   <li key={job.id} className="[content-visibility:auto] [contain-intrinsic-size:auto_22rem]">
-                    <JobCard job={job} onOpen={() => open(job)} onDelete={() => setDeleting(job)} />
+                    <JobCard
+                      job={job}
+                      onOpen={() => open(job)}
+                      onStages={() => onOpenJob(job)}
+                      onError={setNotice}
+                      onDelete={() => setDeleting(job)}
+                    />
                   </li>
                 ))}
               </ul>
@@ -259,8 +279,25 @@ function formatSize(bytes: number): string {
 }
 
 /** A card: the open button plus a "…" menu laid over its corner (a button cannot hold a button). */
-function JobCard({ job, onOpen, onDelete }: { job: JobSummary; onOpen: () => void; onDelete: () => void }) {
+function JobCard({
+  job,
+  onOpen,
+  onStages,
+  onError,
+  onDelete,
+}: {
+  job: JobSummary;
+  onOpen: () => void;
+  /** Open its stages, also when it is finished (the card itself plays it then). */
+  onStages: () => void;
+  onError: (message: string | null) => void;
+  onDelete: () => void;
+}) {
   const title = job.title || job.id;
+  const run = (work: Promise<unknown>) => {
+    onError(null);
+    work.catch((e) => onError(String(e)));
+  };
   return (
     <div className="group relative">
       <Menu>
@@ -277,6 +314,21 @@ function JobCard({ job, onOpen, onDelete }: { job: JobSummary; onOpen: () => voi
           <MoreVerticalIcon />
         </Menu.Trigger>
         <Menu.Content>
+          <Menu.Item onClick={onStages}>
+            <ClapperboardIcon />
+            Open its stages
+          </Menu.Item>
+          {job.video && (
+            <Menu.Item onClick={() => run(saveVideoCopy(job.path, title))}>
+              <DownloadIcon />
+              Save a copy…
+            </Menu.Item>
+          )}
+          <Menu.Item onClick={() => run(revealJob(job.path))}>
+            <FolderIcon />
+            {SHOW_IN_FILES}
+          </Menu.Item>
+          <Menu.Separator />
           <Menu.Item onClick={onDelete}>
             <Trash2Icon />
             Delete…

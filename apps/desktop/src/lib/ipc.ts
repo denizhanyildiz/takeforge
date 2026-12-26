@@ -5,6 +5,7 @@
  * the Rust core (AGENTS.md map). Keep one function per Rust `#[tauri::command]`, with matching
  * types. Rejected promises carry a plain-language message that can be shown as-is.
  */
+import { save } from "@tauri-apps/plugin-dialog";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 
 /** Mirrors `AppInfo` in `src-tauri/src/commands.rs`. */
@@ -197,6 +198,20 @@ export const IS_MAC = navigator.userAgent.includes("Mac");
 export const listJobs = () => invoke<JobsList>("list_jobs");
 /** Show a job in Finder / Explorer, with its video selected when it has one. */
 export const revealJob = (job: string) => invoke<void>("reveal_job", { job });
+/** Ask where to put a copy of the finished video, named after its title, and save it there.
+ * False when the user closed the dialog. */
+export async function saveVideoCopy(job: string, title: string): Promise<boolean> {
+  // Characters Windows or macOS refuse in a file name, and a dot or space at the ends.
+  const name = title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").slice(0, 100).replace(/^[. ]+|[. ]+$/g, "");
+  const target = await save({
+    title: "Save a copy of the video",
+    defaultPath: `${name || "video"}.mp4`,
+    filters: [{ name: "Video", extensions: ["mp4"] }],
+  });
+  if (!target) return false;
+  await invoke<void>("save_video_copy", { job, target });
+  return true;
+}
 /** The file manager's own name, for the buttons that call `revealJob`. */
 export const SHOW_IN_FILES = navigator.userAgent.includes("Windows")
   ? "Show in Explorer"

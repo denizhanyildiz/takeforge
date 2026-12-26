@@ -9,7 +9,7 @@
  * complete (the worker undoes a stopped build).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ClapperboardIcon, FilmIcon, FolderIcon, MicIcon, RotateCcwIcon, XIcon } from "lucide-react";
+import { ClapperboardIcon, DownloadIcon, FilmIcon, FolderIcon, MicIcon, RotateCcwIcon, XIcon } from "lucide-react";
 import { Alert } from "@/components/panelui/alert";
 import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
@@ -25,6 +25,7 @@ import {
   cancelJob,
   fileUrl,
   revealJob,
+  saveVideoCopy,
   SHOW_IN_FILES,
   videoStage,
   type VideoStage,
@@ -33,6 +34,8 @@ import { runHeavy, takeFailure, useHeavyRun, type HeavyRun } from "@/lib/heavy";
 
 interface Props {
   job: string;
+  /** The video's title: the name of a saved copy. */
+  title: string;
   /** The job's files changed (video built): refresh the jobs list. */
   onChanged: () => void;
   /** Go to the Clips stage (clips missing). */
@@ -57,7 +60,7 @@ const STEPS: { stage: string; title: string; detail: string }[] = [
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
-export default function Video({ job, onChanged, onClips, onVoice }: Props) {
+export default function Video({ job, title, onChanged, onClips, onVoice }: Props) {
   const run = useHeavyRun();
   const [data, setData] = useState<VideoStage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -200,6 +203,10 @@ export default function Video({ job, onChanged, onClips, onVoice }: Props) {
           <Button variant="secondary" onClick={() => revealJob(job).catch((e) => setError(String(e)))}>
             <FolderIcon />
             {SHOW_IN_FILES}
+          </Button>
+          <Button variant="secondary" onClick={() => saveVideoCopy(job, title).catch((e) => setError(String(e)))}>
+            <DownloadIcon />
+            Save a copy…
           </Button>
           <Button variant="outline" onClick={build} disabled={busy || !data.ready}>
             <RotateCcwIcon />
