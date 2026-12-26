@@ -147,8 +147,11 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
     setDropping(edit.path);
     setDropError(null);
     try {
-      setSaved(await dropReviewEdit(job, edit));
+      const result = await dropReviewEdit(job, edit);
+      setSaved(result);
       setDropped((now) => new Set(now).add(edit.path));
+      // Saving clears the cast approval, so the stage's step must be read again.
+      onSaved(result.scenario.title ?? title);
     } catch (e) {
       setDropError(String(e));
     } finally {
