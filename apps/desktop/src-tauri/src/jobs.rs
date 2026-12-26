@@ -223,21 +223,37 @@ pub fn copy_video(shorts_root: &Path, job: &Path, target: &Path) -> Result<(), S
     }
     // A new name is written directly: macOS lets the app write the file the user picked in the
     // save dialog, but may ask about any other file in that folder.
-    let written = if target.symlink_metadata().is_ok() {
-        folder.join(".takeforge-copy.part")
-    } else {
-        target.to_path_buf()
-    };
-    std::fs::copy(&video, &written)
-        .and_then(|_| {
-            if written == target {
-                return Ok(());
-            }
-            std::fs::rename(&written, target)
+    let copied = if target.symlink_metadata().is_err() {
+        std::fs::copy(&video, target).map(|_| ()).inspect_err(|_| {
+            let _ = std::fs::remove_file(target); // half a video helps nobody
         })
-        .map_err(|e| {
-            let _ = std::fs::remove_file(&written); // half a video helps nobody
-            format!("The video could not be saved there ({e}). Check that the disk is not full, or choose another place.")
+    } else {
+        replace_with_copy(&video, &folder, target)
+    };
+    copied.map_err(|e| {
+        format!("The video could not be saved there ({e}). Check that the disk is not full, or choose another place.")
+    })
+}
+
+/// Copy `video` next to `target` under a name nothing has yet, then put it in `target`'s place.
+fn replace_with_copy(video: &Path, folder: &Path, target: &Path) -> std::io::Result<()> {
+    let mut n = 0;
+    let (part, mut file) = loop {
+        let part = folder.join(format!(".takeforge-copy-{n}.part"));
+        match std::fs::File::create_new(&part) {
+            Ok(file) => break (part, file),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && n < 100 => n += 1,
+            Err(e) => return Err(e),
+        }
+    };
+    let written = std::fs::File::open(video)
+        .and_then(|mut from| std::io::copy(&mut from, &mut file))
+        .and_then(|_| file.sync_all());
+    drop(file); // Windows cannot rename an open file
+    written
+        .and_then(|()| std::fs::rename(&part, target))
+        .inspect_err(|_| {
+            let _ = std::fs::remove_file(&part);
         })
 }
 
@@ -1212,12 +1228,21 @@ mod tests {
         for file in [&hard, &job.join("video.mp4")] {
             assert_eq!(std::fs::read_to_string(file).expect("read"), "new");
         }
+        // A file of the working name is somebody's: it stays, also when it is the video itself.
+        let part = root.join(".takeforge-copy-0.part");
+        std::fs::hard_link(job.join("video.mp4"), &part).expect("link");
+        copy_video(&root, &job, &out).expect("copied");
+        for file in [&part, &out, &job.join("video.mp4")] {
+            assert_eq!(std::fs::read_to_string(file).expect("read"), "new");
+        }
+        assert!(!root.join(".takeforge-copy-1.part").exists());
         assert!(copy_video(&root, &job, &root.join("settings.json")).is_err());
         touch(job.join(".assembling.json"));
         assert!(copy_video(&root, &job, &out).is_err(), "being built");
         std::fs::remove_file(job.join(".assembling.json")).expect("remove");
         assert!(copy_video(&root, &root, &out).is_err(), "not a job");
         assert!(copy_video(&root, &job, &root.join("gone/x.mp4")).is_err());
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

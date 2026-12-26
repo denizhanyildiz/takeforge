@@ -162,7 +162,7 @@ export default function App() {
   const openPath = view.kind === "studio" ? view.job?.path : undefined;
 
   return (
-    <Toast.Provider toastManager={toaster}>
+    <Toast.Provider toastManager={toaster} position="bottom-left">
       <NavRail.Provider storageKey="takeforge-rail">
         <div className="flex h-svh w-full">
           <NavRail aria-label="Main">

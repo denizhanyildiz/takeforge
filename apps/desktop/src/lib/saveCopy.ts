@@ -11,11 +11,11 @@ import { copyVideo } from "@/lib/ipc";
 export const toaster = createToaster();
 
 /** Names Windows keeps for devices, whatever the extension. */
-const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
+const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d) *(\.|$)/i;
 
 /** The title as a file name: without the characters Windows or macOS refuse, and not too long. */
 export function videoFileName(title: string): string {
-  const plain = title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ");
+  const plain = title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").replace(/\.mp4$/i, "");
   // By whole characters, so an emoji is never cut in half.
   const name = Array.from(plain).slice(0, 60).join("").replace(/^[. ]+|[. ]+$/g, "");
   return `${!name || RESERVED.test(name) ? `video ${name}`.trim() : name}.mp4`;
