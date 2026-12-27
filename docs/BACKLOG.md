@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00181** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00182** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 **Resume here (2026-12-27):** M1, M2, M3, M5 (free parts) and M6 are done; M4 was removed (ADR-0013). v0.1.5 (TF-00175–00177: the crash while clips play, and scenarios the accuracy check refused) is published on the user's OK and `main` points at it. The next version needs the user's OK again. Open, needs the user: Google sign-in and a clip download in the Gemini window; live runs of the Codex CLI route (not installed here). Only open feature item: TF-00093 (local video models, user undecided); TF-00074 (live API-key checks) is parked. Known limit: narration stops the worker when the media tools' path is too long for espeak (about 160 characters for `espeak-ng-data`; on a Mac a home folder path of about 40 characters or more).
@@ -318,7 +318,7 @@ Open questions for the user are listed with the ADR (TF-00052): which cloud mode
 | TF | Scope | Acceptance |
 |---|---|---|
 | TF-00180 | `desktop`: the topic stays visible after the Topic step, the conversation can be made wider or narrower, the writer's model is chosen next to "Write the scenario". | Tester passes; merged. |
-| next | `providers` + `desktop`: the version of a model is selectable (Claude plan, Antigravity's own list), also for the animations made in Clips. Only versions that really work are listed; the version on Gemini's web page is chosen there. | Tester passes; merged. |
+| TF-00181 | `providers` + `desktop`: the version of a model is selectable (Claude plan, Antigravity's own list), also for the animations made in Clips. Only versions that really work are listed; the version on Gemini's web page is chosen there. | Tester passes; merged. |
 | next | Visual style of the generated videos, with example pictures; prompts and rules follow the style. | Tester passes; merged. |
 | next | Language of the generated video (scenario, voice, subtitles, end card). Voices need a licence that allows commercial use. | Tester passes; merged. |
 | next | App screens in Turkish, Spanish, French and Russian. | Tester passes; merged. |

@@ -595,6 +595,47 @@ pub fn chat_set_enabled(chat: State<'_, ChatState>, enabled: bool) -> Result<(),
     Ok(result.map_err(ChatError::Save)?)
 }
 
+/// Whether the user is signed in to the tool, as the tool itself says.
+pub(crate) async fn sign_in_of(tool: CliTool, program: &Path, cwd: &Path) -> SignIn {
+    let args: Vec<String> = tool.status_args().iter().map(|a| a.to_string()).collect();
+    let never = Notify::new();
+    match run_to_end(
+        command(program, &args, cwd),
+        &never,
+        Duration::from_secs(10),
+    )
+    .await
+    {
+        Ok(Some((ok, out, err))) => tool.parse_status(ok, &out, &err),
+        _ => SignIn::Unknown,
+    }
+}
+
+/// The models the tool lists for the user's account, as `(id, name)`; empty when it has no list
+/// or gives none in time. Free: no model is called. Ask only a signed-in tool ([`sign_in_of`]):
+/// another may wait for a sign-in.
+pub(crate) async fn listed_models(
+    tool: CliTool,
+    program: &Path,
+    cwd: &Path,
+) -> Vec<(String, String)> {
+    let Some(args) = tool.models_args() else {
+        return Vec::new();
+    };
+    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    let never = Notify::new();
+    match run_to_end(
+        command(program, &args, cwd),
+        &never,
+        Duration::from_secs(15),
+    )
+    .await
+    {
+        Ok(Some((true, out, _))) => CliTool::parse_models(&out),
+        _ => Vec::new(),
+    }
+}
+
 /// Which tools are installed and signed in. Runs their status command; keeps nothing of it.
 #[tauri::command]
 pub async fn chat_tools(chat: State<'_, ChatState>) -> Result<Vec<ToolStatus>, String> {
@@ -610,39 +651,14 @@ pub async fn chat_tools(chat: State<'_, ChatState>) -> Result<Vec<ToolStatus>, S
         }
         let program = find_program(tool);
         let sign_in = match &program {
-            Some(program) => {
-                let args: Vec<String> = tool.status_args().iter().map(|a| a.to_string()).collect();
-                let never = Notify::new();
-                match run_to_end(
-                    command(program, &args, &cwd),
-                    &never,
-                    Duration::from_secs(10),
-                )
-                .await
-                {
-                    Ok(Some((ok, out, err))) => tool.parse_status(ok, &out, &err),
-                    _ => SignIn::Unknown,
-                }
-            }
+            Some(program) => sign_in_of(tool, program, &cwd).await,
             None => SignIn::Unknown,
         };
         // The account's own model list, where the tool gives one.
-        let mut listed = Vec::new();
-        if let (Some(program), Some(args), SignIn::SignedIn) =
-            (&program, tool.models_args(), sign_in)
-        {
-            let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-            let never = Notify::new();
-            if let Ok(Some((true, out, _))) = run_to_end(
-                command(program, &args, &cwd),
-                &never,
-                Duration::from_secs(15),
-            )
-            .await
-            {
-                listed = CliTool::parse_models(&out);
-            }
-        }
+        let listed = match (&program, sign_in) {
+            (Some(program), SignIn::SignedIn) => listed_models(tool, program, &cwd).await,
+            _ => Vec::new(),
+        };
         let models = tool
             .models()
             .iter()

@@ -314,7 +314,7 @@ function Column({ job, title, badge, onOpenStep, currentStep }: Props) {
                     <Button size="sm" onClick={() => retry()}>
                       Try again
                     </Button>
-                    {current?.tool === "claude" && current.model !== "haiku" && (
+                    {current?.tool === "claude" && !current.model.includes("haiku") && (
                       <Button size="sm" variant="outline" onClick={() => retry("haiku")}>
                         Try with Haiku
                       </Button>

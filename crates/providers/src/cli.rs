@@ -132,12 +132,30 @@ impl CliTool {
     }
 
     /// Models the picker offers, as `(value, label, note)`; an empty value is the tool's default.
+    /// Claude Code cannot list its models: each version here answered on a Claude plan
+    /// (2026-12-27); the first three always mean the newest one.
     pub fn models(self) -> &'static [(&'static str, &'static str, &'static str)] {
         match self {
             CliTool::Claude => &[
-                ("opus", "Opus", "Most capable, uses more of your plan"),
-                ("sonnet", "Sonnet", "Balanced, for everyday work"),
-                ("haiku", "Haiku", "Fastest"),
+                (
+                    "opus",
+                    "Opus (newest)",
+                    "Most capable, uses more of your plan",
+                ),
+                ("sonnet", "Sonnet (newest)", "Balanced, for everyday work"),
+                ("haiku", "Haiku (newest)", "Fastest"),
+                ("claude-opus-5-6", "Opus 5.6", ""),
+                ("claude-opus-5-5", "Opus 5.5", ""),
+                ("claude-opus-5", "Opus 5", ""),
+                ("claude-opus-4-8", "Opus 4.8", ""),
+                ("claude-opus-4-7", "Opus 4.7", ""),
+                ("claude-opus-4-6", "Opus 4.6", ""),
+                ("claude-sonnet-5-6", "Sonnet 5.6", ""),
+                ("claude-sonnet-5-5", "Sonnet 5.5", ""),
+                ("claude-sonnet-5", "Sonnet 5", ""),
+                ("claude-sonnet-4-6", "Sonnet 4.6", ""),
+                ("claude-haiku-5-5", "Haiku 5.5", ""),
+                ("claude-haiku-4-5", "Haiku 4.5", ""),
             ],
             CliTool::Codex => &[("", "Codex default", "The model set in Codex")],
             // Antigravity's own list depends on the account: see `parse_models`.
@@ -677,6 +695,13 @@ mod tests {
     fn models_and_session_ids_cannot_smuggle_arguments() {
         assert!(CliTool::Claude
             .turn_args("--debug", None, "", None)
+            .is_err());
+        let args = CliTool::Claude
+            .turn_args("claude-opus-5-5", None, "", None)
+            .expect("a listed version");
+        assert!(args.windows(2).any(|w| w == ["--model", "claude-opus-5-5"]));
+        assert!(CliTool::Claude
+            .turn_args("claude-opus-5-7", None, "", None)
             .is_err());
         assert!(CliTool::Claude
             .turn_args("opus", Some("--dangerously-skip-permissions"), "", None)
