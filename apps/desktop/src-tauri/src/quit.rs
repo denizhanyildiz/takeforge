@@ -1,5 +1,5 @@
 //! Leaving the app while a long job runs (TF-00169): closing the main window or ⌘Q stops the media
-//! worker, so the user is asked first. With no such job nothing is asked, and logging out or
+//! worker, or the scenario being written, so the user is asked first. With no such job nothing is asked, and logging out or
 //! shutting the computer down is never held up.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,7 +10,7 @@ use tauri_plugin_dialog::{
     DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
 };
 
-use crate::AppState;
+use crate::{write::WriteRuns, AppState};
 
 /// The question is on screen: a second ⌘Q does not open another one.
 static ASKING: AtomicBool = AtomicBool::new(false);
@@ -18,9 +18,12 @@ static ASKING: AtomicBool = AtomicBool::new(false);
 const QUIT: &str = "Quit anyway";
 const KEEP: &str = "Keep working";
 
-/// Whether quitting now would stop work the user waits for: a long job, or the media tools install.
+/// Whether quitting now would stop work the user waits for: a long job, a scenario being
+/// written, or the media tools install.
 fn busy(app: &AppHandle) -> bool {
-    app.state::<HeavyJobLock>().is_busy() || app.state::<AppState>().media_setup.try_lock().is_err()
+    app.state::<HeavyJobLock>().is_busy()
+        || app.state::<WriteRuns>().is_busy()
+        || app.state::<AppState>().media_setup.try_lock().is_err()
 }
 
 fn ask(app: &AppHandle) {

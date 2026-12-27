@@ -11,6 +11,8 @@ use takeforge_core::{HeavyJobKind, HeavyJobLock};
 use tauri::{AppHandle, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+use crate::write::WriteRuns;
+
 /// A newer build the feed offers.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -74,7 +76,16 @@ pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> 
 
 /// Download the newer build, verify its signature, install it and restart the app.
 #[tauri::command]
-pub async fn update_install(app: AppHandle, lock: State<'_, HeavyJobLock>) -> Result<(), String> {
+pub async fn update_install(
+    app: AppHandle,
+    lock: State<'_, HeavyJobLock>,
+    runs: State<'_, WriteRuns>,
+) -> Result<(), String> {
+    let not_writing = || match runs.is_busy() {
+        true => Err("A scenario is being written. Install the update when it is finished."),
+        false => Ok(()),
+    };
+    not_writing()?;
     // Restarting would kill the video being made; held to the restart so none starts meanwhile.
     let _permit = lock
         .try_acquire(HeavyJobKind::AppUpdate)
@@ -82,10 +93,10 @@ pub async fn update_install(app: AppHandle, lock: State<'_, HeavyJobLock>) -> Re
     let Some(update) = available(&app).await? else {
         return Err("This is already the newest version.".into());
     };
-    update
-        .download_and_install(|_, _| {}, || {})
-        .await
-        .map_err(|e| format!("The update could not be installed ({e}). Try again."))?;
+    let failed = |e| format!("The update could not be installed ({e}). Try again.");
+    let bytes = update.download(|_, _| {}, || {}).await.map_err(failed)?;
+    not_writing()?; // one may have been started during the download
+    update.install(bytes).map_err(failed)?;
     app.restart()
 }
 

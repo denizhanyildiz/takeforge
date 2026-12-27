@@ -1,0 +1,50 @@
+"""The log of made videos (produced_topics.json) survives damage and an interrupted write."""
+
+import importlib
+import json
+import sys
+
+import pytest
+
+
+@pytest.fixture
+def topics(tmp_path, monkeypatch):
+    (tmp_path / "settings.json").write_text("{}")
+    monkeypatch.setenv("TAKEFORGE_SHORTS_ROOT", str(tmp_path))
+    names = [f"takeforge_worker.shorts.{n}" for n in ("config", "topics")]
+    for name in names:
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    yield importlib.import_module(names[1])
+    for name in names:
+        sys.modules.pop(name, None)
+
+
+def logged(topics):
+    return [t["topic"] for t in json.loads(topics.TOPICS_LOG.read_text(encoding="utf-8"))]
+
+
+def test_a_topic_is_added_once_and_the_others_stay(topics):
+    for topic in ("Çay", "Rice", " rice "):
+        topics.append_topic(topic)
+    assert logged(topics) == ["Çay", "Rice"]
+
+
+@pytest.mark.parametrize("damage", [b'[{"topic": "Rice"}, {"to', b"", b"{}", b"\xff\xfe"])
+def test_a_damaged_log_is_kept_aside(topics, damage):
+    topics.TOPICS_LOG.write_bytes(damage)
+    topics.append_topic("Tea")
+    assert logged(topics) == ["Tea"]
+    (aside,) = topics.TOPICS_LOG.parent.glob("produced_topics.damaged-*.json")
+    assert aside.read_bytes() == damage
+
+
+def test_a_stopped_write_leaves_the_log_as_it_was(topics, monkeypatch):
+    topics.append_topic("Rice")
+
+    def stop(*_args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(topics.os, "replace", stop)
+    with pytest.raises(OSError, match="disk full"):
+        topics.append_topic("Tea")
+    assert logged(topics) == ["Rice"]

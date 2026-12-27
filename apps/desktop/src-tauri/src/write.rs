@@ -27,6 +27,15 @@ use crate::{jobs, models, AppState};
 #[derive(Default)]
 pub struct WriteRuns(Mutex<Option<AbortHandle>>);
 
+impl WriteRuns {
+    /// Whether a scenario is being written now.
+    pub fn is_busy(&self) -> bool {
+        self.0
+            .lock()
+            .is_ok_and(|slot| slot.as_ref().is_some_and(|h| !h.is_finished()))
+    }
+}
+
 #[cfg(feature = "personal-cli")]
 const SIGN_IN_FIRST: &str = "Switch on \"Use my own plan\" in the chat and sign in first.";
 
@@ -159,9 +168,7 @@ pub async fn write_scenario(
     let store = Store::open(data.join("takeforge.db"), CacheCaps::default())
         .await
         .map_err(|e| format!("Could not open the run history: {e}"))?;
-    let topics = std::fs::read_to_string(root.join("produced_topics.json"))
-        .map(|t| takeforge_packs::topics::parse(&t))
-        .unwrap_or_default();
+    let topics = jobs::topics_to_avoid(&root, &job, &topic);
     let name = job
         .file_name()
         .and_then(|n| n.to_str())
@@ -235,5 +242,22 @@ pub fn write_stop(runs: State<'_, WriteRuns>) {
         if let Some(handle) = slot.take() {
             handle.abort();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::WriteRuns;
+
+    #[tokio::test]
+    async fn a_run_counts_as_busy_until_it_ends() {
+        let runs = WriteRuns::default();
+        assert!(!runs.is_busy());
+        let task = tokio::spawn(std::future::pending::<()>());
+        *runs.0.lock().expect("lock") = Some(task.abort_handle());
+        assert!(runs.is_busy());
+        task.abort();
+        let _ = task.await;
+        assert!(!runs.is_busy());
     }
 }

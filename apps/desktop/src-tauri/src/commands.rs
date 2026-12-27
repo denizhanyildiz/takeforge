@@ -231,7 +231,8 @@ pub async fn save_cast(
     let answers = json!(answers);
     run_with_pack(move |pack| {
         let hands = crate::models::channel_hands(&app, pack)?;
-        jobs::save_cast(pack, &root, &job, &hands, &answers)
+        let set = crate::models::channel_set(&app)?;
+        jobs::save_cast(pack, &root, &job, &hands, &set, &answers)
     })
     .await
 }

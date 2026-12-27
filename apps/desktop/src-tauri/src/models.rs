@@ -490,6 +490,11 @@ pub(crate) fn channel_hands(app: &tauri::AppHandle, pack: &Pack) -> Result<Strin
     })
 }
 
+/// The channel's own place and light, or empty when the user wrote none.
+pub(crate) fn channel_set(app: &tauri::AppHandle) -> Result<String, String> {
+    Ok(load_project(&project_path(app)?)?.set)
+}
+
 /// The saved settings, the routes a role can use now, and the pack's defaults.
 #[tauri::command]
 pub async fn models_get(app: tauri::AppHandle) -> Result<ModelsView, String> {
