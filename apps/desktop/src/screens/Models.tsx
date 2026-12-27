@@ -7,7 +7,7 @@
  * Models are listed and tested only when the page opens or "Test" is pressed, never on a timer.
  * A key is never read here: Rust uses it to ask the provider and returns only the answer.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PlayIcon, SquareIcon, XIcon } from "lucide-react";
 import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
@@ -16,6 +16,7 @@ import { Input } from "@/components/panelui/input";
 import { Select } from "@/components/panelui/select";
 import { Spinner } from "@/components/panelui/spinner";
 import { Textarea } from "@/components/panelui/textarea";
+import { RouteSelect, routeKey } from "@/components/RouteSelect";
 import { ErrorText } from "@/components/ScreenHeader";
 import {
   modelsGet,
@@ -42,13 +43,6 @@ const WRAP =
   "in-data-[slot=frame-content]:overflow-visible in-data-[slot=frame-content]:text-clip in-data-[slot=frame-content]:whitespace-normal";
 
 type Role = "drafter" | "reviewer" | "verifier";
-
-const NONE = "none|";
-const routeKey = (r: RouteChoice) => `${r.provider}|${r.model}`;
-const fromKey = (k: string): RouteChoice => {
-  const i = k.indexOf("|");
-  return { provider: k.slice(0, i), model: k.slice(i + 1) };
-};
 
 const POLICIES: { id: ProjectView["reviewPolicy"]; title: string; text: string }[] = [
   {
@@ -179,25 +173,6 @@ function PriceRow({
   );
 }
 
-/** The choices for one role; a saved route that is not on the list stays visible as unavailable. */
-function itemsFor(options: RouteOption[], current: RouteChoice | null, withNone: boolean) {
-  const items = options.map((o) => ({
-    value: routeKey(o),
-    label: o.label,
-    disabled: !o.available,
-    note: o.note,
-  }));
-  if (current && !items.some((i) => i.value === routeKey(current))) {
-    items.unshift({
-      value: routeKey(current),
-      label: `${current.provider}${current.model ? ` · ${current.model}` : ""} (not available now)`,
-      disabled: false,
-      note: null,
-    });
-  }
-  return withNone ? [{ value: NONE, label: "None · skip the review", disabled: false, note: null }, ...items] : items;
-}
-
 function RoleRow({
   title,
   optional,
@@ -221,8 +196,6 @@ function RoleRow({
   onPick: (r: RouteChoice | null) => void;
   onTest: () => void;
 }) {
-  const items = useMemo(() => itemsFor(options, value, !!withNone), [options, value, withNone]);
-  const current = value ? routeKey(value) : NONE;
   return (
     <Frame.Row className="flex-wrap">
       <Frame.Content className="min-w-48 flex-1 whitespace-normal">
@@ -233,22 +206,14 @@ function RoleRow({
         <Frame.Description className={WRAP}>{text}</Frame.Description>
       </Frame.Content>
       <Frame.Actions className="w-[26rem] max-w-full flex-wrap">
-        <Select
-          items={items.map((i) => ({ value: i.value, label: i.label }))}
-          value={current}
-          onValueChange={(v) => onPick(v === NONE ? null : fromKey(String(v)))}
-        >
-          <Select.Trigger aria-label={`Model for the ${title.toLowerCase()}`} className="min-w-72">
-            <Select.Value />
-          </Select.Trigger>
-          <Select.Content>
-            {items.map((i) => (
-              <Select.Item key={i.value} value={i.value} disabled={i.disabled} description={i.note ?? undefined}>
-                {i.label}
-              </Select.Item>
-            ))}
-          </Select.Content>
-        </Select>
+        <RouteSelect
+          label={`Model for the ${title.toLowerCase()}`}
+          value={value}
+          options={options}
+          withNone={withNone}
+          className="min-w-72"
+          onPick={onPick}
+        />
         {test?.busy && <Spinner className="size-4" />}
         {test?.result && (
           <Badge
