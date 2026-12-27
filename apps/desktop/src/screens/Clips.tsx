@@ -37,6 +37,7 @@ import { Spinner } from "@/components/panelui/spinner";
 import { Menu } from "@/components/panelui/menu";
 import { Micro } from "@/components/panelui/micro";
 import { Textarea } from "@/components/panelui/textarea";
+import { RouteSelect } from "@/components/RouteSelect";
 import { ErrorText } from "@/components/ScreenHeader";
 import {
   addClip,
@@ -49,6 +50,7 @@ import {
   claudeSceneMake,
   type SceneCli,
   geminiOpen,
+  modelsGet,
   videoServices,
   type Browser,
   revealJob,
@@ -57,6 +59,7 @@ import {
   type ClipImported,
   type ClipSegments,
   type ClipsData,
+  type RouteOption,
 } from "@/lib/ipc";
 import { runHeavy, takeFailure, useHeavyRun } from "@/lib/heavy";
 import { BatchDialog, type BatchItem, type BatchResult, fileName, guessScenes, importBatch } from "@/screens/ClipBatch";
@@ -79,10 +82,13 @@ const BROWSER_KEY = "takeforge.geminiBrowser";
 const SERVICE_KEY = "takeforge.videoService";
 /** Not web pages: the user's own CLI writes an animation that is drawn on this computer (TF-00094, TF-00109). */
 const CLIS = [
-  { id: "claude", label: "Claude (animation)", name: "Claude" },
-  { id: "codex", label: "Codex (animation)", name: "Codex" },
-  { id: "agy", label: "Gemini in Antigravity (animation)", name: "Antigravity" },
+  { id: "claude", label: "Claude (animation)", name: "Claude", usual: "sonnet" },
+  { id: "codex", label: "Codex (animation)", name: "Codex", usual: "" },
+  { id: "agy", label: "Gemini in Antigravity (animation)", name: "Antigravity", usual: "" },
 ] as const;
+/** The model each CLI uses for its animations, kept on this computer. */
+const cliModelKey = (id: SceneCli) => `takeforge.sceneModel.${id}`;
+const cliModel = (c: (typeof CLIS)[number]) => localStorage.getItem(cliModelKey(c.id)) ?? c.usual;
 
 /** Files the picker offers; a drop of anything else is refused by the worker in plain words. */
 const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "webm"];
@@ -143,6 +149,17 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
   const models = [...(services.length ? services : [{ id: "gemini", label: "Gemini (Veo)" }]), ...CLIS];
   const cli = CLIS.find((c) => c.id === service) ?? null;
   const claudeMode = cli !== null;
+  const [routes, setRoutes] = useState<RouteOption[] | null>(null);
+  const [, modelPicked] = useState(0);
+  useEffect(() => {
+    if (!claudeMode) return;
+    modelsGet()
+      .then((v) => setRoutes(v.options))
+      .catch((e) => {
+        setRoutes([]);
+        setError(String(e));
+      });
+  }, [claudeMode]);
   const serviceName = (models.find((x) => x.id === service)?.label ?? "Gemini (Veo)").replace(/ \(.*\)$/, "");
   const pickService = (id: string) => {
     localStorage.setItem(SERVICE_KEY, id);
@@ -514,7 +531,31 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
             </>
           )}{" "}
           Choose the video model under the button above.
+          {!cli && ` The version of ${serviceName} is chosen on its own page.`}
         </p>
+        {cli && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+            <span className="text-muted-foreground">Animations by</span>
+            {routes ? (
+              <RouteSelect
+                key={cli.id}
+                label="Model that makes the animations"
+                value={{ provider: `cli:${cli.id}`, model: cliModel(cli) }}
+                options={routes.filter((r) => r.provider === `cli:${cli.id}`)}
+                className="min-w-64 max-w-full"
+                onPick={(r) => {
+                  if (!r) return;
+                  localStorage.setItem(cliModelKey(cli.id), r.model);
+                  modelPicked((n) => n + 1);
+                }}
+              />
+            ) : (
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <Spinner className="size-4" /> Looking at the models you can use…
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {!claudeMode && (
@@ -568,25 +609,28 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
         </Button>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        {data.cards.map((card) => (
-          <SceneClipCard
-            key={card.index}
-            card={card}
-            dropOver={dropOver === card.index}
-            busy={busy}
-            working={importing !== null && importScene === card.index}
-            stage={importing?.stage ?? null}
-            onChoose={() => void chooseFile(card)}
-            serviceName={serviceName}
-            claude={cli ? { job, cli: cli.id, name: cli.name, onKeep: (path: string) => startImport(card, path) } : null}
-            onGemini={() => geminiOpen(browser, job, card.index, service).catch((e) => setError(String(e)))}
-            onCancel={() => {
-              stopBatch = true;
-              void cancelJob();
-            }}
-          />
-        ))}
+      {/* The room the stage has, not the window: the conversation beside it can be any width. */}
+      <div className="@container">
+        <div className="grid gap-4 @3xl:grid-cols-2">
+          {data.cards.map((card) => (
+            <SceneClipCard
+              key={card.index}
+              card={card}
+              dropOver={dropOver === card.index}
+              busy={busy}
+              working={importing !== null && importScene === card.index}
+              stage={importing?.stage ?? null}
+              onChoose={() => void chooseFile(card)}
+              serviceName={serviceName}
+              claude={cli ? { job, cli: cli.id, model: cliModel(cli), name: cli.name, onKeep: (path: string) => startImport(card, path) } : null}
+              onGemini={() => geminiOpen(browser, job, card.index, service).catch((e) => setError(String(e)))}
+              onCancel={() => {
+                stopBatch = true;
+                void cancelJob();
+              }}
+            />
+          ))}
+        </div>
       </div>
 
       {batch && !pick && (
@@ -766,7 +810,7 @@ interface CardProps {
   stage: string | null;
   onChoose: () => void;
   /** Set when Claude (animation) is the video model: the scene is made here, then kept. */
-  claude: { job: string; cli: SceneCli; name: string; onKeep: (path: string) => void } | null;
+  claude: { job: string; cli: SceneCli; model: string; name: string; onKeep: (path: string) => void } | null;
   /** The chosen video model's short name, for the button. */
   serviceName: string;
   /** Opens the video model; in Takeforge's window its next download is imported onto this scene. */
@@ -843,7 +887,7 @@ function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, claude,
         <div className="min-w-0 flex-1 space-y-3">
           {card.narration && <p className="text-sm italic text-muted-foreground">“{card.narration}”</p>}
           {claude ? (
-            <ClaudeMaker card={card} job={claude.job} cli={claude.cli} name={claude.name} busy={busy} onKeep={claude.onKeep} />
+            <ClaudeMaker card={card} job={claude.job} cli={claude.cli} model={claude.model} name={claude.name} busy={busy} onKeep={claude.onKeep} />
           ) : (
           <div className="rounded-lg border bg-muted/30 p-3">
             {copyBlocked ? (
@@ -938,6 +982,7 @@ function ClaudeMaker({
   card,
   job,
   cli,
+  model,
   name,
   busy,
   onKeep,
@@ -945,6 +990,7 @@ function ClaudeMaker({
   card: ClipCard;
   job: string;
   cli: SceneCli;
+  model: string;
   name: string;
   busy: boolean;
   onKeep: (path: string) => void;
@@ -958,7 +1004,7 @@ function ClaudeMaker({
   const make = () => {
     setMaking(true);
     setError(null);
-    claudeSceneMake(job, card.index, show, style, cli)
+    claudeSceneMake(job, card.index, show, style, cli, model)
       .then((r) => setMade({ path: r.path, at: Date.now() }))
       .catch((e) => setError(String(e)))
       .finally(() => setMaking(false));

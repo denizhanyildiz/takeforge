@@ -327,7 +327,7 @@ async fn list_cloud_with_deadline(provider: &str, key: String) -> Result<Vec<Str
 /// The user's own signed-in tools (personal builds). Listed only when "Use my own plan" is on and
 /// the tool is installed; whether it is signed in is checked by "Test", not on every page open.
 #[cfg(feature = "personal-cli")]
-fn cli_options(app: &tauri::AppHandle) -> Vec<RouteOption> {
+async fn cli_options(app: &tauri::AppHandle) -> Vec<RouteOption> {
     use takeforge_providers::cli::CliTool;
     let chat = app.state::<crate::chat::ChatState>();
     let on = chat.enabled();
@@ -345,29 +345,33 @@ fn cli_options(app: &tauri::AppHandle) -> Vec<RouteOption> {
                 name.into(),
                 "switch on \"Use my own plan\" in the chat first".into(),
             ));
-        } else if crate::chat::find_program(tool).is_none() {
+        } else if let Some(program) = crate::chat::find_program(tool) {
+            let listed = match chat.workspace() {
+                Ok(cwd) => crate::chat::listed_models(tool, &program, &cwd).await,
+                Err(_) => Vec::new(),
+            };
+            let fixed = tool.models().iter();
+            let fixed = fixed.map(|&(model, label, _)| (model.to_owned(), label.to_owned()));
+            out.extend(fixed.chain(listed).map(|(model, label)| RouteOption {
+                provider: id.clone(),
+                model,
+                label: format!("{name} · {label}"),
+                available: true,
+                note: None,
+            }));
+        } else {
             out.push(unavailable(
                 &id,
                 name.into(),
                 "not installed on this computer".into(),
             ));
-        } else {
-            for (model, label, _) in tool.models() {
-                out.push(RouteOption {
-                    provider: id.clone(),
-                    model: (*model).into(),
-                    label: format!("{name} · {label}"),
-                    available: true,
-                    note: None,
-                });
-            }
         }
     }
     out
 }
 
 #[cfg(not(feature = "personal-cli"))]
-fn cli_options(_app: &tauri::AppHandle) -> Vec<RouteOption> {
+async fn cli_options(_app: &tauri::AppHandle) -> Vec<RouteOption> {
     Vec::new()
 }
 
@@ -424,9 +428,7 @@ fn unavailable(provider: &str, label: String, note: String) -> RouteOption {
 }
 
 async fn route_options(app: &tauri::AppHandle) -> Vec<RouteOption> {
-    let mut out = Vec::new();
-    out.extend(cli_options(app));
-    let servers = local::detect().await;
+    let (mut out, servers) = tokio::join!(cli_options(app), local::detect());
     if servers.is_empty() {
         out.push(unavailable(
             "local:Ollama",

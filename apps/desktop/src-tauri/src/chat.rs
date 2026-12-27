@@ -595,6 +595,30 @@ pub fn chat_set_enabled(chat: State<'_, ChatState>, enabled: bool) -> Result<(),
     Ok(result.map_err(ChatError::Save)?)
 }
 
+/// The models the tool lists for the user's account, as `(id, name)`; empty when it has no list
+/// or gives none in time. Free: no model is called.
+pub(crate) async fn listed_models(
+    tool: CliTool,
+    program: &Path,
+    cwd: &Path,
+) -> Vec<(String, String)> {
+    let Some(args) = tool.models_args() else {
+        return Vec::new();
+    };
+    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    let never = Notify::new();
+    match run_to_end(
+        command(program, &args, cwd),
+        &never,
+        Duration::from_secs(15),
+    )
+    .await
+    {
+        Ok(Some((true, out, _))) => CliTool::parse_models(&out),
+        _ => Vec::new(),
+    }
+}
+
 /// Which tools are installed and signed in. Runs their status command; keeps nothing of it.
 #[tauri::command]
 pub async fn chat_tools(chat: State<'_, ChatState>) -> Result<Vec<ToolStatus>, String> {
@@ -627,22 +651,10 @@ pub async fn chat_tools(chat: State<'_, ChatState>) -> Result<Vec<ToolStatus>, S
             None => SignIn::Unknown,
         };
         // The account's own model list, where the tool gives one.
-        let mut listed = Vec::new();
-        if let (Some(program), Some(args), SignIn::SignedIn) =
-            (&program, tool.models_args(), sign_in)
-        {
-            let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-            let never = Notify::new();
-            if let Ok(Some((true, out, _))) = run_to_end(
-                command(program, &args, &cwd),
-                &never,
-                Duration::from_secs(15),
-            )
-            .await
-            {
-                listed = CliTool::parse_models(&out);
-            }
-        }
+        let listed = match (&program, sign_in) {
+            (Some(program), SignIn::SignedIn) => listed_models(tool, program, &cwd).await,
+            _ => Vec::new(),
+        };
         let models = tool
             .models()
             .iter()

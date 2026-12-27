@@ -34,7 +34,7 @@ fn request_text(show: &str, style: &str) -> Result<String, String> {
     ))
 }
 
-/// The route and model for a CLI the user picked: Sonnet on Claude (enough for a small recipe, light
+/// The route and usual model for a CLI the user picked: Sonnet on Claude (enough for a small recipe, light
 /// on the plan), each other tool's own default model.
 fn route_of(cli: &str) -> Result<(&'static str, &'static str), String> {
     match cli {
@@ -47,6 +47,7 @@ fn route_of(cli: &str) -> Result<(&'static str, &'static str), String> {
 
 /// Ask the user's CLI for the scene's animation and draw it; returns the preview clip.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // the names are the screen's IPC fields
 pub async fn claude_scene_make(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -55,8 +56,11 @@ pub async fn claude_scene_make(
     show: String,
     style: String,
     cli: Option<String>,
+    model: Option<String>,
 ) -> Result<Value, String> {
-    let (route, model) = route_of(cli.as_deref().unwrap_or("claude"))?;
+    let (route, usual) = route_of(cli.as_deref().unwrap_or("claude"))?;
+    // Checked against the tool's own list when its arguments are built (`turn_args`).
+    let model = model.unwrap_or_else(|| usual.to_owned());
     let user = request_text(&show, &style)?;
     let dir = models::pack_dir();
     let read = |name: &str| {
@@ -71,7 +75,7 @@ pub async fn claude_scene_make(
     // usage card should count scene requests too.
     let reply = provider
         .complete(ChatRequest {
-            model: model.into(),
+            model,
             system: vec![SystemBlock {
                 text: rules,
                 cacheable: true,
