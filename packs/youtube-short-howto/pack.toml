@@ -26,7 +26,7 @@ veo = ["rules/veo_head.md", "rules/realism.md", "rules/shot_spec.md", "rules/veo
 [limits]
 draft = 4000
 review = 1500
-verify = 800
+verify = 1200
 
 [scenario]
 min_scenes = 3

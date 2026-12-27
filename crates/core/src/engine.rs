@@ -45,7 +45,7 @@ pub enum EngineError {
     #[error("The provider \"{0}\" is not set up. Add its key or start it in Settings → Connected models.")]
     NoProvider(String),
     /// The model answered, but not in the requested shape.
-    #[error("The {step} step got an answer that does not fit: {}", .problems.join("; "))]
+    #[error("The model's answer could not be used, so nothing was saved. Write it again. What was wrong: {}", .problems.join("; "))]
     Invalid {
         /// Step id.
         step: &'static str,
@@ -390,7 +390,7 @@ impl TextEngine {
         let input = json!({"scenario": scenario, "problems": problems, "pack": pack.cache_version(),
             "route": self.route_input(Role::Drafter)});
         self.step(run_id, saved, "repair", &input, async {
-            let fixed = self
+            let mut fixed = self
                 .ask(
                     metered,
                     Ask {
@@ -408,6 +408,12 @@ impl TextEngine {
                     },
                 )
                 .await?;
+            // The schema asks only for the scenes, and a model may send back just what it changed.
+            if let (Some(fixed), Some(before)) = (fixed.as_object_mut(), scenario.as_object()) {
+                for (field, value) in before {
+                    fixed.entry(field.as_str()).or_insert_with(|| value.clone());
+                }
+            }
             pack.validate_scenario(&fixed)
                 .map_err(|problems| EngineError::Invalid {
                     step: "repair",
@@ -898,6 +904,25 @@ mod tests {
         r.verifier.push(ok());
         assert!(r.engine.run(&retry("r3")).await.is_ok());
         assert_eq!((r.drafter.calls(), r.verifier.calls()), (4, 4));
+    }
+
+    #[tokio::test]
+    async fn a_correction_that_leaves_fields_out_keeps_the_old_ones() {
+        let r = rig(
+            "review_policy = \"never\"",
+            vec![
+                scenario(true),
+                json!({"title": "How to open a tight jar", "scenes": scenario(true)["scenes"]}),
+            ],
+            vec![problem("The title is wrong."), ok()],
+            vec![],
+        )
+        .await;
+        let done = r.engine.run(&request("t")).await.unwrap().scenario;
+        assert_eq!(done["title"], "How to open a tight jar");
+        for field in ["description", "outro", "verified_steps", "visual_bible"] {
+            assert_eq!(done[field], scenario(true)[field], "{field}");
+        }
     }
 
     #[tokio::test]
