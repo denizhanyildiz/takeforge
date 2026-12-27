@@ -1,0 +1,59 @@
+# Languages a video can be made in (TF-00183). English is the pack's own language: it has no text
+# here, because the rules, the lint and the Kokoro voices are written for it. For the others,
+# `words` is the narration length that takes about 35-50 s with the Supertonic 3 voice, and
+# `subscribe` finds a call to subscribe: it must be in the outro and never in a scene.
+# `font` is only given when Poppins lacks the letters; the worker brings that font.
+# `ai_note` ends the upload text: the voice's licence (OpenRAIL-M) asks that viewers are told.
+
+[[language]]
+id = "en"
+name = "English"
+
+[[language]]
+id = "tr"
+name = "Turkish"
+words = "85-120"
+subscribe = 'abone'
+outro = "Umarım işine yarar. Beğenmeyi ve abone olmayı unutma, yenileri yolda."
+banner = "BEĞEN VE ABONE OL"
+ai_note = "Bu videodaki ses yapay zekâ ile üretildi."
+step = "ADIM {i} / {n}"
+tip = "İPUCU"
+swipe = "Adımlar için kaydır"
+
+[[language]]
+id = "es"
+name = "Spanish"
+words = "110-150"
+subscribe = 'suscr[ií]b'
+outro = "Espero que te sirva. Dale a me gusta y suscríbete para ver más."
+banner = "DALE LIKE Y SUSCRÍBETE"
+ai_note = "La voz de este video fue generada con IA."
+step = "PASO {i} DE {n}"
+tip = "CONSEJO"
+swipe = "Desliza para ver los pasos"
+
+[[language]]
+id = "fr"
+name = "French"
+words = "110-150"
+subscribe = 'abonne'
+outro = "J'espère que ça t'aidera. Mets un like et abonne-toi pour la suite."
+banner = "LIKE ET ABONNE-TOI"
+ai_note = "La voix de cette vidéo a été générée par IA."
+step = "ÉTAPE {i} SUR {n}"
+tip = "ASTUCE"
+swipe = "Fais glisser pour les étapes"
+
+[[language]]
+id = "ru"
+name = "Russian"
+words = "90-130"
+subscribe = 'подпи(?:ш(?:ись|итесь)|сывай|ск)'
+outro = "Надеюсь, это поможет. Ставь лайк и подпишись, чтобы увидеть больше."
+banner = "ЛАЙК И ПОДПИСКА"
+font = "Montserrat"
+ai_note = "Голос в этом видео создан искусственным интеллектом."
+step = "ШАГ {i} ИЗ {n}"
+tip = "СОВЕТ"
+swipe = "Листай, чтобы увидеть шаги"

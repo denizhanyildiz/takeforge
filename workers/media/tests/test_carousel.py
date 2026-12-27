@@ -21,7 +21,7 @@ DATA = {
 
 
 def test_cover_then_one_slide_per_step_then_the_tip():
-    s = slides(DATA)
+    s = slides(DATA, {})
     assert [x["kicker"] for x in s] == ["", "STEP 1 OF 2", "STEP 2 OF 2", "TIP"]
     assert s[0] == {"kicker": "", "text": "How to Froth Milk", "foot": "SHAKE · HEAT"}
     assert s[2]["text"] == "Shake for a minute"
@@ -29,7 +29,7 @@ def test_cover_then_one_slide_per_step_then_the_tip():
 
 def test_no_steps_is_refused_in_plain_words():
     with pytest.raises(CarouselError, match="verified steps"):
-        slides({"title": "x", "verified_steps": {"steps": []}})
+        slides({"title": "x", "verified_steps": {"steps": []}}, {})
 
 
 def test_text_reaches_ffmpeg_only_through_files():

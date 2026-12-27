@@ -6,6 +6,7 @@ import re
 
 from .config import CFG, ENC, FONTS, FPS, VEO_LENGTHS, H, W
 from .ffmpeg_utils import dur, ffmpeg, filter_path
+from .language import font_name
 
 
 def suggested_veo_length(narration_dur):
@@ -49,8 +50,12 @@ def build_outro(data, topic):
     o = data.get("outro") or {}
     narr = (o.get("narration") or "").strip()
     veo = (o.get("veo_prompt") or o.get("image_prompt") or "").strip()
-    if not narr or not re.search(r"subscrib", narr, re.I):
-        narr = f"Hope that helps with {topic.lower().removeprefix('how to ')}. Like and subscribe for more kitchen basics."
+    lang = data.get("language") or {}
+    if not narr or not re.search(lang.get("subscribe") or r"subscrib", narr, re.I):
+        narr = (
+            lang.get("outro")
+            or f"Hope that helps with {topic.lower().removeprefix('how to ')}. Like and subscribe for more kitchen basics."
+        )
     if not veo:
         last = (data.get("scenes") or [{}])[-1]
         veo = (
@@ -65,16 +70,16 @@ def build_outro(data, topic):
     return res
 
 
-def cta_banner(clip):
+def cta_banner(clip, lang):
     # Overlay a plain, single-line branded "LIKE & SUBSCRIBE" on the outro clip
     # (we ask Veo not to write text; we burn the brand line in with FFmpeg drawtext).
     a = CFG.get("subtitles", {})
-    ff = filter_path(FONTS / f"{a.get('font', 'Poppins')}-Bold.ttf")
+    ff = filter_path(FONTS / f"{font_name(lang, a.get('font', 'Poppins'))}-Bold.ttf")
     accent = "0x" + a.get("highlight_color", "#FFC300").lstrip("#")
     oc = "0x" + a.get("outline_color", "#3E2723").lstrip("#")
 
     vf = (
-        f"drawtext=fontfile={ff}:text='LIKE & SUBSCRIBE':fontsize=58:fontcolor={accent}:"
+        f"drawtext=fontfile={ff}:text='{lang.get('banner') or 'LIKE & SUBSCRIBE'}':fontsize=58:fontcolor={accent}:"
         f"borderw=4:bordercolor={oc}:shadowcolor={oc}@0.35:shadowx=2:shadowy=2:"
         f"x=(w-tw)/2:y=200"
     )

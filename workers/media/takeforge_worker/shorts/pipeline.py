@@ -325,7 +325,7 @@ def assemble(job, allow_missing=False):
                 prog.advance(task)
                 continue
             if (i - 1) == outro_index:
-                cta_banner(out)  # "LIKE & SUBSCRIBE" on the outro clip
+                cta_banner(out, data["language"])  # "LIKE & SUBSCRIBE" on the outro clip
             parts.append(out)
             prog.advance(task)
 

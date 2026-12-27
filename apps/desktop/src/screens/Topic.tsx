@@ -13,7 +13,20 @@ import { Field } from "@/components/panelui/field";
 import { Input } from "@/components/panelui/input";
 import { ErrorText, ScreenHeader } from "@/components/ScreenHeader";
 import { LookPicker } from "@/components/LookPicker";
-import { checkTopic, createJob, getLooks, scenarioPrompt, setLook, topicIdeas, type TopicCheck, type TopicIdea, type TopicMatch } from "@/lib/ipc";
+import { Select } from "@/components/panelui/select";
+import {
+  checkTopic,
+  createJob,
+  getLooks,
+  scenarioPrompt,
+  setLanguage,
+  setLook,
+  topicIdeas,
+  type TopicCheck,
+  type TopicIdea,
+  type TopicMatch,
+  type VideoChoices,
+} from "@/lib/ipc";
 
 /** Pause in typing before the duplicate check runs. */
 const DEBOUNCE_MS = 450;
@@ -25,6 +38,8 @@ const ABOUT_KEY = "takeforge.channelAbout";
 
 /** The style of the last new video, offered for the next one (localStorage). */
 const LOOK_KEY = "takeforge.look";
+/** The language of the last new video (localStorage). */
+const LANGUAGE_KEY = "takeforge.language";
 
 const percent = (score: number) => `${Math.round(score * 100)}%`;
 const label = (m: TopicMatch) => m.title || m.topic || "an earlier video";
@@ -40,16 +55,19 @@ export function Topic({ onCreated, onCancel }: Props) {
   const [checking, setChecking] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [looks, setLooks] = useState<[string, string][]>([]);
-  const [look, pickLook] = useState("");
+  const [choices, setChoices] = useState<VideoChoices | null>(null);
   useEffect(() => {
     getLooks().then(
-      ({ looks, chosen }) => {
-        const last = localStorage.getItem(LOOK_KEY);
-        setLooks(looks);
-        pickLook(looks.some(([id]) => id === last) ? last! : chosen);
+      (v) => {
+        const last = (key: string, list: [string, string][], usual: string) =>
+          list.find(([id]) => id === localStorage.getItem(key))?.[0] ?? usual;
+        setChoices({
+          ...v,
+          chosen: last(LOOK_KEY, v.looks, v.chosen),
+          language: last(LANGUAGE_KEY, v.languages, v.language),
+        });
       },
-      () => {}, // without the list a video gets the usual style
+      () => {}, // without the lists a video gets the usual style, in English
     );
   }, []);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -96,8 +114,11 @@ export function Topic({ onCreated, onCancel }: Props) {
     setCreating(true);
     setError(null);
     try {
-      const { job } = await createJob(trimmed, look || undefined);
-      if (look) localStorage.setItem(LOOK_KEY, look);
+      const { job } = await createJob(trimmed, choices?.chosen, choices?.language);
+      if (choices) {
+        localStorage.setItem(LOOK_KEY, choices.chosen);
+        localStorage.setItem(LANGUAGE_KEY, choices.language);
+      }
       onCreated(job, trimmed);
     } catch (err) {
       setError(String(err));
@@ -157,7 +178,15 @@ export function Topic({ onCreated, onCancel }: Props) {
           </div>
         </Card.Content>
       </Card>
-      {looks.length > 0 && (
+      {choices && (
+        <LanguageCard
+          choices={choices}
+          disabled={creating}
+          onPick={(language) => setChoices({ ...choices, language })}
+          note="You can change it later under Topic."
+        />
+      )}
+      {choices && (
         <Card className="mt-5">
           <Card.Header>
             <Card.Title>Visual style</Card.Title>
@@ -166,7 +195,12 @@ export function Topic({ onCreated, onCancel }: Props) {
             </Card.Description>
           </Card.Header>
           <Card.Content>
-            <LookPicker looks={looks} value={look} disabled={creating} onPick={pickLook} />
+            <LookPicker
+              looks={choices.looks}
+              value={choices.chosen}
+              disabled={creating}
+              onPick={(chosen) => setChoices({ ...choices, chosen })}
+            />
           </Card.Content>
         </Card>
       )}
@@ -175,7 +209,7 @@ export function Topic({ onCreated, onCancel }: Props) {
   );
 }
 
-/** The Topic step of a video that exists: its topic, which stays the same for good, and its style. */
+/** The Topic step of a video that exists: its topic, which stays the same for good, its language and its style. */
 export function ChosenTopic({ job, onBack, onNext }: { job: string; onBack: () => void; onNext: () => void }) {
   const [topic, setTopic] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -210,15 +244,63 @@ export function ChosenTopic({ job, onBack, onNext }: { job: string; onBack: () =
           )}
         </Card.Content>
       </Card>
-      <JobLook job={job} />
+      <JobChoices job={job} />
     </section>
   );
 }
 
-/** The style of a video that exists. A change is saved at once and counts for prompts from now on. */
-function JobLook({ job }: { job: string }) {
-  const [view, setView] = useState<{ looks: [string, string][]; chosen: string } | null>(null);
-  const [saving, setSaving] = useState(false);
+/** The language of a video: what is written, spoken and shown on screen in it. */
+function LanguageCard({
+  choices,
+  disabled,
+  note,
+  onPick,
+}: {
+  choices: VideoChoices;
+  disabled?: boolean;
+  note: string;
+  onPick: (language: string) => void;
+}) {
+  const { languages, language } = choices;
+  return (
+    <Card className="mt-5">
+      <Card.Header>
+        <Card.Title>Video language</Card.Title>
+        <Card.Description>The script, the voice, the subtitles and the YouTube text. {note}</Card.Description>
+      </Card.Header>
+      <Card.Content className="flex flex-col gap-3">
+        <Select
+          items={languages.map(([value, label]) => ({ value, label }))}
+          value={language}
+          disabled={disabled}
+          onValueChange={(v) => v !== null && onPick(String(v))}
+        >
+          <Select.Trigger aria-label="Video language" className="w-56">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Content>
+            {languages.map(([id, name]) => (
+              <Select.Item key={id} value={id}>
+                {name}
+              </Select.Item>
+            ))}
+          </Select.Content>
+        </Select>
+        {language !== languages[0]?.[0] && (
+          <p className="text-sm text-muted-foreground">
+            Read by the Supertonic 3 voice on this computer (about 400 MB, fetched the first time). Its licence
+            (OpenRAIL-M) forbids harmful or misleading use and asks that viewers know the voice is made by AI, so
+            Takeforge adds that line to the YouTube description.
+          </p>
+        )}
+      </Card.Content>
+    </Card>
+  );
+}
+
+/** Language and style of a video that exists. A change is saved at once and counts from now on. */
+function JobChoices({ job }: { job: string }) {
+  const [view, setView] = useState<VideoChoices | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -230,33 +312,51 @@ function JobLook({ job }: { job: string }) {
     };
   }, [job]);
 
-  async function pick(chosen: string) {
-    if (!view) return;
-    setSaving(true);
+  /** Saves run one after the other, and nothing is switched off meanwhile: the arrow keys walk
+   * through the styles faster than they are saved. */
+  const saves = useRef(Promise.resolve());
+  function pick(change: { chosen: string } | { language: string }) {
     setError(null);
-    try {
-      await setLook(job, chosen);
-      setView({ ...view, chosen });
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setSaving(false);
-    }
+    setView((v) => v && { ...v, ...change });
+    const save = saves.current
+      .then(() => ("chosen" in change ? setLook(job, change.chosen) : setLanguage(job, change.language)))
+      .then(() => undefined)
+      .catch(async (e) => {
+        setError(String(e));
+        const kept = await getLooks(job).catch(() => null);
+        if (kept && saves.current === save) setView(kept);
+      });
+    saves.current = save;
   }
 
   return (
-    <Card className="mt-5">
-      <Card.Header>
-        <Card.Title>Visual style</Card.Title>
-        <Card.Description>
-          Used in every prompt on the Clips step from now on. Clips you already added stay as they are.
-        </Card.Description>
-      </Card.Header>
-      <Card.Content className="flex flex-col gap-3">
-        {error && <ErrorText>{error}</ErrorText>}
-        {view && <LookPicker looks={view.looks} value={view.chosen} disabled={saving} onPick={(id) => void pick(id)} />}
-      </Card.Content>
-    </Card>
+    <>
+      {view && (
+        <LanguageCard
+          choices={view}
+          onPick={(language) => pick({ language })}
+          note="After a change, write the scenario again and make the narration again before you build the video."
+        />
+      )}
+      {view && (
+        <Card className="mt-5">
+          <Card.Header>
+            <Card.Title>Visual style</Card.Title>
+            <Card.Description>
+              Used in every prompt on the Clips step from now on. Clips you already added stay as they are.
+            </Card.Description>
+          </Card.Header>
+          <Card.Content>
+            <LookPicker looks={view.looks} value={view.chosen} onPick={(chosen) => pick({ chosen })} />
+          </Card.Content>
+        </Card>
+      )}
+      {error && (
+        <div className="sticky bottom-4 z-10 mt-5 rounded-lg border bg-card p-3 shadow-lg">
+          <ErrorText>{error}</ErrorText>
+        </div>
+      )}
+    </>
   );
 }
 

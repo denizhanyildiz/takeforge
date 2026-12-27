@@ -15,7 +15,6 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
 use takeforge_core::{ProviderSet, ReviewPolicy, Role, RunRequest, TextEngine};
-use takeforge_packs::Pack;
 use takeforge_providers::{anthropic, gemini, local, openai, LlmProvider};
 use takeforge_store::{CacheCaps, Store};
 use tauri::{Emitter, Manager, State};
@@ -156,10 +155,12 @@ pub async fn write_scenario(
     let topic = jobs::topic_of(&job).ok_or("This video has no topic yet.")?;
     let project = models::load_project(&models::project_path(&app)?)?;
     let pack = Arc::new(
-        tauri::async_runtime::spawn_blocking(|| Pack::load(&models::pack_dir()))
-            .await
-            .map_err(|e| e.to_string())?
-            .map_err(|e| format!("The pack could not be loaded: {e}"))?,
+        tauri::async_runtime::spawn_blocking({
+            let job = job.clone();
+            move || crate::looks::pack_for(&job)
+        })
+        .await
+        .map_err(|e| e.to_string())??,
     );
     let providers = providers_for(&app, &project).await?;
     let data = app.path().app_data_dir().map_err(|e| e.to_string())?;

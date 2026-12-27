@@ -62,6 +62,10 @@ Platform-specific worker backends (same JSON-RPC interface):
 - Subtitles: no speech recognition (TF-00156). The words are the script's and Kokoro reports when it
   speaks each one, on every system.
 - TTS: Kokoro (PyTorch on Mac/MPS; `kokoro-onnx` on Windows to avoid a 2 GB torch install).
+- Languages (TF-00183): a video that is not in English keeps the pack's language record in its
+  `language.json`. The writer's rules, the lint, the outro, the labels and the font follow it, and
+  Supertonic 3 (ONNX, on this computer) reads it. That voice reports no word times, so the times
+  inside a sentence are shared out by word length.
 
 ---
 

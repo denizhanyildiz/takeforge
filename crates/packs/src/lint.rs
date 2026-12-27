@@ -131,6 +131,8 @@ struct Phrase {
 
 /// The compiled lint rules of one pack.
 pub struct Lint {
+    /// The texts are not English (`Pack::speak`): the English word lists do not apply.
+    pub(crate) foreign: bool,
     slop: SlopFile,
     phrases: Vec<Phrase>,
     hype_silence: Regex,
@@ -223,6 +225,7 @@ impl Lint {
             .map(|(k, p)| Ok((k.clone(), rx(p)?)))
             .collect::<Result<HashMap<_, _>, LintError>>()?;
         Ok(Self {
+            foreign: false,
             hype_silence: rx(&slop.hype_silence)?,
             hype_tag: rx(&slop.hype_tag)?,
             cliche: rx(&slop.cliche_opener)?,
@@ -265,8 +268,8 @@ impl Lint {
 
     /// Remove or soften banned hype in one text.
     pub fn clean(&self, text: &str) -> String {
-        if text.is_empty() {
-            return String::new();
+        if text.is_empty() || self.foreign {
+            return text.to_owned();
         }
         let t = &self.tidy;
         let mut s = sub(&self.hype_silence, text, "");
@@ -418,7 +421,8 @@ impl Lint {
 
         for (label, kind, text) in &texts {
             for p in &self.phrases {
-                if (p.raw.place == "outro" && *kind != "outro")
+                if self.foreign
+                    || (p.raw.place == "outro" && *kind != "outro")
                     || (p.raw.place == "hook" && *kind != "hook")
                 {
                     continue;
@@ -439,7 +443,7 @@ impl Lint {
             if has(&self.emoji, text) {
                 add(Severity::Block, label, m.emoji.clone());
             }
-            if *kind == "hook" && self.cliche_opener(text) {
+            if *kind == "hook" && !self.foreign && self.cliche_opener(text) {
                 add(Severity::Block, label, m.cliche_opener.clone());
             }
             if *kind == "hook" && text.contains('?') {
@@ -457,13 +461,15 @@ impl Lint {
             .iter()
             .map(|s| s.split_whitespace().count())
             .collect();
+        // Turkish and Russian say in two words what takes four in English.
+        let short = if self.foreign {
+            2
+        } else {
+            th.staccato_max_words
+        };
         let (mut run, mut best) = (0, 0);
         for n in &lengths {
-            run = if *n <= th.staccato_max_words {
-                run + 1
-            } else {
-                0
-            };
+            run = if *n <= short { run + 1 } else { 0 };
             best = best.max(run);
         }
         if best >= th.staccato_run {
@@ -474,7 +480,10 @@ impl Lint {
             );
         }
         let words = narration.split_whitespace().count();
-        if words >= th.contractions_min_words && !has(&self.contraction, &narration) {
+        if !self.foreign
+            && words >= th.contractions_min_words
+            && !has(&self.contraction, &narration)
+        {
             add(Severity::Warn, "narration", m.no_contractions.clone());
         }
         if lengths.len() >= th.rhythm_min_sentences {

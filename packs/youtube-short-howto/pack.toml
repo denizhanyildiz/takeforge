@@ -1,6 +1,6 @@
 id = "youtube-short-howto"
 name = "YouTube Short — How to"
-version = "0.6.6"
+version = "0.6.7"
 description = "Vertical (9:16) how-to Shorts: verified steps, Kokoro narration, one generated clip per scene."
 language = "en"
 scenario_schema = "scenario.schema.json"
@@ -12,6 +12,8 @@ veo_lint = "veo_lint.toml"
 casting = "casting.toml"
 expand = "expand.toml"
 looks = "looks.toml"
+languages = "languages.toml"
+language_rules = "rules/language.md"
 
 # Each prompt is these rule files, in order, joined by a blank line. Static text first so
 # providers can cache it as a prefix (ARCHITECTURE §6).
