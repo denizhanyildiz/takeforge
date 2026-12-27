@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00175** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00177** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 **Resume here (2026-12-27):** M1, M2, M3, M5 (free parts) and M6 are done; M4 was removed (ADR-0013). v0.1.4 (TF-00172) is published on the user's OK. `main` was moved to the newest `release` on the user's wish (2026-12-27), so it is ahead of the tag by documents and the licence only. New in it: TF-00165–00171 (hear voices, finish signal, several clips at once, Save a copy, ask before quitting, To publish filter, editable upload text, and two fixes for lost files). The next version needs the user's OK again. Open, needs the user: the first in-app update (0.1.3 → 0.1.4); Google sign-in and a clip download in the Gemini window; live runs of the Codex CLI route (not installed here). Only open feature item: TF-00093 (local video models, user undecided); TF-00074 (live API-key checks) is parked. Known limit: narration stops the worker when the media tools' path is too long for espeak (about 160 characters for `espeak-ng-data`; on a Mac a home folder path of about 40 characters or more).
