@@ -13,10 +13,10 @@ import ts from "typescript";
 
 const APP = path.resolve(import.meta.dirname, "..");
 const ROOT = path.resolve(APP, "../..");
-const TEXT_PROPS = /^(aria-label|placeholder|title|alt|label|description|note|subtitle|emptyText|text)$/;
+const TEXT_PROPS = /^(aria-label|placeholder|title|alt|label|description|note|subtitle|aria-valuetext|emptyText|text)$/;
 /** Links, names in code, class lists, and what is only said to a model. */
 const NOT_SHOWN =
-  /^(https?:|@keyframes|\/|[a-z0-9_.:-]+$)|\S\[|^[a-z]+-\S+ .*-|\b(truncate|min-w-0|motion-reduce)\b|^\{\}(px| (to|of) \{\}$|, \{\} to)|^You (are|cannot|can work in the app)|^Fix the spelling, p|^Rewrite the text|^Exact JSON|Reply with (exactly|the resulting)/;
+  /\\n|^(https?:|@keyframes|\/|[a-z0-9_.:-]+$)|\S\[|^[a-z]+-\S+ .*-|\b(truncate|min-w-0|motion-reduce)\b|^\{\}(px| (to|of) \{\}$|, \{\} to)|^You (are|cannot|can work in the app)|^Fix the spelling, p|^Rewrite the text|^Exact JSON|Reply with (exactly|the resulting)/;
 const MAX_VARIANTS = 24;
 const keys = new Set();
 
@@ -97,11 +97,15 @@ for (const file of files(path.join(APP, "src"), /\.tsx?$/)) {
 
 /** Sentences of the core and the worker: a capital first, a space, and an end like a sentence. */
 const sentence = (text) => {
-  if (/^[A-Z“{][^\n]* [^\n]*[.!?…:}]$/.test(text) && !/[<>=]|::|^\{\}[^a-z]*$/.test(text)) add(text.replace(/\{[^{}]*\}/g, "{}"));
+  if (/^[A-Z“{][^\n]* [^\n]*[.!?…:})]$/.test(text) && !/[<>=]|::|^\{\}[^a-z]*$/.test(text)) add(text.replace(/\{[^{}]*\}/g, "{}"));
 };
 for (const file of files(path.join(ROOT, "apps/desktop/src-tauri/src"), /\.rs$/).concat(...["core", "packs", "providers", "store"].map((c) => files(path.join(ROOT, "crates", c, "src"), /\.rs$/)))) {
   const code = fs.readFileSync(file, "utf8").split("#[cfg(test)]")[0].replace(/^\s*\/\/.*$/gm, "");
   for (const [, text] of code.matchAll(/"((?:[^"\\]|\\[\s\S])*)"/g)) sentence(text.replace(/\\\n\s*/g, "").replace(/\\"/g, '"'));
+  // Names and progress lines, which do not end like a sentence.
+  for (const [, text] of code.matchAll(/\b(?:title|label)"?: "([^"]+)"/g)) add(text);
+  if (/(media_env|cli|models)\.rs$/.test(file))
+    for (const [, text] of code.matchAll(/"([A-Z][a-z]+,?(?: [^"\\{}=<>]*)?)"/g)) if (/ |^Fastest$/.test(text) && !/^(Opus|Sonnet|Haiku) [\d.]+$|^Logged in/.test(text)) add(text);
 }
 for (const file of files(path.join(ROOT, "workers/media/takeforge_worker"), /(shorts_bridge|claude_scene|carousel|language|tts|style)\.py$/)) {
   const code = fs.readFileSync(file, "utf8").replace(/"""[\s\S]*?"""/g, "").replace(/^\s*(#|log\().*$/gm, "");
@@ -112,6 +116,10 @@ for (const file of files(path.join(ROOT, "workers/media/takeforge_worker"), /(sh
 const PACK = path.join(ROOT, "packs/youtube-short-howto");
 for (const file of ["looks.toml", "languages.toml"])
   for (const [, name] of fs.readFileSync(path.join(PACK, file), "utf8").matchAll(/^name = "(.*)"$/gm)) add(name);
+// Single words of badges, categories and fields, the names Claude Code gives its meters, and labels
+// the components bring along.
+"Unknown|Text|Outline|block|warn|ok|video|input|output|narration|{} (failed)|(keep as written)|(no narration)|Cancelled.|Current session|Current week (all models)|Message|Send|Person|Hands|Animal|Produce|Food|Vessel|Tool|Appliance|Object"
+  .split("|").forEach((label) => keys.add(label));
 ["Hook", "Step {}", "Outro", "{}/{} clips", ...["", ", completed", ", in progress", ", not started"].map((s) => `step {} of {}${s}`)].forEach((label) => keys.add(label));
 
 const LANGUAGES = path.join(APP, "src/i18n");

@@ -9,6 +9,7 @@
  * (AGENTS.md rule 2). The published mark is a small file in the job folder (`published.json`)
  * written by the worker, which also checks that a link is a YouTube one.
  */
+import { dateLocale } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CopyIcon, ExternalLinkIcon, FolderOpenIcon, GalleryHorizontalIcon, PencilIcon, UndoIcon, UploadIcon } from "lucide-react";
 import { Badge } from "@/components/panelui/badge";
@@ -322,7 +323,7 @@ export function Upload({ job, version, onChanged }: Props) {
           <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
             <CheckIcon className="size-4 text-success" />
             <span className="min-w-0 flex-1">
-              Marked published on {new Date(data.published.at).toLocaleDateString()}
+              Marked published on {new Date(data.published.at).toLocaleDateString(dateLocale())}
               {data.published.url && (
                 <span className="block truncate text-muted-foreground">{data.published.url}</span>
               )}

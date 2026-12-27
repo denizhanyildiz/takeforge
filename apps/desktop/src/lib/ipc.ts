@@ -5,6 +5,7 @@
  * the Rust core (AGENTS.md map). Keep one function per Rust `#[tauri::command]`, with matching
  * types. Rejected promises carry a plain-language message that can be shown as-is.
  */
+import { keepText } from "@/i18n";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 
 /** Mirrors `AppInfo` in `src-tauri/src/commands.rs`. */
@@ -194,7 +195,11 @@ export const openPrivacySettings = () => invoke<void>("open_privacy_settings");
 export const IS_MAC = navigator.userAgent.includes("Mac");
 
 /** Jobs in the pipeline's output folder, newest first. Never starts the worker. */
-export const listJobs = () => invoke<JobsList>("list_jobs");
+export const listJobs = async () => {
+  const list = await invoke<JobsList>("list_jobs");
+  keepText(...list.jobs.map((job) => job.title));
+  return list;
+};
 /** Show a job in Finder / Explorer, with its video selected when it has one. */
 export const revealJob = (job: string) => invoke<void>("reveal_job", { job });
 /** Copy the finished video to `target`, chosen in a save dialog (`lib/saveCopy`). */
@@ -243,8 +248,11 @@ export interface TopicIdea {
 }
 
 /** Ask the writer's model for topics that fit the channel, not made yet and not in `shown`. */
-export const topicIdeas = (about: string, shown: string[]) =>
-  invoke<TopicIdea[]>("topic_ideas", { about, shown });
+export const topicIdeas = async (about: string, shown: string[]) => {
+  const ideas = await invoke<TopicIdea[]>("topic_ideas", { about, shown });
+  keepText(...ideas.flatMap((idea) => [idea.topic, idea.why]));
+  return ideas;
+};
 
 /** One AI-slop finding (`severity` is "block" or a warning level). */
 export interface SlopFinding {

@@ -311,7 +311,7 @@ function Listen({ data, src }: { data: Narration; src: string }) {
                 <Frame.Title>
                   {s.index} · {s.label}
                 </Frame.Title>
-                <Frame.Description>{s.narration}</Frame.Description>
+                <Frame.Description><span translate="no">{s.narration}</span></Frame.Description>
               </Frame.Content>
               <Frame.Actions>
                 <span className="font-mono text-xs text-muted-foreground">{secs(lengths[i] ?? 0)}</span>

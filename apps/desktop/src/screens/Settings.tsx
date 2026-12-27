@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { AlertTriangleIcon, CheckIcon, RefreshCwIcon } from "lucide-react";
+import { AlertDialog } from "@/components/panelui/alert-dialog";
 import { Button } from "@/components/panelui/button";
 import { Frame } from "@/components/panelui/frame";
 import { Spinner } from "@/components/panelui/spinner";
@@ -46,29 +47,44 @@ interface Props {
   onPathsChanged: () => void;
 }
 
-/** The language of the app's own texts. Changing it draws the window again, so not during a long job. */
+/** The language of the app's own texts. Changing it draws the window again: not during a long job,
+ *  and asked first, because an answer being written and unsaved text are lost. */
 function AppLanguage() {
   const busy = useHeavyRun() !== null;
+  const [next, setNext] = useState<string | null>(null);
+  const name = (id: string) => <span translate="no">{APP_LANGUAGES.find(([known]) => known === id)?.[1]}</span>;
   return (
     <div className="mt-auto flex flex-col gap-1 px-2 pt-4">
       <span className="text-xs text-muted-foreground">Language of the app</span>
       <Select
-        items={APP_LANGUAGES.map(([value, label]) => ({ value, label }))}
         value={appLanguage()}
         disabled={busy}
-        onValueChange={(v) => v !== null && v !== appLanguage() && setAppLanguage(String(v))}
+        onValueChange={(v) => v !== null && v !== appLanguage() && setNext(String(v))}
       >
         <Select.Trigger aria-label="Language of the app">
-          <Select.Value />
+          <Select.Value>{(id) => name(String(id))}</Select.Value>
         </Select.Trigger>
         <Select.Content>
-          {APP_LANGUAGES.map(([id, name]) => (
+          {APP_LANGUAGES.map(([id]) => (
             <Select.Item key={id} value={id}>
-              {name}
+              {name(id)}
             </Select.Item>
           ))}
         </Select.Content>
       </Select>
+      <AlertDialog open={next !== null} onOpenChange={(open) => !open && setNext(null)}>
+        <AlertDialog.Content tone="warning">
+          <AlertDialog.Title>Change the language now?</AlertDialog.Title>
+          <AlertDialog.Description>
+            Takeforge draws its window again. An answer or a scenario being written and changes you did not save are
+            lost. Your videos stay as they are.
+          </AlertDialog.Description>
+          <AlertDialog.Footer>
+            <AlertDialog.Cancel />
+            <AlertDialog.Action onClick={() => setAppLanguage(next ?? appLanguage())}>Change language</AlertDialog.Action>
+          </AlertDialog.Footer>
+        </AlertDialog.Content>
+      </AlertDialog>
     </div>
   );
 }

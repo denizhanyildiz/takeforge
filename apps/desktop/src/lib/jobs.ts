@@ -3,6 +3,7 @@
  * badge colours, where each step sits in the stage's progress bar, and the date in a folder name.
  * Pure functions only; the job data itself comes from `listJobs` in `lib/ipc`.
  */
+import { dateLocale } from "@/i18n";
 import type { JobStep } from "@/lib/ipc";
 
 export type StepVariant = "secondary" | "warning" | "info" | "success";
@@ -45,5 +46,5 @@ export function jobDate(id: string): string {
   const [y, mo, d, h, mi] = m.slice(1).map(Number) as [number, number, number, number, number];
   const date = new Date(y, mo - 1, d, h, mi);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return date.toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short" });
 }

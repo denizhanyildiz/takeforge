@@ -7,7 +7,7 @@ import { t, translating } from "./index";
 
 export { Fragment };
 
-const TEXT_PROPS = ["aria-label", "placeholder", "title", "alt", "label", "description", "note", "subtitle"];
+const TEXT_PROPS = ["aria-label", "placeholder", "title", "alt", "label", "description", "note", "subtitle", "aria-valuetext"];
 
 type Props = Record<string, unknown>;
 const isText = (v: unknown) => typeof v === "string" || typeof v === "number";

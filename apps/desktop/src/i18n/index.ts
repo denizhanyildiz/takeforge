@@ -10,6 +10,8 @@
  */
 import { translator } from "./match";
 
+export { keepText } from "./match";
+
 export const APP_LANGUAGES: [string, string][] = [
   ["en", "English"],
   ["tr", "Türkçe"],
@@ -28,6 +30,9 @@ export function appLanguage(): string {
   const want = localStorage.getItem(KEY) ?? navigator.language.slice(0, 2);
   return APP_LANGUAGES.some(([id]) => id === want) ? want : "en";
 }
+
+/** For dates and numbers: the chosen language; the computer's own way while the app is in English. */
+export const dateLocale = () => (appLanguage() === "en" ? undefined : appLanguage());
 
 /** Keep the choice and draw the whole window again in it. */
 export function setAppLanguage(id: string) {
