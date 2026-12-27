@@ -8,6 +8,7 @@ import re
 
 from .config import CFG, H, W
 from .console import log
+from .language import font_name, job_language, upper
 
 WORDS_FILE = "words.json"  # [[start_s, end_s, word], ...] over the whole narration.wav
 SRT_FILE = "captions.srt"
@@ -114,7 +115,8 @@ def make_subs(job, lines, durations):
         chunks.append(cur)
 
     a = CFG.get("subtitles", {})
-    font = a.get("font", "Poppins")
+    lang = job_language(job)
+    font = font_name(lang, a.get("font", "Poppins"))
     fill = ass_color(a.get("fill_color", "#FFF8F0"))  # PrimaryColour (normal word)
     outline_c = ass_color(a.get("outline_color", "#3E2723"))  # OutlineColour
     accent = ass_color(a.get("highlight_color", "#E85D04"))  # the word being spoken
@@ -145,7 +147,7 @@ def make_subs(job, lines, durations):
 
     def clean(s):
         # Braces and backslashes are ASS commands, never text.
-        return re.sub(r"[.,!?;:]+$", "", re.sub(r"[{}\\]", "", s)).upper()
+        return upper(re.sub(r"[.,!?;:]+$", "", re.sub(r"[{}\\]", "", s)), lang)
 
     pop = r"{\fscx85\fscy85\t(0,90,\fscx100\fscy100)}"
     for i, c in enumerate(chunks):

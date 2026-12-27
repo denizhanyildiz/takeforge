@@ -111,14 +111,16 @@ def cliche_opener(text):
 
 def sanitize_hype(data):
     """Strip banned hype from the scenario (title, description, scenes, outro, hashtags)."""
-    data["title"] = _clean(data.get("title"))
-    data["description"] = _clean(data.get("description"))
+    # The word lists are English; in another language they would cut good words out.
+    clean = _clean if not data.get("language") else lambda text: text
+    data["title"] = clean(data.get("title"))
+    data["description"] = clean(data.get("description"))
     data["title_hashtags"] = _clean_hashtag_list(data.get("title_hashtags"))
     data["hashtags"] = _clean_hashtag_list(data.get("hashtags"), required=["#shorts", "#howto"])
     for s in data.get("scenes", []):
-        s["narration"] = _clean(s.get("narration"))
+        s["narration"] = clean(s.get("narration"))
     if data.get("outro"):
-        data["outro"]["narration"] = _clean(data["outro"].get("narration"))
+        data["outro"]["narration"] = clean(data["outro"].get("narration"))
     return data
 
 
@@ -231,8 +233,9 @@ def slop_findings(data):
     """All AI-slop findings for a scenario: list of (severity, where, message)."""
     found = []
     texts = _texts(data)
+    english = not data.get("language")
     for label, kind, text in texts:
-        for p, rx in _PHRASE_RE:
+        for p, rx in _PHRASE_RE if english else ():
             if p["where"] == "outro" and kind != "outro":
                 continue
             if p["where"] == "hook" and kind != "hook":
@@ -242,7 +245,7 @@ def slop_findings(data):
                 found.append((p["severity"], label, f'"{m.group(0).strip()}" - {p["why"]}'))
         if _EMOJI.search(text):
             found.append(("block", label, "emoji - reads as auto-generated"))
-        if cliche_opener(text) and kind == "hook":
+        if english and cliche_opener(text) and kind == "hook":
             found.append(
                 (
                     "block",
@@ -265,9 +268,11 @@ def slop_findings(data):
     sents = _sentences(narration)
     lengths = [len(s.split()) for s in sents]
     # staccato: 3+ very short sentences in a row ("Soak it. Flip it. Done.")
+    # Turkish and Russian say in two words what takes four in English.
+    short = 4 if english else 2
     run = best = 0
     for n in lengths:
-        run = run + 1 if n <= 4 else 0
+        run = run + 1 if n <= short else 0
         best = max(best, run)
     if best >= 3:
         found.append(
@@ -278,7 +283,7 @@ def slop_findings(data):
                 '"Do X. Do Y. Done." staccato is the #1 AI-narrator tell; merge some',
             )
         )
-    if len(narration.split()) >= 40 and not _CONTRACTION.search(narration):
+    if english and len(narration.split()) >= 40 and not _CONTRACTION.search(narration):
         found.append(
             (
                 "warn",

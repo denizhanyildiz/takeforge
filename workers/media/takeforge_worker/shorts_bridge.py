@@ -785,7 +785,9 @@ class ShortsBridge:
         with _plain_disk_error():
             new.mkdir()
         try:
-            durations = self._run_stage(job, "narration", self._record, voice, scenes, new)
+            durations = self._run_stage(
+                job, "narration", self._record, voice, scenes, new, data.get("language") or {}
+            )
         except BaseException:
             shutil.rmtree(new, ignore_errors=True)
             raise
@@ -804,7 +806,9 @@ class ShortsBridge:
         (job / self._module("config").VEO_DIR).mkdir(exist_ok=True)
         return self.narration({"job": str(job), "voice": voice})
 
-    def _record(self, voice: str, scenes: list[Any], folder: Path) -> list[float]:
+    def _record(
+        self, voice: str, scenes: list[Any], folder: Path, lang: dict[str, str] | None = None
+    ) -> list[float]:
         """Read the scenes aloud into ``folder``. ``voice`` (chosen in Settings → Models) wins over
         the legacy settings.json for this call; "" keeps the legacy one."""
         cfg = getattr(self._module("config"), "CFG", None)
@@ -812,7 +816,9 @@ class ShortsBridge:
         if voice and isinstance(cfg, dict):
             cfg["voice"] = voice
         try:
-            return self._module("tts").make_voice(scenes, folder)
+            return self._module("tts").make_voice(scenes, folder, lang)
+        except self._module("language").VoiceError as exc:
+            raise BridgeError(str(exc)) from exc
         except OSError as exc:  # also what the voice download raises
             raise BridgeError(
                 "The voice could not be recorded. A voice is fetched from the internet the first "
@@ -858,9 +864,13 @@ class ShortsBridge:
         lines = narration_lines(data)[:-1]
         cfg = getattr(self._module("config"), "CFG", {}) or {}
         audio, timing = job / "narration.wav", job / "timing.json"
+        voice = self._voice(params) or cfg.get("voice") or ""
+        language = self._module("language")
+        if language.job_language(job):
+            voice = language.narrator(voice)
         result: dict[str, Any] = {
             "job": str(job),
-            "voice": self._voice(params) or cfg.get("voice") or "",
+            "voice": voice,
             "ready": False,
             "stale": False,
             "audio": None,
@@ -1134,12 +1144,15 @@ class ShortsBridge:
         """Draw the scenario as carousel slides into ``<job>/carousel/slide-NN.png`` (TF-00114),
         replacing slides made before; returns the upload view with the new slides."""
         job = self._job(params)
+        language = self._module("language")
+        lang = language.job_language(job)
         try:
-            pages = carousel.slides(self._read_scenario_file(job))
+            pages = carousel.slides(self._read_scenario_file(job), lang)
         except carousel.CarouselError as exc:
             raise BridgeError(str(exc)) from exc
         config = self._module("config")
-        font = Path(getattr(config, "FONTS", self.root / "fonts")) / "Poppins-Bold.ttf"
+        usual = Path(getattr(config, "FONTS", self.root / "fonts")) / "Poppins-Bold.ttf"
+        font = usual.with_name(f"{language.font_name(lang, 'Poppins')}-Bold.ttf")
         if not font.is_file():
             raise BridgeError("The Poppins font is missing from the engine folder's fonts folder.")
         out_dir = job / CAROUSEL_DIR
@@ -1596,7 +1609,9 @@ class ShortsBridge:
                     speed=scene.get("clip_speed") or 1.0,
                 )
                 if i == len(scenes):
-                    render.cta_banner(out)  # "LIKE & SUBSCRIBE" on the outro
+                    render.cta_banner(
+                        out, data.get("language") or {}
+                    )  # "LIKE & SUBSCRIBE" on the outro
                 parts.append(out)
             current = "join"
             self._progress(job, current)

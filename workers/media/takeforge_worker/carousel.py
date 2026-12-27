@@ -27,7 +27,7 @@ class CarouselError(ValueError):
     """The slides cannot be made; the message says why in plain words."""
 
 
-def slides(data: dict[str, Any]) -> list[dict[str, str]]:
+def slides(data: dict[str, Any], lang: dict[str, str]) -> list[dict[str, str]]:
     """The slides, in order: a cover (title and hook), one per verified step, the tip."""
     steps = (data.get("verified_steps") or {}).get("steps") or []
     steps = [s.strip() for s in steps if isinstance(s, str) and s.strip()][:MAX_STEPS]
@@ -39,16 +39,23 @@ def slides(data: dict[str, Any]) -> list[dict[str, str]]:
         {
             "kicker": "",
             "text": title,
-            "foot": " · ".join(str(h) for h in hook if str(h).strip()) or "Swipe for the steps",
+            "foot": " · ".join(str(h) for h in hook if str(h).strip())
+            or lang.get("swipe")
+            or "Swipe for the steps",
         }
     ]
+    step = lang.get("step") or "STEP {i} OF {n}"
     out += [
-        {"kicker": f"STEP {i} OF {len(steps)}", "text": s, "foot": ""}
+        {
+            "kicker": step.replace("{i}", str(i)).replace("{n}", str(len(steps))),
+            "text": s,
+            "foot": "",
+        }
         for i, s in enumerate(steps, 1)
     ]
     tip = (data.get("verified_steps") or {}).get("tip")
     if isinstance(tip, str) and tip.strip():
-        out.append({"kicker": "TIP", "text": tip.strip(), "foot": ""})
+        out.append({"kicker": lang.get("tip") or "TIP", "text": tip.strip(), "foot": ""})
     return out
 
 

@@ -9,5 +9,8 @@ export const VOICES = [
   { value: "bm_george", label: "George (British man)" },
 ];
 
+/** The narrators of videos in other languages (Supertonic 3); the worker picks one by the voice above. */
+const FOREIGN: Record<string, string> = { F1: "Supertonic (woman)", M1: "Supertonic (man)" };
+
 /** The voice's name as shown to the user; an unlisted one keeps its own id. */
-export const voiceName = (id: string) => VOICES.find((v) => v.value === id)?.label ?? id;
+export const voiceName = (id: string) => VOICES.find((v) => v.value === id)?.label ?? FOREIGN[id] ?? id;

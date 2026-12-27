@@ -11,7 +11,7 @@
 use std::path::{Path, PathBuf};
 
 use regex::Regex;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
@@ -73,6 +73,8 @@ struct Manifest {
     casting: String,
     expand: String,
     looks: String,
+    languages: String,
+    language_rules: String,
     prompts: Prompts,
     limits: Limits,
     scenario: ScenarioRules,
@@ -116,6 +118,40 @@ struct Looks {
     look: Vec<Look>,
 }
 
+/// A language a video can be made in (`languages.toml`). English has only `id` and `name`.
+/// The app copies the whole record into the video's folder, where the worker reads it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Language {
+    /// ISO 639-1 code; also what the voice is asked for.
+    pub id: String,
+    /// English name, shown to the user and to the writer.
+    pub name: String,
+    /// How many words of narration fit the usual length, e.g. `65-90`.
+    pub words: String,
+    /// Regex that finds a call to subscribe.
+    pub subscribe: String,
+    /// The outro line when the scenario has none.
+    pub outro: String,
+    /// The line drawn over the outro clip.
+    pub banner: String,
+    /// Font family when the usual one lacks the letters; empty = the usual one.
+    pub font: String,
+    /// The last line of the upload text: the voice is made by AI.
+    pub ai_note: String,
+    /// Carousel label of a step, with `{i}` and `{n}`.
+    pub step: String,
+    /// Carousel label of the tip.
+    pub tip: String,
+    /// Carousel cover line.
+    pub swipe: String,
+}
+
+#[derive(Deserialize)]
+struct Languages {
+    language: Vec<Language>,
+}
+
 #[derive(Deserialize)]
 struct ScenarioRules {
     pub(crate) min_scenes: usize,
@@ -147,6 +183,9 @@ pub struct Pack {
     pub expand: Expander,
     /// Visual styles a video can have; the first is the usual one.
     pub looks: Vec<Look>,
+    /// Languages a video can be made in; the first is the pack's own.
+    pub languages: Vec<Language>,
+    language_rules: String,
     scenario_prompt: String,
     review_prompt: String,
     verify_prompt: String,
@@ -188,6 +227,8 @@ impl Pack {
         let casting = Casting::from_toml(&read(&m.casting)?)?;
         let expand = Expander::from_toml(&read(&m.expand)?)?;
         let looks = toml::from_str::<Looks>(&read(&m.looks)?)?.look;
+        let languages = toml::from_str::<Languages>(&read(&m.languages)?)?.language;
+        let language_rules = read(&m.language_rules)?;
         let mut join = |files: &[String]| -> Result<String, PackError> {
             let parts = files
                 .iter()
@@ -213,6 +254,8 @@ impl Pack {
             casting,
             expand,
             looks,
+            languages,
+            language_rules,
             scenario_prompt,
             review_prompt,
             verify_prompt,
@@ -223,6 +266,29 @@ impl Pack {
             cta,
             fingerprint: hash.finalize().iter().map(|b| format!("{b:02x}")).collect(),
         })
+    }
+
+    /// Use the pack for a video in language `id`: the writer and the reviewer are told, a scene may
+    /// not ask to subscribe in that language, and the lint leaves its English word lists out.
+    /// The pack's own language and an unknown id change nothing.
+    pub fn speak(&mut self, id: &str) -> Result<(), PackError> {
+        let Some(l) = self.languages.iter().skip(1).find(|l| l.id == id) else {
+            return Ok(());
+        };
+        let rules = self
+            .language_rules
+            .trim()
+            .replace("{name}", &l.name)
+            .replace("{words}", &l.words);
+        self.cta = Regex::new(&format!("(?i){}", l.subscribe))?;
+        for prompt in [&mut self.scenario_prompt, &mut self.review_prompt] {
+            prompt.push_str("\n\n");
+            prompt.push_str(&rules);
+        }
+        self.lint.foreign = true;
+        // A cached answer in one language is never reused for another.
+        self.fingerprint = format!("{id}-{}", self.fingerprint);
+        Ok(())
     }
 
     /// The rules the writer follows for a scenario (the legacy `SCENARIO_GUIDE`).
@@ -351,7 +417,49 @@ mod tests {
             .unwrap()
     }
 
-    /// Texts produced by running the legacy `shorts.prompts` (tests/golden/*).
+    #[test]
+    fn a_language_tells_the_writer_and_moves_the_checks_to_that_language() {
+        let ids: Vec<_> = real_pack().languages.into_iter().map(|l| l.id).collect();
+        assert_eq!(ids, ["en", "tr", "es", "fr", "ru"]);
+        let english = real_pack().cache_version();
+        for id in &ids[1..] {
+            let mut p = real_pack();
+            p.speak(id).unwrap();
+            let l = p.languages.iter().find(|l| &l.id == id).unwrap().clone();
+            assert!(p.scenario_prompt().contains(&format!("video: {}.", l.name)));
+            assert!(p.scenario_prompt().contains(&l.words) && !l.words.is_empty());
+            assert!(!p.scenario_prompt().contains("{name}"));
+            assert!(p.review_prompt().contains(&l.name));
+            assert_ne!(p.cache_version(), english);
+            // The outro asks to subscribe, so the same words are refused in a scene.
+            assert!(p.cta.is_match(&l.outro) && !l.ai_note.is_empty());
+            assert!(!l.banner.contains(['\'', ':', '%']));
+        }
+        let mut p = real_pack();
+        p.speak("en").unwrap();
+        p.speak("../x").unwrap();
+        assert_eq!(p.cache_version(), english);
+    }
+
+    #[test]
+    fn the_english_word_lists_leave_other_languages_alone() {
+        let mut p = real_pack();
+        p.speak("fr").unwrap();
+        let line = "Le secret : une pâte froide, voilà !";
+        let mut data = json!({"title": line, "description": "", "hashtags": [], "title_hashtags": [],
+            "scenes": [{"narration": line}], "outro": {"narration": line}});
+        p.lint.sanitize_hype(&mut data);
+        assert_eq!(data["scenes"][0]["narration"], line);
+        assert_eq!(data["hashtags"], json!(["#shorts", "#howto"]));
+        assert!(
+            p.lint
+                .slop_findings(&data)
+                .iter()
+                .all(|f| f.place == "text"),
+            "only the !!!"
+        );
+    }
+
     #[test]
     fn only_the_first_look_is_the_channels_own_and_ids_are_unique() {
         let looks = real_pack().looks;
@@ -361,6 +469,7 @@ mod tests {
         assert_eq!(ids.len(), looks.len());
     }
 
+    /// Texts produced by running the legacy `shorts.prompts` (tests/golden/*).
     #[test]
     fn the_handoff_prompt_has_the_rules_topic_shape_and_json_only() {
         let p = real_pack().handoff_prompt("How to descale a kettle");
@@ -402,7 +511,7 @@ mod tests {
         let after = Pack::load(&tmp).unwrap().cache_version();
         std::fs::remove_dir_all(&tmp).unwrap();
         assert_ne!(before, after);
-        assert!(before.starts_with("youtube-short-howto@0.6.6:"));
+        assert!(before.starts_with("youtube-short-howto@0.6.7:"));
     }
 
     fn walk(dir: &Path) -> Vec<PathBuf> {

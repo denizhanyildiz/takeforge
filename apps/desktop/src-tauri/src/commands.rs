@@ -93,13 +93,18 @@ pub async fn create_job(
     state: State<'_, AppState>,
     topic: String,
     look: Option<String>,
+    language: Option<String>,
 ) -> Result<Value, String> {
     let root = pipeline_root(&state).await?;
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M").to_string();
     let job = tauri::async_runtime::spawn_blocking(move || {
         let job = jobs::create_job(&root, &topic, false, &stamp)?;
+        let pack = crate::looks::load_pack()?;
         if let Some(look) = look {
-            crate::looks::save(&crate::looks::pack_looks()?, &job, &look)?;
+            crate::looks::save_look(&pack, &job, &look)?;
+        }
+        if let Some(language) = language {
+            crate::looks::save_language(&pack, &job, &language)?;
         }
         Ok::<_, String>(job)
     })
@@ -146,8 +151,7 @@ fn handoff(job: &Path) -> Result<Value, String> {
             job.display()
         ));
     }
-    let pack = takeforge_packs::Pack::load(&crate::models::pack_dir())
-        .map_err(|e| format!("The pack could not be loaded: {e}"))?;
+    let pack = crate::looks::pack_for(job)?;
     Ok(json!({ "job": job, "topic": topic, "prompt": pack.handoff_prompt(&topic) }))
 }
 
@@ -160,14 +164,17 @@ pub async fn save_scenario(
     scenario: String,
 ) -> Result<Value, String> {
     let root = pipeline_root(&state).await?;
-    run_with_pack(move |pack| jobs::save_scenario(pack, &root, &job, &scenario)).await
+    run_with_pack(job, move |pack, job| {
+        jobs::save_scenario(pack, &root, job, &scenario)
+    })
+    .await
 }
 
 /// The scenario already saved for a job (`scenario` is null while there is only the template).
 #[tauri::command]
 pub async fn saved_scenario(state: State<'_, AppState>, job: PathBuf) -> Result<Value, String> {
     let root = pipeline_root(&state).await?;
-    run_with_pack(move |pack| jobs::saved_scenario(pack, &root, &job)).await
+    run_with_pack(job, move |pack, job| jobs::saved_scenario(pack, &root, job)).await
 }
 
 /// Put back the writer's text where the reviewer changed it (`jobs::drop_review_edit`).
@@ -180,18 +187,21 @@ pub async fn drop_review_edit(
     after: String,
 ) -> Result<Value, String> {
     let root = pipeline_root(&state).await?;
-    run_with_pack(move |pack| jobs::drop_review_edit(pack, &root, &job, &path, &before, &after))
-        .await
+    run_with_pack(job, move |pack, job| {
+        jobs::drop_review_edit(pack, &root, job, &path, &before, &after)
+    })
+    .await
 }
 
-/// Load the pack and run `work` on a blocking thread (disk reads and writes, regex work).
+/// Load the pack in the language of `job` and run `work` on a blocking thread (disk reads and
+/// writes, regex work).
 async fn run_with_pack<T: Send + 'static>(
-    work: impl FnOnce(&takeforge_packs::Pack) -> Result<T, String> + Send + 'static,
+    job: PathBuf,
+    work: impl FnOnce(&takeforge_packs::Pack, &Path) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let pack = takeforge_packs::Pack::load(&crate::models::pack_dir())
-            .map_err(|e| format!("The pack could not be loaded: {e}"))?;
-        work(&pack)
+        let pack = crate::looks::pack_for(&job)?;
+        work(&pack, &job)
     })
     .await
     .map_err(|e| format!("The task failed: {e}"))?
@@ -205,9 +215,9 @@ pub async fn check_job(
     job: PathBuf,
 ) -> Result<Value, String> {
     let root = pipeline_root(&state).await?;
-    run_with_pack(move |pack| {
+    run_with_pack(job, move |pack, job| {
         let hands = crate::models::channel_hands(&app, pack)?;
-        jobs::check_job(pack, &root, &job, &hands)
+        jobs::check_job(pack, &root, job, &hands)
     })
     .await
 }
@@ -220,9 +230,9 @@ pub async fn cast_entities(
     job: PathBuf,
 ) -> Result<Value, String> {
     let root = pipeline_root(&state).await?;
-    run_with_pack(move |pack| {
+    run_with_pack(job, move |pack, job| {
         let hands = crate::models::channel_hands(&app, pack)?;
-        jobs::cast_entities(pack, &root, &job, &hands)
+        jobs::cast_entities(pack, &root, job, &hands)
     })
     .await
 }
@@ -237,10 +247,10 @@ pub async fn save_cast(
 ) -> Result<Value, String> {
     let root = pipeline_root(&state).await?;
     let answers = json!(answers);
-    run_with_pack(move |pack| {
+    run_with_pack(job, move |pack, job| {
         let hands = crate::models::channel_hands(&app, pack)?;
         let set = crate::models::channel_set(&app)?;
-        jobs::save_cast(pack, &root, &job, &hands, &set, &answers)
+        jobs::save_cast(pack, &root, job, &hands, &set, &answers)
     })
     .await
 }

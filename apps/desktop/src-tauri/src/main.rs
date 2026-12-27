@@ -138,6 +138,7 @@ fn main() {
             commands::create_job,
             looks::looks,
             looks::set_look,
+            looks::set_language,
             commands::scenario_prompt,
             commands::save_scenario,
             commands::saved_scenario,

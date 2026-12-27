@@ -8,6 +8,7 @@ import json
 import re
 
 from .console import warn
+from .language import job_language
 from .models import Scenario
 from .realism import lint_risks
 from .slop import cliche_opener, sanitize_hype, slop_findings  # noqa: F401 (re-exported)
@@ -81,11 +82,12 @@ def lint_scenario_prompts(data):
 
 
 # ---- Scenario loading / validation ----------------------------------------
-def validate_scenario(data):
+def validate_scenario(data, lang=None):
     """Validate the dict against the Scenario schema, clean hype, return a normalized dict.
     Raises ValueError on a validation error (the manager fixes it)."""
     scenario = Scenario.model_validate(data)
     out = scenario.model_dump()
+    out["language"] = lang or {}  # read by the slop checks, the outro and the upload text
     lint_scenario_prompts(out)
     out = sanitize_hype(out)
     for sev, where, msg in slop_findings(out):
@@ -96,4 +98,4 @@ def validate_scenario(data):
 def load_scenario(job):
     """Read and validate the scenario.json inside a job folder."""
     data = json.loads((job / "scenario.json").read_text(encoding="utf-8"))
-    return validate_scenario(data)
+    return validate_scenario(data, job_language(job))

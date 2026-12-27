@@ -6,6 +6,7 @@ import numpy as np
 from .config import CFG, FONTS, H, W
 from .console import log
 from .ffmpeg_utils import ffmpeg, filter_path
+from .language import font_name, upper
 
 TEXT_WIDTH = W - 120  # 60 px free on each side
 
@@ -70,7 +71,8 @@ def make_thumbnails(job, data, scene_clips):
     candidate (it carries the CTA banner) -> drop the last clip."""
     log("Generating thumbnails...")
     t = CFG.get("thumbnail", {})
-    font = FONTS / f"{t.get('font', 'Poppins')}-Bold.ttf"
+    lang = data.get("language") or {}
+    font = FONTS / f"{font_name(lang, t.get('font', 'Poppins'))}-Bold.ttf"
     ff = filter_path(font)
     fill = "0x" + t.get("fill_color", "#FFF8F0").lstrip("#")
     accent = "0x" + t.get("highlight_color", "#E85D04").lstrip("#")
@@ -84,10 +86,10 @@ def make_thumbnails(job, data, scene_clips):
     heroes = _pick_heroes(frames, 2)
 
     def esc(s):
-        return s.upper().replace("\\", "").replace(":", r"\:").replace("'", "’")
+        return upper(s, lang).replace("\\", "").replace(":", r"\:").replace("'", "’")
 
     def dt(text, size, color, x, y, width=TEXT_WIDTH):
-        size = _fit(font, text.upper(), size, width)
+        size = _fit(font, upper(text, lang), size, width)
         return (
             f"drawtext=expansion=none:fontfile={ff}:text='{esc(text)}':fontsize={size}:fontcolor={color}:"
             f"borderw={ob}:bordercolor={oc}:shadowcolor={oc}@0.4:shadowx=3:shadowy=4:x={x}:y={y}"
@@ -97,7 +99,7 @@ def make_thumbnails(job, data, scene_clips):
     words = (data.get("title") or "VIDEO").split()
     obj = words[-1] if words else "VIDEO"
     d, y = [], 135
-    for line in _title_lines(font, [w.upper() for w in words[:-1]], 64):
+    for line in _title_lines(font, [upper(w, lang) for w in words[:-1]], 64):
         d.append(
             f"drawtext=expansion=none:fontfile={ff}:text='{esc(line)}':"
             f"fontsize={_fit(font, line, 64)}:fontcolor={oc}:x=(w-tw)/2:y={y}"
@@ -113,7 +115,7 @@ def make_thumbnails(job, data, scene_clips):
         hook = hook.split()
     hook = [w for w in hook if w][:3] or [obj]
     d2 = [
-        f"drawtext=expansion=none:fontfile={ff}:text='{esc(obj)}':fontsize={_fit(font, obj.upper(), 56)}:fontcolor={oc}:x=70:y=80"
+        f"drawtext=expansion=none:fontfile={ff}:text='{esc(obj)}':fontsize={_fit(font, upper(obj, lang), 56)}:fontcolor={oc}:x=70:y=80"
     ]
     y = 150
     for i, w in enumerate(hook):

@@ -318,9 +318,17 @@ export const writeScenario = (job: string) => invoke<WrittenScenario>("write_sce
 export const writeStop = () => invoke<void>("write_stop");
 
 export const checkTopic = (topic: string) => invoke<TopicCheck>("check_topic", { topic });
-export const createJob = (topic: string, look?: string) => invoke<{ job: string }>("create_job", { topic, look });
-/** The visual styles (`[id, name]`, the first is the usual one) and the one `job` has. */
-export const getLooks = (job?: string) => invoke<{ looks: [string, string][]; chosen: string }>("looks", { job });
+export const createJob = (topic: string, look?: string, language?: string) =>
+  invoke<{ job: string }>("create_job", { topic, look, language });
+/** What a video can have: `[id, name]` lists (the first is the usual one) and what `job` has. */
+export interface VideoChoices {
+  looks: [string, string][];
+  chosen: string;
+  languages: [string, string][];
+  language: string;
+}
+export const getLooks = (job?: string) => invoke<VideoChoices>("looks", { job });
+export const setLanguage = (job: string, language: string) => invoke<void>("set_language", { job, language });
 export const setLook = (job: string, look: string) => invoke<void>("set_look", { job, look });
 export const scenarioPrompt = (job: string) =>
   invoke<{ job: string; topic: string; prompt: string }>("scenario_prompt", { job });

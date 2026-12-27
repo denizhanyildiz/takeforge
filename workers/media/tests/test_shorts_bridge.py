@@ -216,7 +216,7 @@ FAKE_LEGACY = {
         "    if os.environ.get('FAIL_AT') == 'fit':\n"
         "        raise RuntimeError('FFmpeg error:\\nInvalid data found when processing input')\n"
         "    out.write_text(f'{src.name}:{dur_s}')\n"
-        "def cta_banner(clip):\n"
+        "def cta_banner(clip, lang):\n"
         "    clip.write_text(clip.read_text() + '+cta')\n"
     ),
     "subtitles.py": (
@@ -260,7 +260,7 @@ FAKE_LEGACY = {
     # Writes a real 16-bit WAV (one tone burst per scene, 0.5 s each) like Kokoro would.
     "tts.py": (
         "import math, struct, wave\n"
-        "def make_voice(scenes, job):\n"
+        "def make_voice(scenes, job, lang=None):\n"
         "    rate, frames = 8000, b''\n"
         "    for i, _ in enumerate(scenes, 1):\n"
         "        frames += b''.join(struct.pack('<h', int(1000 * i * math.sin(n / 5)))\n"
@@ -283,6 +283,12 @@ FAKE_LEGACY = {
         "def veo_full_prompt(veo_prompt, seconds=None, index=None, total=None, hands=None,\n"
         "                    setting=None, bible=None):\n"
         "    return f'Clip {index} of {total}, {seconds} s: {veo_prompt or \"\"}'\n"
+    ),
+    # English only; the real one is tested in test_language.py.
+    "language.py": (
+        "class VoiceError(RuntimeError):\n    pass\n"
+        "def job_language(job):\n    return {}\n"
+        "def font_name(lang, usual):\n    return usual\n"
     ),
     # A small stand-in with the same public contract as the legacy casting module.
     "casting.py": (
@@ -576,7 +582,7 @@ def test_a_stopped_recording_leaves_all_of_the_old_voice_or_all_of_the_new(
     for name in VOICE_FILES:
         (job / name).write_text("old")
 
-    def make_voice(_scenes, folder):
+    def make_voice(_scenes, folder, _lang):
         (folder / "narration.wav").write_text("new")
         if step is None:
             raise Killed
@@ -1519,9 +1525,9 @@ def test_prepare_reads_with_the_voice_chosen_in_settings(fake_bridge):
     used: list[str] = []
     real = tts.make_voice
 
-    def spy(scenes, job_dir):
+    def spy(scenes, job_dir, lang):
         used.append(cfg["voice"])
-        return real(scenes, job_dir)
+        return real(scenes, job_dir, lang)
 
     tts.make_voice = spy
     result = bridge.prepare({"job": str(job), "voice": "am_michael"})
@@ -1537,9 +1543,9 @@ def test_a_voice_sample_is_recorded_once_per_voice_and_speed(fake_bridge):
     tts, cfg = bridge._module("tts"), bridge._module("config").CFG
     real, used = tts.make_voice, []
 
-    def spy(scenes, folder):
+    def spy(scenes, folder, lang):
         used.append(cfg["voice"])
-        return real(scenes, folder)
+        return real(scenes, folder, lang)
 
     tts.make_voice = spy
     first = bridge.voice_sample({"voice": "bf_emma"})
@@ -1630,6 +1636,9 @@ def test_carousel_replaces_slides_only_when_every_slide_drew(fake_bridge, monkey
         (Path(cwd) / args[-1]).write_bytes(b"new")
 
     modules = {
+        "language": types.SimpleNamespace(
+            job_language=lambda _job: {}, font_name=lambda _lang, usual: usual
+        ),
         "config": types.SimpleNamespace(FONTS=fonts),
         "ffmpeg_utils": types.SimpleNamespace(ffmpeg=ffmpeg),
     }
