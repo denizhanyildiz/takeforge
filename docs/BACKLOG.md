@@ -1,9 +1,9 @@
 # Backlog
 
-**Next free TF number: TF-00186** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00187** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
-**Resume here (2026-12-27):** M1, M2, M3, M5 (free parts) and M6 are done; M4 was removed (ADR-0013). v0.1.5 (TF-00175–00177: the crash while clips play, and scenarios the accuracy check refused) is published on the user's OK and `main` points at it. v0.1.6 (TF-00178–00185) is a draft; publishing it and moving `main` need the user's OK. Open, needs the user: Google sign-in and a clip download in the Gemini window; live runs of the Codex CLI route (not installed here). Only open feature item: TF-00093 (local video models, user undecided); TF-00074 (live API-key checks) is parked. Known limit: narration stops the worker when the media tools' path is too long for espeak (about 160 characters for `espeak-ng-data`; on a Mac a home folder path of about 40 characters or more).
+**Resume here (2026-12-27):** M1, M2, M3, M5 (free parts) and M6 are done; M4 was removed (ADR-0013). v0.1.5 (TF-00175–00177: the crash while clips play, and scenarios the accuracy check refused) is published on the user's OK and `main` points at it. v0.1.6 (TF-00178–00185) is published on the user's OK, `main` moved with it. Open, needs the user: Google sign-in and a clip download in the Gemini window; live runs of the Codex CLI route (not installed here). Only open feature item: TF-00093 (local video models, user undecided); TF-00074 (live API-key checks) is parked. Known limit: narration stops the worker when the media tools' path is too long for espeak (about 160 characters for `espeak-ng-data`; on a Mac a home folder path of about 40 characters or more).
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
 Steps refer to [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md); product shape and model routes to [ADR-0008](adr/0008-chat-first-studio-and-cli-sessions.md).
@@ -319,10 +319,10 @@ Open questions for the user are listed with the ADR (TF-00052): which cloud mode
 |---|---|---|
 | TF-00180 | `desktop`: the topic stays visible after the Topic step, the conversation can be made wider or narrower, the writer's model is chosen next to "Write the scenario". | Tester passes; merged. |
 | TF-00181 | `providers` + `desktop`: the version of a model is selectable (Claude plan, Antigravity's own list), also for the animations made in Clips. Only versions that really work are listed; the version on Gemini's web page is chosen there. | Tester passes; merged. |
-| TF-00182 | `packs` + `desktop` + `workers`: the visual style of a video is picked from example pictures (14 styles) and opens every clip prompt. Nine pictures are still to be made. | Tester passes; merged. |
+| TF-00182 | `packs` + `desktop` + `workers`: the visual style of a video is picked from example pictures (14 styles) and opens every clip prompt. Nine pictures follow in TF-00186. | Tester passes; merged. |
 | TF-00183 | `packs` + `desktop` + `workers`: the language of a video is selectable (English, Turkish, Spanish, French, Russian): script, voice, subtitles, thumbnail, outro and YouTube text. | Tester passes; merged. |
 | TF-00184 | `desktop`: the app in Turkish, Spanish, French and Russian besides English; it follows the computer's language until one is chosen in Settings. | Tester passes; merged. |
-| next | The nine missing example pictures of the visual styles (the image quota is back on 2026-12-31). | All 14 cards have a picture. |
+| TF-00186 | `desktop`: the nine missing example pictures of the visual styles. | All 14 cards have a picture. |
 
 See [ARCHITECTURE.md §10](ARCHITECTURE.md): media port + first-run setup wizard (M3), MCP host for third-party servers (M4), Windows parity + signed installers (M5), extras (M6).
 
