@@ -519,7 +519,7 @@ function Turn({
         <Message.Bubble>
           <Message.BubbleContent>
             {message.role === "user" ? (
-              <p className="whitespace-pre-wrap">{message.text}</p>
+              <p translate="no" className="whitespace-pre-wrap">{message.text}</p>
             ) : (
               <div className="flex flex-col gap-2 select-text">
                 {parts.map((part, i) =>

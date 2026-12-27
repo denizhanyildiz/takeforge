@@ -56,9 +56,9 @@ function blocks(text: string): Block[] {
 function inline(text: string): ReactNode[] {
   return text.split(/(`[^`\n]+`|[\p{L}\p{N})\]]\*\*|\*\*[^\s*](?:[^\n]{0,500}?\S)??\*\*)/u).map((part, i) => {
     if (i % 2 === 0) return part;
-    if (part.startsWith("`")) return <code key={i}>{part.slice(1, -1)}</code>;
+    if (part.startsWith("`")) return <code key={i} translate="no">{part.slice(1, -1)}</code>;
     if (!part.startsWith("**")) return part;
-    return <strong key={i}>{part.slice(2, -2)}</strong>;
+    return <strong key={i} translate="no">{part.slice(2, -2)}</strong>;
   });
 }
 
@@ -66,15 +66,15 @@ export function Markdown({ text }: { text: string }) {
   const found = blocks(text);
   if (found.length === 0) return null;
   const shown = found.map((block, i) => {
-    if (block.kind === "heading") return <h3 key={i}>{inline(block.text)}</h3>;
+    if (block.kind === "heading") return <h3 key={i} translate="no">{inline(block.text)}</h3>;
     if (block.kind === "text")
       return (
-        <p key={i} className="whitespace-pre-wrap">
+        <p key={i} translate="no" className="whitespace-pre-wrap">
           {inline(block.text)}
         </p>
       );
     const items = block.items.map((item, n) => (
-      <li key={n} value={item.number} className="whitespace-pre-wrap" style={{ marginInlineStart: `${Math.min(item.indent, 8) / 2}em` }}>
+      <li key={n} translate="no" value={item.number} className="whitespace-pre-wrap" style={{ marginInlineStart: `${Math.min(item.indent, 8) / 2}em` }}>
         {inline(item.text)}
       </li>
     ));

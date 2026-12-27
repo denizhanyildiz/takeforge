@@ -12,12 +12,15 @@ import { Frame } from "@/components/panelui/frame";
 import { Spinner } from "@/components/panelui/spinner";
 import { ErrorText } from "@/components/ScreenHeader";
 import { Input } from "@/components/panelui/input";
+import { Select } from "@/components/panelui/select";
 import { Textarea } from "@/components/panelui/textarea";
 import { ApiKeys } from "@/screens/ApiKeys";
 import { ConnectedModels } from "@/screens/ConnectedModels";
 import { MediaTools } from "@/screens/MediaTools";
 import { Models } from "@/screens/Models";
 import { Style } from "@/screens/Style";
+import { APP_LANGUAGES, appLanguage, setAppLanguage, t } from "@/i18n";
+import { useHeavyRun } from "@/lib/heavy";
 import { deleteTemplate, saveTemplate, savedTemplates } from "@/lib/slash";
 import { savedHelper, saveHelper, type Helper } from "@/lib/polish";
 import {
@@ -41,6 +44,33 @@ interface Props {
   start?: Page;
   /** Called after the paths change, so the shell can reload the library. */
   onPathsChanged: () => void;
+}
+
+/** The language of the app's own texts. Changing it draws the window again, so not during a long job. */
+function AppLanguage() {
+  const busy = useHeavyRun() !== null;
+  return (
+    <div className="mt-auto flex flex-col gap-1 px-2 pt-4">
+      <span className="text-xs text-muted-foreground">Language of the app</span>
+      <Select
+        items={APP_LANGUAGES.map(([value, label]) => ({ value, label }))}
+        value={appLanguage()}
+        disabled={busy}
+        onValueChange={(v) => v !== null && v !== appLanguage() && setAppLanguage(String(v))}
+      >
+        <Select.Trigger aria-label="Language of the app">
+          <Select.Value />
+        </Select.Trigger>
+        <Select.Content>
+          {APP_LANGUAGES.map(([id, name]) => (
+            <Select.Item key={id} value={id}>
+              {name}
+            </Select.Item>
+          ))}
+        </Select.Content>
+      </Select>
+    </div>
+  );
 }
 
 /** Saved prompt templates: typed as `/name` in the message box. */
@@ -299,7 +329,7 @@ export function Settings({ start = "engine", onPathsChanged }: Props) {
 
   async function chooseFolder() {
     try {
-      const dir = await open({ directory: true, title: "Choose the video engine folder" });
+      const dir = await open({ directory: true, title: t("Choose the video engine folder") });
       if (typeof dir !== "string") return;
       await save({ shortsRoot: dir, python: (await suggestPython(dir)) ?? paths?.python ?? null });
     } catch (e) {
@@ -322,7 +352,7 @@ export function Settings({ start = "engine", onPathsChanged }: Props) {
 
   async function choosePython() {
     try {
-      const file = await open({ directory: false, title: "Choose the engine's Python" });
+      const file = await open({ directory: false, title: t("Choose the engine's Python") });
       if (typeof file !== "string") return;
       await save({ shortsRoot: paths?.shortsRoot ?? null, python: file });
     } catch (e) {
@@ -378,6 +408,7 @@ export function Settings({ start = "engine", onPathsChanged }: Props) {
             {p.label}
           </button>
         ))}
+        <AppLanguage />
       </nav>
       <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
       <section className="mx-auto flex max-w-3xl flex-col gap-5">

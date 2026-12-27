@@ -208,7 +208,7 @@ export default function App() {
               </NavRail.Item>
               {info && <p className="px-3 pb-1 text-xs text-muted-foreground">v{info.version}</p>}
             </NavRail.Footer>
-            <NavRail.Rail />
+            <NavRail.Rail label="Toggle navigation" />
           </NavRail>
           <NavRail.Inset>
             <Suspense
