@@ -1,5 +1,42 @@
+Takeforge License
+
 Copyright (c) 2026 Denizhan Yildiz. All rights reserved.
 
-This software and its source code are proprietary and confidential.
-No part of it may be copied, modified, distributed or used without
-the prior written permission of the copyright holder.
+1. Using the app
+You may download, install and use the official Takeforge releases free of
+charge, for personal or commercial work, on as many computers as you like. This
+also covers version 0.1.4 and all earlier official releases.
+
+2. Your videos
+The copyright holder claims no rights in the videos, scripts and other content
+you make with Takeforge. You are responsible for that content and for following
+the terms of the AI models and services you use with it.
+
+3. What is not allowed
+Without prior written permission you may not:
+- sell, rent, or redistribute Takeforge, or offer it as a hosted service;
+- distribute modified versions of Takeforge;
+- copy or use its source code in other products;
+- remove or change its copyright notices;
+- use the Takeforge name or logo for another product.
+You may link to the official download page.
+
+4. Source code
+The source code is published so that it can be read. This is not an open-source
+license. You may view and fork the repository on GitHub as GitHub's Terms of
+Service allow, and you may change the code to propose a contribution to this
+project. No other rights to the source code are granted.
+
+5. Third-party components
+Third-party components remain under their own licenses, listed in
+THIRD_PARTY.md. Nothing in this license limits your rights under them.
+
+6. Ending of rights
+Your rights under this license end if you break its terms. The copyright holder
+may change the license for future versions. A version you already received stays
+under the license it came with.
+
+7. No warranty
+TAKEFORGE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+TO THE EXTENT THE LAW ALLOWS, THE COPYRIGHT HOLDER IS NOT LIABLE FOR ANY DAMAGE
+OR LOSS, INCLUDING LOST FILES OR DATA, ARISING FROM THE USE OF TAKEFORGE.

@@ -94,5 +94,8 @@ On Windows, use `.venv\Scripts\` instead of `.venv/bin/`.
 
 ## License
 
-Copyright © 2026 Denizhan Yildiz. All rights reserved. See [LICENSE](LICENSE) and
-[third-party components](THIRD_PARTY.md).
+The app is free to use, also for commercial work, and your videos are yours. You may not sell or
+redistribute it, or use its code in other products: the source is here to read, not open source.
+
+Copyright © 2026 Denizhan Yildiz. The full terms are in [LICENSE](LICENSE); parts made by others keep
+[their own licenses](THIRD_PARTY.md).
