@@ -103,6 +103,9 @@ export function Upload({ job, version, onChanged }: Props) {
     draft?.title === original?.title &&
     draft?.description === original?.description &&
     draft?.hashtags === original?.hashtags;
+  // Nothing to save yet; also what a double click on Edit text hits, as Save text takes its place.
+  const unchanged =
+    draft?.title === data.title && draft?.description === data.description && draft?.hashtags === data.hashtags;
   const keepText = (text: UploadWords) => {
     setSaving(true);
     setTextError(null);
@@ -176,7 +179,7 @@ export function Upload({ job, version, onChanged }: Props) {
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="submit"
-                  disabled={saving || (!isOriginal && (!draft.title.trim() || titleLength > TITLE_LIMIT))}
+                  disabled={saving || unchanged || (!isOriginal && (!draft.title.trim() || titleLength > TITLE_LIMIT))}
                 >
                   Save text
                 </Button>
