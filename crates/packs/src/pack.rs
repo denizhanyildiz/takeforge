@@ -72,6 +72,7 @@ struct Manifest {
     veo_lint: String,
     casting: String,
     expand: String,
+    looks: String,
     prompts: Prompts,
     limits: Limits,
     scenario: ScenarioRules,
@@ -95,6 +96,24 @@ pub struct Limits {
     pub review: u32,
     /// Accuracy verdict.
     pub verify: u32,
+}
+
+/// A visual style a video can have (`looks.toml`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Look {
+    /// Stable id, also the name of the app's example picture.
+    pub id: String,
+    /// Shown to the user.
+    pub name: String,
+    /// The sentence for every clip prompt; empty = the channel's own style.
+    #[serde(default)]
+    pub look: String,
+}
+
+#[derive(Deserialize)]
+struct Looks {
+    look: Vec<Look>,
 }
 
 #[derive(Deserialize)]
@@ -126,6 +145,8 @@ pub struct Pack {
     pub casting: Casting,
     /// Expanders: the text code adds around a compact scene, and the brief.
     pub expand: Expander,
+    /// Visual styles a video can have; the first is the usual one.
+    pub looks: Vec<Look>,
     scenario_prompt: String,
     review_prompt: String,
     verify_prompt: String,
@@ -166,6 +187,7 @@ impl Pack {
         let lint = Lint::from_toml(&read(&m.slop)?, &read(&m.veo_lint)?)?;
         let casting = Casting::from_toml(&read(&m.casting)?)?;
         let expand = Expander::from_toml(&read(&m.expand)?)?;
+        let looks = toml::from_str::<Looks>(&read(&m.looks)?)?.look;
         let mut join = |files: &[String]| -> Result<String, PackError> {
             let parts = files
                 .iter()
@@ -190,6 +212,7 @@ impl Pack {
             lint,
             casting,
             expand,
+            looks,
             scenario_prompt,
             review_prompt,
             verify_prompt,
@@ -330,6 +353,15 @@ mod tests {
 
     /// Texts produced by running the legacy `shorts.prompts` (tests/golden/*).
     #[test]
+    fn only_the_first_look_is_the_channels_own_and_ids_are_unique() {
+        let looks = real_pack().looks;
+        assert!(looks[0].look.is_empty());
+        assert!(looks[1..].iter().all(|l| !l.look.is_empty()));
+        let ids: std::collections::HashSet<_> = looks.iter().map(|l| &l.id).collect();
+        assert_eq!(ids.len(), looks.len());
+    }
+
+    #[test]
     fn the_handoff_prompt_has_the_rules_topic_shape_and_json_only() {
         let p = real_pack().handoff_prompt("How to descale a kettle");
         assert!(p.contains("Topic: How to descale a kettle"));
@@ -370,7 +402,7 @@ mod tests {
         let after = Pack::load(&tmp).unwrap().cache_version();
         std::fs::remove_dir_all(&tmp).unwrap();
         assert_ne!(before, after);
-        assert!(before.starts_with("youtube-short-howto@0.6.5:"));
+        assert!(before.starts_with("youtube-short-howto@0.6.6:"));
     }
 
     fn walk(dir: &Path) -> Vec<PathBuf> {

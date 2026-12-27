@@ -86,20 +86,42 @@ def camera_line(prompt):
     return f" Camera: {VEO_CAMERA.strip().rstrip('.')}."
 
 
+def job_look(job):
+    """The style sentence picked for this video (look.json, written by the app); "" = the
+    channel's own style, also when the file is damaged."""
+    try:
+        look = json.loads((job / "look.json").read_text(encoding="utf-8"))["look"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+    return look.strip().rstrip(".") if isinstance(look, str) else ""
+
+
 def veo_full_prompt(
-    veo_prompt, seconds=None, index=None, total=None, hands=None, setting=None, bible=None
+    veo_prompt,
+    seconds=None,
+    index=None,
+    total=None,
+    hands=None,
+    setting=None,
+    bible=None,
+    look="",
 ):
     """The full text handed to Veo, following prompts.SHOT_SPEC: clip header (length,
     standalone) + scene prompt (objects, start, action, end) + presenter hands + setting +
     camera + framing + risk guards (realism.py) + style + physics + no speech/text.
-    `hands` / `setting` = the scenario's visual_bible overrides."""
+    `hands` / `setting` = the scenario's visual_bible overrides. `look` = the video's own style
+    (job_look): it opens the prompt, where video models weigh it most, instead of VEO_STYLE."""
     base = (veo_prompt or "").strip().rstrip(".")
     guards = "".join(f" {g}." for g in scene_guards(base))
+    opening = (
+        f" Visual style of the whole clip: {look}; the same style in every scene." if look else ""
+    )
+    style = "" if look else f"{VEO_STYLE}. "
     return (
-        f"{clip_header(seconds, index, total)} {base}.{cast_line(base, bible)}"
+        f"{clip_header(seconds, index, total)}{opening} {base}.{cast_line(base, bible)}"
         f"{hands_line(base, hands)}"
         f"{setting_line(setting)}{camera_line(base)} {VEO_FRAMING}.{guards} "
-        f"{VEO_STYLE}. {VEO_PHYSICS}. "
+        f"{style}{VEO_PHYSICS}. "
         f"No spoken words, no on-screen text or letters, ambient/natural sound only, "
         f"vertical {VEO_ASPECT}."
     )
@@ -193,7 +215,7 @@ def write_brief(job, data, scenes, durations):
         lines.append("- **Veo prompt:**")
         lines.append("")
         lines.append(
-            f"  > {veo_full_prompt(s.get('veo_prompt') or s.get('image_prompt'), target, i, len(scenes), bible.get('hands'), bible.get('setting'), bible)}"
+            f"  > {veo_full_prompt(s.get('veo_prompt') or s.get('image_prompt'), target, i, len(scenes), bible.get('hands'), bible.get('setting'), bible, job_look(job))}"
         )
         lines.append("")
 
@@ -256,6 +278,7 @@ def write_prompt_book(jobs, out, heading="Prompt book"):
                     (data.get("visual_bible") or {}).get("hands"),
                     (data.get("visual_bible") or {}).get("setting"),
                     data.get("visual_bible") or {},
+                    job_look(job),
                 ),
                 "```",
                 "",

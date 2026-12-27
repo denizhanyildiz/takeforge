@@ -19,6 +19,7 @@ mod gemini;
 mod ideas;
 mod jobs;
 mod keys;
+mod looks;
 mod media_env;
 mod models;
 #[cfg(feature = "personal-cli")]
@@ -135,6 +136,8 @@ fn main() {
             commands::list_jobs,
             commands::check_topic,
             commands::create_job,
+            looks::looks,
+            looks::set_look,
             commands::scenario_prompt,
             commands::save_scenario,
             commands::saved_scenario,

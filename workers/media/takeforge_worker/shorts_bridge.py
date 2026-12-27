@@ -987,6 +987,8 @@ class ShortsBridge:
         bible = _as_dict(data.get("visual_bible"))
         veo_name = Path(str(info.get("veo_dir") or config.VEO_DIR)).name
         veo_dir = job / (veo_name if veo_name not in ("", ".", "..") else config.VEO_DIR)
+        # The tests' stand-in for the pipeline knows no looks.
+        look = {"look": brief.job_look(job)} if self.native else {}
         cards = []
         for i, (scene, clip) in enumerate(zip(scenes, planned, strict=False), 1):
             scene = _as_dict(scene)
@@ -1013,6 +1015,7 @@ class ShortsBridge:
                             bible.get("hands"),
                             bible.get("setting"),
                             bible,
+                            **look,
                         )
                     ),
                     "clip": str(path) if path.is_file() else None,

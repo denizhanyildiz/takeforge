@@ -11,6 +11,7 @@ Product knowledge as data (ADR-0004). One folder per content type.
 | `slop.toml` | anti-slop rules: hype removal, banned AI-tell phrases, thresholds, messages |
 | `casting.toml` | casting: categories (words, attributes to decide, `ask_always` for living beings), ignored words, the channel's default presenter hands |
 | `expand.toml` | expanders: the channel's defaults (style, physics, hands, set, camera, framing, clip lengths) and every sentence code adds around a scene, plus the brief text |
+| `looks.toml` | visual styles a video can have: name and the sentence that opens every clip prompt |
 | `rules/repair.md` | what the writer is told when the accuracy check finds problems in its scenario |
 | `review.schema.json`, `verify.schema.json` | the shape of the reviewer's patches and the accuracy verdict |
 | `rules/ideas.md`, `ideas.schema.json` | topic ideas for the New video screen and their shape |

@@ -12,7 +12,8 @@ import { Card } from "@/components/panelui/card";
 import { Field } from "@/components/panelui/field";
 import { Input } from "@/components/panelui/input";
 import { ErrorText, ScreenHeader } from "@/components/ScreenHeader";
-import { checkTopic, createJob, scenarioPrompt, topicIdeas, type TopicCheck, type TopicIdea, type TopicMatch } from "@/lib/ipc";
+import { LookPicker } from "@/components/LookPicker";
+import { checkTopic, createJob, getLooks, scenarioPrompt, setLook, topicIdeas, type TopicCheck, type TopicIdea, type TopicMatch } from "@/lib/ipc";
 
 /** Pause in typing before the duplicate check runs. */
 const DEBOUNCE_MS = 450;
@@ -21,6 +22,9 @@ const MIN_CHARS = 4;
 
 /** Where "what is your channel about" is kept (localStorage). */
 const ABOUT_KEY = "takeforge.channelAbout";
+
+/** The style of the last new video, offered for the next one (localStorage). */
+const LOOK_KEY = "takeforge.look";
 
 const percent = (score: number) => `${Math.round(score * 100)}%`;
 const label = (m: TopicMatch) => m.title || m.topic || "an earlier video";
@@ -36,6 +40,18 @@ export function Topic({ onCreated, onCancel }: Props) {
   const [checking, setChecking] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [looks, setLooks] = useState<[string, string][]>([]);
+  const [look, pickLook] = useState("");
+  useEffect(() => {
+    getLooks().then(
+      ({ looks, chosen }) => {
+        const last = localStorage.getItem(LOOK_KEY);
+        setLooks(looks);
+        pickLook(looks.some(([id]) => id === last) ? last! : chosen);
+      },
+      () => {}, // without the list a video gets the usual style
+    );
+  }, []);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Increments per change so a slow, older reply never overwrites a newer one. */
   const seq = useRef(0);
@@ -80,7 +96,8 @@ export function Topic({ onCreated, onCancel }: Props) {
     setCreating(true);
     setError(null);
     try {
-      const { job } = await createJob(trimmed);
+      const { job } = await createJob(trimmed, look || undefined);
+      if (look) localStorage.setItem(LOOK_KEY, look);
       onCreated(job, trimmed);
     } catch (err) {
       setError(String(err));
@@ -140,12 +157,25 @@ export function Topic({ onCreated, onCancel }: Props) {
           </div>
         </Card.Content>
       </Card>
+      {looks.length > 0 && (
+        <Card className="mt-5">
+          <Card.Header>
+            <Card.Title>Visual style</Card.Title>
+            <Card.Description>
+              How the clips will look. Every video prompt is written for this style; you can change it later under Topic.
+            </Card.Description>
+          </Card.Header>
+          <Card.Content>
+            <LookPicker looks={looks} value={look} disabled={creating} onPick={pickLook} />
+          </Card.Content>
+        </Card>
+      )}
       <Ideas onPick={change} />
     </section>
   );
 }
 
-/** The Topic step of a video that exists: shows its topic, which stays the same for good. */
+/** The Topic step of a video that exists: its topic, which stays the same for good, and its style. */
 export function ChosenTopic({ job, onBack, onNext }: { job: string; onBack: () => void; onNext: () => void }) {
   const [topic, setTopic] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -180,7 +210,53 @@ export function ChosenTopic({ job, onBack, onNext }: { job: string; onBack: () =
           )}
         </Card.Content>
       </Card>
+      <JobLook job={job} />
     </section>
+  );
+}
+
+/** The style of a video that exists. A change is saved at once and counts for prompts from now on. */
+function JobLook({ job }: { job: string }) {
+  const [view, setView] = useState<{ looks: [string, string][]; chosen: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    getLooks(job)
+      .then((v) => live && setView(v))
+      .catch((e) => live && setError(String(e)));
+    return () => {
+      live = false;
+    };
+  }, [job]);
+
+  async function pick(chosen: string) {
+    if (!view) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await setLook(job, chosen);
+      setView({ ...view, chosen });
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card className="mt-5">
+      <Card.Header>
+        <Card.Title>Visual style</Card.Title>
+        <Card.Description>
+          Used in every prompt on the Clips step from now on. Clips you already added stay as they are.
+        </Card.Description>
+      </Card.Header>
+      <Card.Content className="flex flex-col gap-3">
+        {error && <ErrorText>{error}</ErrorText>}
+        {view && <LookPicker looks={view.looks} value={view.chosen} disabled={saving} onPick={(id) => void pick(id)} />}
+      </Card.Content>
+    </Card>
   );
 }
 
