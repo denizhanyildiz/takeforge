@@ -6,13 +6,13 @@
  * channel (TF-00157); picking one puts it in the box, where the same check runs.
  */
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { CheckCircle2Icon, SparklesIcon } from "lucide-react";
+import { ArrowRightIcon, CheckCircle2Icon, SparklesIcon } from "lucide-react";
 import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
 import { Field } from "@/components/panelui/field";
 import { Input } from "@/components/panelui/input";
 import { ErrorText, ScreenHeader } from "@/components/ScreenHeader";
-import { checkTopic, createJob, topicIdeas, type TopicCheck, type TopicIdea, type TopicMatch } from "@/lib/ipc";
+import { checkTopic, createJob, scenarioPrompt, topicIdeas, type TopicCheck, type TopicIdea, type TopicMatch } from "@/lib/ipc";
 
 /** Pause in typing before the duplicate check runs. */
 const DEBOUNCE_MS = 450;
@@ -141,6 +141,45 @@ export function Topic({ onCreated, onCancel }: Props) {
         </Card.Content>
       </Card>
       <Ideas onPick={change} />
+    </section>
+  );
+}
+
+/** The Topic step of a video that exists: shows its topic, which stays the same for good. */
+export function ChosenTopic({ job, onBack, onNext }: { job: string; onBack: () => void; onNext: () => void }) {
+  const [topic, setTopic] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    scenarioPrompt(job)
+      .then((r) => live && setTopic(r.topic))
+      .catch((e) => live && setError(String(e)));
+    return () => {
+      live = false;
+    };
+  }, [job]);
+
+  return (
+    <section className="mx-auto max-w-2xl">
+      <ScreenHeader title="Topic" subtitle="What this video teaches." back={{ label: "Library", onClick: onBack }} />
+      <Card>
+        <Card.Content className="flex flex-col gap-3">
+          <div className="flex gap-2">
+            <Input value={topic} readOnly aria-label="Topic" size="lg" className="flex-1" />
+            <Button size="lg" onClick={onNext}>
+              Scenario
+              <ArrowRightIcon />
+            </Button>
+          </div>
+          {error ? (
+            <ErrorText>{error}</ErrorText>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              A video keeps its topic. For another topic, press New video on the left.
+            </p>
+          )}
+        </Card.Content>
+      </Card>
     </section>
   );
 }

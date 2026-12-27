@@ -27,6 +27,7 @@ import { Library } from "@/screens/Library";
 // Views other than the home screen load on first use (PERFORMANCE.md rule 6).
 const Studio = lazy(() => import("@/screens/Studio").then((m) => ({ default: m.Studio })));
 const Topic = lazy(() => import("@/screens/Topic").then((m) => ({ default: m.Topic })));
+const ChosenTopic = lazy(() => import("@/screens/Topic").then((m) => ({ default: m.ChosenTopic })));
 const Scenario = lazy(() => import("@/screens/Scenario").then((m) => ({ default: m.Scenario })));
 const Quality = lazy(() => import("@/screens/Quality").then((m) => ({ default: m.Quality })));
 const Cast = lazy(() => import("@/screens/Cast").then((m) => ({ default: m.Cast })));
@@ -255,7 +256,9 @@ function StudioView({ view, onScreen, onOpen, onBack, onChanged, revision }: Stu
   let content;
   if (screen === "topic" || !job) {
     stage = 0;
-    content = (
+    content = job ? (
+      <ChosenTopic key={job.path} job={job.path} onBack={onBack} onNext={() => onScreen("scenario")} />
+    ) : (
       <Topic
         onCreated={(path, topic) => {
           onChanged();

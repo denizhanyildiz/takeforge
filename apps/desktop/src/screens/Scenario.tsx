@@ -12,16 +12,21 @@ import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
 import { Spinner } from "@/components/panelui/spinner";
 import { Textarea } from "@/components/panelui/textarea";
+import { RouteSelect } from "@/components/RouteSelect";
 import { ErrorText, ScreenHeader } from "@/components/ScreenHeader";
 import {
   dropReviewEdit,
   editPlace,
+  modelsGet,
+  modelsSave,
   savedScenario,
   saveScenario,
   scenarioPrompt,
   writeScenario,
   writeStop,
+  type ModelsView,
   type ReviewEdit,
+  type RouteChoice,
   type SavedScenario,
 } from "@/lib/ipc";
 
@@ -55,6 +60,8 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedScenario | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
+  /** Another writer model is being saved: writing now could still use the old one. */
+  const [changing, setChanging] = useState(false);
   const [writeError, setWriteError] = useState<string | null>(null);
   const [written, setWritten] = useState<{ tokens: number } | null>(null);
   // The reviewer's edits of the last write that can still be dropped (kept in the job folder, so
@@ -303,13 +310,13 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
         <Card.Header>
           <Card.Title>{saved ? "Write it again" : "Write the scenario"}</Card.Title>
           <Card.Description>
-            Takeforge writes it with the models you chose in Settings → Models, checks the lines, and saves it.
+            Takeforge writes it with the model below, checks the lines, and saves it.
             Or copy and paste with your own chat below.
           </Card.Description>
         </Card.Header>
         <Card.Content className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3" aria-live="polite">
-            <Button onClick={write} disabled={writing !== null}>
+            <Button onClick={write} disabled={writing !== null || changing}>
               <SparklesIcon />
               {saved ? "Write it again" : "Write the scenario"}
             </Button>
@@ -329,6 +336,7 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
               </span>
             )}
           </div>
+          <Writer locked={writing !== null} onChanging={setChanging} />
           {writeError && <ErrorText>{writeError}</ErrorText>}
         </Card.Content>
       </Card>
@@ -386,5 +394,62 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
       </Card>
 
     </section>
+  );
+}
+
+/**
+ * The model that writes, changed right here. It is the writer of Settings → Models, so the choice
+ * holds for the next videos too; the reviewer and the fact checker stay as they are there.
+ */
+function Writer({ locked, onChanging }: { locked: boolean; onChanging: (now: boolean) => void }) {
+  const [view, setView] = useState<ModelsView | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    modelsGet()
+      .then((v) => live && setView(v))
+      .catch((e) => live && setError(String(e)));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function pick(drafter: RouteChoice | null) {
+    if (!view || !drafter) return;
+    setSaving(true);
+    onChanging(true);
+    setError(null);
+    try {
+      const project = await modelsSave({ ...view.project, drafter });
+      setView({ ...view, project });
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setSaving(false);
+      onChanging(false);
+    }
+  }
+
+  if (error && !view) return <ErrorText>{error}</ErrorText>;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+      <span className="text-muted-foreground">Written by</span>
+      {view ? (
+        <RouteSelect
+          label="Model that writes the scenario"
+          value={view.project.drafter}
+          options={view.options}
+          disabled={locked || saving}
+          className="min-w-64 max-w-full"
+          onPick={(r) => void pick(r)}
+        />
+      ) : (
+        <span className="flex items-center gap-2 text-muted-foreground">
+          <Spinner className="size-4" /> Looking at the models you can use…
+        </span>
+      )}
+      {error && <ErrorText>{error}</ErrorText>}
+    </div>
   );
 }

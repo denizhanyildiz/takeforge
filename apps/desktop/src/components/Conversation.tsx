@@ -11,6 +11,7 @@ import { Card } from "@/components/panelui/card";
 import { Menu } from "@/components/panelui/menu";
 import { Message } from "@/components/panelui/message";
 import { Markdown } from "@/components/Markdown";
+import { keptWidth, WIDTH_CLASS, WidthHandle } from "@/components/WidthHandle";
 import { Prompt } from "@/components/panelui/prompt";
 import { Spinner } from "@/components/panelui/spinner";
 import { Switch } from "@/components/panelui/switch";
@@ -18,6 +19,7 @@ import { chatPolish } from "@/lib/ipc";
 import { diff, savedHelper, type Piece } from "@/lib/polish";
 import { saveTemplate, slashMatches, type Slash } from "@/lib/slash";
 import { cardFor, type StepScreen } from "@/lib/steps";
+import { cn } from "@/lib/utils";
 import { open as openConversation, decide, resumeLast, reply, send, startNew, stop, unqueue, useChat, type Choice } from "@/lib/chat";
 import {
   appInfo,
@@ -87,6 +89,8 @@ export function Conversation(props: Props) {
 
 function Column({ job, title, badge, onOpenStep, currentStep }: Props) {
   const chat = useChat(job);
+  // Only the start: `WidthHandle` changes the width itself.
+  const [startWidth] = useState(keptWidth);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [tools, setTools] = useState(knownTools);
   const [choice, setChoice] = useState(savedChoice);
@@ -198,7 +202,12 @@ function Column({ job, title, badge, onOpenStep, currentStep }: Props) {
   };
 
   return (
-    <section aria-label="Conversation" className="hidden w-[420px] shrink-0 flex-col border-r lg:flex">
+    <section
+      aria-label="Conversation"
+      style={{ width: startWidth }}
+      className={cn("hidden shrink-0 flex-col border-r lg:flex", WIDTH_CLASS)}
+    >
+      <WidthHandle />
       <header className="flex h-20 shrink-0 items-center gap-2 border-b px-4">
         <p className="min-w-0 flex-1 truncate font-medium">{title}</p>
         {badge}
