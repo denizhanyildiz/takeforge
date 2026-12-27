@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*", "apps/desktop/src-tauri"]
 
 [workspace.package]
-version = "0.1.4"
+version = "0.1.5"
 edition = "2021"
 rust-version = "1.80"
 license = "LicenseRef-Proprietary"
@@ -43,4 +43,5 @@ lto = true
 codegen-units = 1
 opt-level = "s"
 strip = true
-panic = "abort"
+# Not `panic = "abort"`: macOS throws an exception when a video request it stopped is answered, and
+# wry's `catch` around it only works with unwinding; with abort the whole app closes (TF-00176).

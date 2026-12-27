@@ -174,7 +174,8 @@ just another adapter whose `complete()` waits for a human paste.
    checks run as code for free.
 6. **No chat-history replay.** Each step gets only its inputs (stateless calls), never the whole
    conversation.
-7. **Response cache** keyed by hash(model, pack version, inputs) in SQLite → re-runs cost 0.
+7. **Response cache** keyed by hash(model, pack version, inputs) in SQLite → resuming a stopped
+   run costs 0; a finished or refused run forgets its replies, so writing again is new (ADR-0011).
 8. **Budgets & ledger.** Per-step `max_tokens`, per-run budget, live token/cost meter per provider.
 9. **Duplicate topic check by code** (fuzzy match over the topic log) before any LLM call.
 

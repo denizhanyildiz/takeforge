@@ -9,7 +9,9 @@
 //! paid for is cached and ledgered even when it pushes the run over budget, so resuming with a
 //! bigger budget is free; a model without a price has an unknown cost (`None` in the ledger) and
 //! is not held to the cost limit; replies with tool calls are never cached (tools have side effects);
-//! a reply the caller calls unusable is never cached (ADR-0011 §2) but is still ledgered.
+//! a reply the caller calls unusable is never cached (ADR-0011 §2) but is still ledgered. The cache
+//! is there to resume a stopped run: once a run has its answer, the caller forgets its replies
+//! ([`Metered::forget_all`]), or writing again would give the same text for as long as they are kept.
 
 use std::sync::{Arc, Mutex};
 
@@ -55,6 +57,8 @@ pub struct Metered {
     pricing: Pricing,
     /// Known cost of the run so far, in millionths of a US dollar.
     cost: Mutex<u64>,
+    /// Cache keys of the replies this run asked for, oldest first.
+    keys: Mutex<Vec<String>>,
 }
 
 impl Metered {
@@ -81,7 +85,25 @@ impl Metered {
             budget: Mutex::new(TokenBudget::with_spent(token_limit, spent)),
             pricing,
             cost: Mutex::new(t.cost_micro_usd),
+            keys: Mutex::new(Vec::new()),
         })
+    }
+
+    /// Drop every cached reply this run used, so the next run asks the models again.
+    pub async fn forget_all(&self) {
+        let keys = self.keys.lock().map_or_else(|_| Vec::new(), |k| k.clone());
+        for key in keys {
+            // Best effort: a reply that stays only means the next run may reuse it.
+            let _ = self.store.cache_remove(&key).await;
+        }
+    }
+
+    /// Drop the newest reply only: it broke a rule, but the ones before it can still be used.
+    pub async fn forget_last(&self) {
+        let key = self.keys.lock().ok().and_then(|k| k.last().cloned());
+        if let Some(key) = key {
+            let _ = self.store.cache_remove(&key).await;
+        }
     }
 
     /// Tokens spent by this run so far.
@@ -117,6 +139,9 @@ impl Metered {
         let price = self.pricing.price(provider.id(), &req.model).cloned();
 
         if cacheable {
+            if let Ok(mut keys) = self.keys.lock() {
+                keys.push(key.clone());
+            }
             // A broken cache must not stop a run: a failed read is a miss.
             if let Ok(Some(hit)) = self.store.cache_get(&key).await {
                 if let Ok(reply) = serde_json::from_str::<ChatResponse>(&hit.response) {

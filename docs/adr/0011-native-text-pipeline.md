@@ -25,7 +25,8 @@ in parallel without redesign.
 - **Step**: `{ id, role, pack_version, input_schema, output_schema, max_output_tokens, prompt_builder }`.
   Text steps in order: `topic_check` (code only) → `draft` → `lint` (code only) → `review`
   (skipped by policy) → `verify` → `casting` (code, asks the user) → `brief` (code only). Only
-  `draft`, `review`, `verify` call a model.
+  `draft`, `review`, `verify` call a model. When `verify` finds problems, the drafter gets them once
+  (`repair`) and the result is checked again (`verify_again`); still wrong = the run fails (TF-00175).
 - **Run**: `{ run_id, project, topic, status, steps[] }` where each step records input hash, output,
   usage, cache hit, error. A failed run resumes at the first step without a stored output.
 
@@ -34,7 +35,8 @@ in parallel without redesign.
 canonical_json(output_schema) ‖ max_output_tokens)`. Canonical JSON = sorted keys, no whitespace.
 The pack version is a hash of the pack's files, so any rule change invalidates exactly the entries it
 affects. Failed or schema-invalid replies are never cached. Hand-off replies are cached (they cost the
-user effort). Bypass: a "Run again" action; the new reply replaces the entry.
+user effort). The cache serves resuming a stopped run: a run that ended with a scenario or with a failed
+accuracy check removes its entries, so writing again always asks the models again (TF-00175).
 
 ### 3. SQLite (crate `store`, one file in the app data folder)
 Tables: `schema_version`, `cache(key PK, step_id, model, response, tokens_in, tokens_out,

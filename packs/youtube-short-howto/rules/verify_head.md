@@ -9,5 +9,9 @@ missing tool, or an exaggerated claim. How a scene looks, how vague a visual is,
 picture matches the narration is not your job (other checks cover it): never list it, and never
 reply `ok: false` for it.
 
+A step told in fewer words than an expert would use is not an error, as long as what is said is true.
+
 Reply with `ok: true` and an empty `problems` list when the method is right. Otherwise reply with
-`ok: false` and one short plain sentence per factual problem, naming the scene number.
+`ok: false` and one or two short plain sentences per factual problem: the scene number, what is
+wrong, and what is true instead. List only what must change. Leave out remarks, and anything you
+would call acceptable, fine or not an error; if nothing else is left, the answer is `ok: true`.

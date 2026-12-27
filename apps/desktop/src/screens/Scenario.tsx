@@ -32,6 +32,8 @@ const STEP_LABEL: Record<string, string> = {
   lint: "Checking the lines…",
   review: "Reviewing the wording…",
   verify: "Checking the facts…",
+  repair: "Correcting the facts…",
+  verify_again: "Checking the facts again…",
   brief: "Preparing the clip brief…",
 };
 

@@ -1,6 +1,6 @@
 id = "youtube-short-howto"
 name = "YouTube Short — How to"
-version = "0.6.4"
+version = "0.6.5"
 description = "Vertical (9:16) how-to Shorts: verified steps, Kokoro narration, one generated clip per scene."
 language = "en"
 scenario_schema = "scenario.schema.json"
@@ -18,6 +18,7 @@ expand = "expand.toml"
 scenario = ["rules/scenario_head.md", "rules/accuracy.md", "rules/voice.md", "rules/scenario_shape.md"]
 review = ["rules/review_head.md", "rules/accuracy.md", "rules/voice.md"]
 verify = ["rules/verify_head.md", "rules/accuracy.md"]
+repair = ["rules/repair.md"]
 veo = ["rules/veo_head.md", "rules/realism.md", "rules/shot_spec.md", "rules/veo_bible.md"]
 
 # Checks run on the model's scenario.json after the schema (ported from legacy models.py).
@@ -25,7 +26,7 @@ veo = ["rules/veo_head.md", "rules/realism.md", "rules/shot_spec.md", "rules/veo
 [limits]
 draft = 4000
 review = 1500
-verify = 800
+verify = 1200
 
 [scenario]
 min_scenes = 3

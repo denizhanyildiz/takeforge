@@ -1,5 +1,6 @@
 //! The native text pipeline (TF-00064, ADR-0011): topic check → draft → lint → review → verify,
-//! for one run. It ends with a scenario whose cast the user still has to approve.
+//! for one run. Problems the check finds go back to the writer once, then it checks again. It ends
+//! with a scenario whose cast the user still has to approve.
 //!
 //! **Owns:** step order, role routing to providers, what each step stores, and resuming a failed
 //! run.
@@ -44,15 +45,15 @@ pub enum EngineError {
     #[error("The provider \"{0}\" is not set up. Add its key or start it in Settings → Connected models.")]
     NoProvider(String),
     /// The model answered, but not in the requested shape.
-    #[error("The {step} step got an answer that does not fit: {}", .problems.join("; "))]
+    #[error("The model's answer could not be used, so nothing was saved. Write it again. What was wrong: {}", .problems.join("; "))]
     Invalid {
         /// Step id.
         step: &'static str,
         /// What is wrong.
         problems: Vec<String>,
     },
-    /// The accuracy check found problems.
-    #[error("The accuracy check found problems: {}", .0.join("; "))]
+    /// The accuracy check found problems, also after the writer corrected its scenario once.
+    #[error("The facts are still not right after one correction, so nothing was saved. Write it again for a new version. What the check found: {}", .0.join(" "))]
     Verification(Vec<String>),
 }
 
@@ -136,6 +137,25 @@ fn fence_free(text: &str) -> &str {
     }
 }
 
+/// Put every field that `new` leaves out back from `old`, also inside scenes when their number is
+/// the same (with another number, a scene's place no longer says which one it was).
+fn fill_missing(new: &mut Value, old: &Value) {
+    match (new, old) {
+        (Value::Object(new), Value::Object(old)) => {
+            for (field, value) in old {
+                fill_missing(new.entry(field.as_str()).or_insert(Value::Null), value);
+            }
+        }
+        (Value::Array(new), Value::Array(old)) if new.len() == old.len() => {
+            for (n, o) in new.iter_mut().zip(old) {
+                fill_missing(n, o);
+            }
+        }
+        (new @ Value::Null, old) => *new = old.clone(),
+        _ => {}
+    }
+}
+
 impl TextEngine {
     /// An engine for `project`, calling `providers`, storing in `store`.
     pub fn new(
@@ -188,6 +208,8 @@ impl TextEngine {
     ) -> Result<(), EngineError> {
         let (output, status, error) = match out {
             Ok(v) => (Some(v.to_string()), "done", None),
+            // A check's problems as they are: the user's message is about the end of the run.
+            Err(EngineError::Verification(p)) => (None, "failed", Some(p.join(" "))),
             Err(e) => (None, "failed", Some(e.to_string())),
         };
         self.store
@@ -320,26 +342,145 @@ impl TextEngine {
         json!({"scenario": s, "findings": findings, "prompt_warnings": warnings})
     }
 
-    async fn steps(&self, req: &RunRequest) -> Result<Written, EngineError> {
-        let id = req.run_id.as_str();
-        let saved = self.store.steps(id).await?;
+    /// Provider and model of `role`, as part of a step's inputs.
+    fn route_input(&self, role: Role) -> Value {
+        self.project
+            .route(role)
+            .map(|r| json!([r.provider, r.model]))
+            .unwrap_or(Value::Null)
+    }
+
+    /// Ask the checker about the facts in `scenario`; its problems are the error.
+    async fn verify(
+        &self,
+        run_id: &str,
+        saved: &[StepRecord],
+        metered: &Metered,
+        step: &'static str,
+        scenario: &Value,
+    ) -> Result<(), EngineError> {
         let pack = &self.pack;
-        let version = pack.cache_version();
+        let input = json!({"scenario": scenario, "pack": pack.cache_version(),
+            "route": self.route_input(Role::Verifier)});
+        self.step(run_id, saved, step, &input, async {
+            let verdict = self
+                .ask(
+                    metered,
+                    Ask {
+                        role: Role::Verifier,
+                        step,
+                        system: vec![pack.verify_prompt().to_owned()],
+                        user: scenario.to_string(),
+                        schema: &pack.verify_schema,
+                        max_tokens: pack.limits.verify,
+                    },
+                )
+                .await?;
+            if verdict["ok"] == true {
+                return Ok(verdict);
+            }
+            let mut problems: Vec<String> = verdict["problems"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|p| p.as_str().map(str::to_owned))
+                .collect();
+            if problems.is_empty() {
+                problems.push("The checker did not say what is wrong.".into());
+            }
+            Err(EngineError::Verification(problems))
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// Have the writer correct the `problems` the checker found; gives the corrected scenario,
+    /// checked against the pack's rules and cleaned of hype like a first draft.
+    async fn repair(
+        &self,
+        run_id: &str,
+        saved: &[StepRecord],
+        metered: &Metered,
+        topic: &str,
+        scenario: &Value,
+        problems: &[String],
+    ) -> Result<Value, EngineError> {
+        let pack = &self.pack;
+        let input = json!({"scenario": scenario, "problems": problems, "pack": pack.cache_version(),
+            "route": self.route_input(Role::Drafter)});
+        self.step(run_id, saved, "repair", &input, async {
+            let mut fixed = self
+                .ask(
+                    metered,
+                    Ask {
+                        role: Role::Drafter,
+                        step: "repair",
+                        system: vec![
+                            pack.scenario_prompt().to_owned(),
+                            pack.veo_prompt_guide().to_owned(),
+                            pack.repair_prompt().to_owned(),
+                        ],
+                        user: json!({"topic": topic, "scenario": scenario, "problems": problems})
+                            .to_string(),
+                        schema: &pack.scenario_schema,
+                        max_tokens: pack.limits.draft,
+                    },
+                )
+                .await?;
+            // The schema asks only for the scenes' narration, and a model may send back just what
+            // it changed.
+            fill_missing(&mut fixed, scenario);
+            let bare = |s: &Value| {
+                let scenes = s["scenes"].as_array();
+                scenes.is_some_and(|l| l.iter().any(|x| x["veo_prompt"].is_null()))
+            };
+            if bare(&fixed) && !bare(scenario) {
+                return Err(EngineError::Invalid {
+                    step: "repair",
+                    problems: vec!["a corrected scene has no video prompt".into()],
+                });
+            }
+            pack.validate_scenario(&fixed)
+                .map_err(|problems| EngineError::Invalid {
+                    step: "repair",
+                    problems,
+                })?;
+            Ok(self.lint(&fixed)["scenario"].take())
+        })
+        .await
+    }
+
+    async fn steps(&self, req: &RunRequest) -> Result<Written, EngineError> {
         let metered = Metered::open(
             self.store.clone(),
-            id,
-            version.clone(),
+            req.run_id.as_str(),
+            self.pack.cache_version(),
             self.caps,
             self.project.tokens_per_run(),
             self.project.pricing(),
         )
         .await?;
-        let route = |role| {
-            self.project
-                .route(role)
-                .map(|r| json!([r.provider, r.model]))
-                .unwrap_or(Value::Null)
-        };
+        let result = self.text_steps(req, &metered).await;
+        match &result {
+            // The run has its answer: writing again must ask the models again.
+            Ok(_) | Err(EngineError::Verification(_)) => metered.forget_all().await,
+            Err(EngineError::Invalid { .. }) => metered.forget_last().await,
+            // A network error, a budget or a cost limit: what was paid for is kept for the retry.
+            Err(_) => {}
+        }
+        result
+    }
+
+    async fn text_steps(
+        &self,
+        req: &RunRequest,
+        metered: &Metered,
+    ) -> Result<Written, EngineError> {
+        let id = req.run_id.as_str();
+        let saved = self.store.steps(id).await?;
+        let pack = &self.pack;
+        let version = pack.cache_version();
+        let route = |role| self.route_input(role);
 
         // 1. topic_check (code)
         let input = json!({"topic": req.topic, "log": sha(&Value::Array(req.topics.clone()))});
@@ -357,7 +498,7 @@ impl TextEngine {
             .step(id, &saved, "draft", &input, async {
                 let scenario = self
                     .ask(
-                        &metered,
+                        metered,
                         Ask {
                             role: Role::Drafter,
                             step: "draft",
@@ -412,7 +553,7 @@ impl TextEngine {
                 .to_string();
                 let answer = self
                     .ask(
-                        &metered,
+                        metered,
                         Ask {
                             role: Role::Reviewer,
                             step: "review",
@@ -480,37 +621,23 @@ impl TextEngine {
         let scenario = reviewed["scenario"].clone();
         let edits = reviewed["edits"].as_array().cloned().unwrap_or_default();
 
-        // 5. verify (model)
-        let input = json!({"scenario": scenario, "pack": version, "route": route(Role::Verifier)});
-        self.step(id, &saved, "verify", &input, async {
-            let verdict = self
-                .ask(
-                    &metered,
-                    Ask {
-                        role: Role::Verifier,
-                        step: "verify",
-                        system: vec![pack.verify_prompt().to_owned()],
-                        user: scenario.to_string(),
-                        schema: &pack.verify_schema,
-                        max_tokens: pack.limits.verify,
-                    },
-                )
-                .await?;
-            if verdict["ok"] == true {
-                Ok(verdict)
-            } else {
-                let problems = verdict["problems"]
-                    .as_array()
-                    .map(|a| {
-                        a.iter()
-                            .filter_map(|p| p.as_str().map(str::to_owned))
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                Err(EngineError::Verification(problems))
+        // 5. verify (model); 6. repair (model) and verify again, once, when it found problems
+        let checked = self.verify(id, &saved, metered, "verify", &scenario).await;
+        let (scenario, edits) = match checked {
+            Ok(()) => (scenario, edits),
+            Err(EngineError::Verification(problems)) => {
+                let fixed = self
+                    .repair(id, &saved, metered, &req.topic, &scenario, &problems)
+                    .await?;
+                self.verify(id, &saved, metered, "verify_again", &fixed)
+                    .await?;
+                // An edit whose text the correction changed can no longer be dropped.
+                let mut edits = edits;
+                edits.retain(|e| fixed.pointer(e["path"].as_str().unwrap_or("")) == e.get("after"));
+                (fixed, edits)
             }
-        })
-        .await?;
+            Err(e) => return Err(e),
+        };
 
         // The cast is the user's to approve, never the model's.
         let mut scenario = scenario;
@@ -547,6 +674,7 @@ mod tests {
         id: &'static str,
         replies: Mutex<VecDeque<String>>,
         calls: AtomicU32,
+        asked: Mutex<Vec<String>>,
     }
 
     impl Fake {
@@ -555,10 +683,15 @@ mod tests {
                 id,
                 replies: Mutex::new(replies.iter().map(Value::to_string).collect()),
                 calls: AtomicU32::new(0),
+                asked: Mutex::default(),
             })
         }
         fn calls(&self) -> u32 {
             self.calls.load(Ordering::SeqCst)
+        }
+        /// The user message of every call.
+        fn asked(&self) -> Vec<String> {
+            self.asked.lock().unwrap().clone()
         }
         fn push(&self, reply: Value) {
             self.replies.lock().unwrap().push_back(reply.to_string());
@@ -576,7 +709,9 @@ mod tests {
         fn caps(&self) -> Caps {
             Caps::default()
         }
-        async fn complete(&self, _req: ChatRequest) -> Result<ChatResponse, ProviderError> {
+        async fn complete(&self, req: ChatRequest) -> Result<ChatResponse, ProviderError> {
+            let text = req.messages.last().map(|m| m.content.clone());
+            self.asked.lock().unwrap().push(text.unwrap_or_default());
             self.calls.fetch_add(1, Ordering::SeqCst);
             let text = self.replies.lock().unwrap().pop_front().unwrap_or_default();
             Ok(ChatResponse {
@@ -728,24 +863,163 @@ mod tests {
         assert_eq!((r.drafter.calls(), r.verifier.calls()), (1, 2));
     }
 
+    fn problem(text: &str) -> Value {
+        json!({"ok": false, "problems": [text]})
+    }
+
+    fn retry(run_id: &str) -> RunRequest {
+        RunRequest {
+            run_id: run_id.into(),
+            ..request("t")
+        }
+    }
+
     #[tokio::test]
-    async fn a_problem_the_checker_found_stays_until_the_scenario_changes() {
-        let bad = json!({"ok": false, "problems": ["Scene 2 skips the tap."]});
+    async fn problems_the_checker_found_go_back_to_the_writer_once() {
+        let mut fixed = scenario(true);
+        fixed["scenes"][1]["narration"] =
+            json!("Tap around the edge of the lid with a metal spoon handle, gently.");
+        // One edit of the line that is corrected, one of a line that is not.
+        let patch = json!({"patches": [
+            {"path": "/scenes/1/narration", "value": "Tap around the rim of the lid with the back of a spoon.", "reason": "a"},
+            {"path": "/scenes/3/narration", "value": "Dry hands grip better than wet ones, so wipe them first.", "reason": "b"}
+        ]});
+        fixed["scenes"][3]["narration"] = patch["patches"][1]["value"].clone();
+        let r = rig(
+            "review_policy = \"always\"",
+            vec![scenario(true), fixed.clone()],
+            vec![problem("Scene 2 names no metal."), ok()],
+            vec![patch],
+        )
+        .await;
+        let done = r.engine.run(&request("t")).await.unwrap();
+        assert_eq!(
+            done.scenario["scenes"][1]["narration"],
+            fixed["scenes"][1]["narration"]
+        );
+        assert!(done.scenario.get("casting_confirmed").is_none());
+        assert_eq!((r.drafter.calls(), r.verifier.calls()), (2, 2));
+        assert_eq!(done.edits.len(), 1, "{:?}", done.edits);
+        assert_eq!(done.edits[0]["path"], "/scenes/3/narration");
+        let asked = r.drafter.asked();
+        assert!(asked[1].contains("Scene 2 names no metal."));
+        assert!(asked[1].contains("Tap around the rim"));
+    }
+
+    #[tokio::test]
+    async fn a_scenario_that_stays_wrong_fails_and_the_next_try_asks_the_models_again() {
+        let mut second = scenario(true);
+        second["title"] = json!("How to open a tight jar");
         let r = rig(
             "review_policy = \"never\"",
-            vec![scenario(true)],
-            vec![bad],
+            vec![scenario(true), second],
+            vec![problem("First."), problem("Scene 2 skips the tap.")],
             vec![],
         )
         .await;
         let err = r.engine.run(&request("t")).await.unwrap_err();
-        assert!(err.to_string().contains("Scene 2 skips the tap."));
-        // Same scenario, same question: the cached verdict answers without a new call.
-        assert!(matches!(
-            r.engine.run(&request("t")).await.unwrap_err(),
-            EngineError::Verification(_)
-        ));
-        assert_eq!(r.verifier.calls(), 1);
+        assert!(matches!(&err, EngineError::Verification(p) if p == &["Scene 2 skips the tap."]));
+        assert!(err.to_string().contains("nothing was saved"));
+        // The app gives every press of the button its own run id.
+        r.drafter.push(scenario(true));
+        r.verifier.push(ok());
+        assert!(r.engine.run(&retry("r2")).await.is_ok());
+        assert_eq!((r.drafter.calls(), r.verifier.calls()), (3, 3));
+        // Also after a good one: "Write it again" is a new text.
+        r.drafter.push(scenario(true));
+        r.verifier.push(ok());
+        assert!(r.engine.run(&retry("r3")).await.is_ok());
+        assert_eq!((r.drafter.calls(), r.verifier.calls()), (4, 4));
+    }
+
+    #[tokio::test]
+    async fn a_correction_that_leaves_fields_out_keeps_the_old_ones() {
+        let r = rig(
+            "review_policy = \"never\"",
+            vec![
+                scenario(true),
+                json!({"title": "How to open a tight jar", "scenes": scenario(true)["scenes"]}),
+            ],
+            vec![problem("The title is wrong."), ok()],
+            vec![],
+        )
+        .await;
+        let done = r.engine.run(&request("t")).await.unwrap().scenario;
+        assert_eq!(done["title"], "How to open a tight jar");
+        for field in ["description", "outro", "verified_steps", "visual_bible"] {
+            assert_eq!(done[field], scenario(true)[field], "{field}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_corrected_scene_never_loses_its_video_prompt() {
+        let line = |n: &Value| json!({"narration": n["narration"]});
+        let all = scenario(true);
+        let scenes = all["scenes"].as_array().unwrap();
+        let mut same: Vec<Value> = scenes.iter().map(line).collect();
+        same[1]["narration"] = json!("Tap around the edge of the lid with a metal spoon handle.");
+        let run = |reply: Vec<Value>| async move {
+            let r = rig(
+                "review_policy = \"never\"",
+                vec![scenario(true), json!({"scenes": reply})],
+                vec![problem("Scene 2 names no metal."), ok()],
+                vec![],
+            )
+            .await;
+            r.engine.run(&request("t")).await
+        };
+        let done = run(same.clone()).await.unwrap().scenario;
+        assert_eq!(done["scenes"][1]["narration"], same[1]["narration"]);
+        for (scene, before) in done["scenes"].as_array().unwrap().iter().zip(scenes) {
+            assert_eq!(scene["veo_prompt"], before["veo_prompt"]);
+        }
+        // One scene fewer: nobody can tell which prompt belongs where.
+        same.pop();
+        let err = run(same).await.unwrap_err();
+        assert!(err.to_string().contains("no video prompt"), "{err}");
+        // A real correction may add or drop a scene.
+        assert!(run(scenes[..3].to_vec()).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_draft_that_breaks_the_rules_is_not_used_again() {
+        let mut bad = scenario(true);
+        bad["scenes"][1]["narration"] = json!("Please subscribe to my channel.");
+        let r = rig("review_policy = \"never\"", vec![bad], vec![], vec![]).await;
+        assert!(r.engine.run(&request("t")).await.is_err());
+        r.drafter.push(scenario(true));
+        r.verifier.push(ok());
+        assert!(r.engine.run(&retry("r2")).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_good_draft_is_kept_when_the_checker_gave_no_usable_answer() {
+        let r = rig(
+            "review_policy = \"never\"",
+            vec![scenario(true)],
+            vec![],
+            vec![],
+        )
+        .await;
+        r.verifier.push_raw("Sorry, I cannot do that.");
+        assert!(r.engine.run(&request("t")).await.is_err());
+        r.verifier.push(ok());
+        assert!(r.engine.run(&retry("r2")).await.is_ok());
+        assert_eq!(r.drafter.calls(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_no_without_a_reason_is_still_a_no() {
+        let no = json!({"ok": false, "problems": []});
+        let r = rig(
+            "review_policy = \"never\"",
+            vec![scenario(true), scenario(true)],
+            vec![no.clone(), no],
+            vec![],
+        )
+        .await;
+        let err = r.engine.run(&request("t")).await.unwrap_err();
+        assert!(err.to_string().contains("did not say what is wrong"));
     }
 
     #[tokio::test]
