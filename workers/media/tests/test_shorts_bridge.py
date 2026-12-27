@@ -600,6 +600,20 @@ def test_a_stopped_recording_leaves_all_of_the_old_voice_or_all_of_the_new(
     assert not (job / ".new-voice-ready").exists()
 
 
+def test_another_language_makes_the_recording_stale(fake_bridge):
+    bridge, job = fake_bridge
+    _approved(job)
+    bridge.prepare({"job": str(job)})
+    data, audio = bridge._read_scenario_file(job), job / "narration.wav"
+    assert not bridge._words_changed(job, data, audio)
+    bridge._module("language").job_language = lambda _job: {"id": "tr"}
+    bridge._module("language").narrator = lambda _voice: "F1"
+    assert bridge._words_changed(job, data, audio)
+    bridge._scenario = lambda _job, keep=bridge._scenario: {**keep(_job), "language": {"id": "tr"}}
+    bridge.prepare({"job": str(job)})
+    assert not bridge._words_changed(job, data, audio)
+
+
 # ---- clips (TF-00018/19) --------------------------------------------------------------------
 
 
@@ -1454,7 +1468,7 @@ def test_reworded_script_with_the_same_scene_count_is_refused(all_clips):
     data = json.loads((job / "scenario.json").read_text())
     data["scenes"][0]["narration"] = "Completely different words that were never recorded."
     (job / "scenario.json").write_text(json.dumps(data))
-    with pytest.raises(BridgeError, match="script changed"):
+    with pytest.raises(BridgeError, match="language changed"):
         bridge.assemble({"job": str(job), "record_topic": False})
 
 

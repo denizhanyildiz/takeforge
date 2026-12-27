@@ -83,6 +83,16 @@ def test_turkish_capitals_and_the_font_for_russian(shorts, tmp_path):
     assert (tmp_path / "fonts" / "Montserrat-Bold.ttf").stat().st_size > 100_000
 
 
+def test_a_line_without_words_is_named(shorts, tmp_path, monkeypatch):
+    pytest.importorskip("numpy")
+    pytest.importorskip("soundfile")
+    tts = shorts("tts")
+    monkeypatch.setitem(tts.CFG, "voice", "af_bella")
+    monkeypatch.setattr(tts, "_foreign", lambda _lang, _voice: lambda _text: [])
+    with pytest.raises(shorts("language").VoiceError, match="Scene 1 has no words"):
+        tts.make_voice([{"narration": "... !"}], tmp_path, RECORDS["es"])
+
+
 def test_viewers_are_told_that_the_voice_is_made_by_ai(shorts, tmp_path):
     youtube = shorts("youtube")
     youtube.write_youtube(tmp_path, {**_scenario("x"), "language": RECORDS["tr"]})

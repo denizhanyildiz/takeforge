@@ -150,7 +150,7 @@ export default function Voice({ job, clipsDone, onChanged, onNext }: Props) {
       {data.stale && (
         <Alert tone="warning">
           <Alert.Icon />
-          <Alert.Title>The script changed after this narration was made</Alert.Title>
+          <Alert.Title>The script or the language changed after this narration was made</Alert.Title>
           <Alert.Description>Make it again so the voice, the captions and the clip lengths match the script.</Alert.Description>
         </Alert>
       )}

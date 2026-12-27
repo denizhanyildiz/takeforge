@@ -12,7 +12,7 @@ name = "English"
 [[language]]
 id = "tr"
 name = "Turkish"
-words = "65-90"
+words = "85-120"
 subscribe = 'abone'
 outro = "Umarım işine yarar. Beğenmeyi ve abone olmayı unutma, yenileri yolda."
 banner = "BEĞEN VE ABONE OL"
@@ -24,7 +24,7 @@ swipe = "Adımlar için kaydır"
 [[language]]
 id = "es"
 name = "Spanish"
-words = "80-110"
+words = "110-150"
 subscribe = 'suscr[ií]b'
 outro = "Espero que te sirva. Dale a me gusta y suscríbete para ver más."
 banner = "DALE LIKE Y SUSCRÍBETE"
@@ -36,7 +36,7 @@ swipe = "Desliza para ver los pasos"
 [[language]]
 id = "fr"
 name = "French"
-words = "80-110"
+words = "110-150"
 subscribe = 'abonne'
 outro = "J'espère que ça t'aidera. Mets un like et abonne-toi pour la suite."
 banner = "LIKE ET ABONNE-TOI"
@@ -48,7 +48,7 @@ swipe = "Fais glisser pour les étapes"
 [[language]]
 id = "ru"
 name = "Russian"
-words = "65-90"
+words = "90-130"
 subscribe = 'подпи(?:ш(?:ись|итесь)|сывай|ск)'
 outro = "Надеюсь, это поможет. Ставь лайк и подпишись, чтобы увидеть больше."
 banner = "ЛАЙК И ПОДПИСКА"

@@ -321,8 +321,6 @@ Open questions for the user are listed with the ADR (TF-00052): which cloud mode
 | TF-00181 | `providers` + `desktop`: the version of a model is selectable (Claude plan, Antigravity's own list), also for the animations made in Clips. Only versions that really work are listed; the version on Gemini's web page is chosen there. | Tester passes; merged. |
 | TF-00182 | `packs` + `desktop` + `workers`: the visual style of a video is picked from example pictures (14 styles) and opens every clip prompt. Nine pictures are still to be made. | Tester passes; merged. |
 | TF-00183 | `packs` + `desktop` + `workers`: the language of a video is selectable (English, Turkish, Spanish, French, Russian): script, voice, subtitles, thumbnail, outro and YouTube text. | Tester passes; merged. |
-| next | Visual style of the generated videos, with example pictures; prompts and rules follow the style. | Tester passes; merged. |
-| next | Language of the generated video (scenario, voice, subtitles, end card). Voices need a licence that allows commercial use. | Tester passes; merged. |
 | next | App screens in Turkish, Spanish, French and Russian. | Tester passes; merged. |
 
 See [ARCHITECTURE.md §10](ARCHITECTURE.md): media port + first-run setup wizard (M3), MCP host for third-party servers (M4), Windows parity + signed installers (M5), extras (M6).

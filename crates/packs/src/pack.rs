@@ -127,7 +127,7 @@ pub struct Language {
     pub id: String,
     /// English name, shown to the user and to the writer.
     pub name: String,
-    /// How many words of narration fit the usual length, e.g. `65-90`.
+    /// How many words of narration fit the usual length, e.g. `85-120`.
     pub words: String,
     /// Regex that finds a call to subscribe.
     pub subscribe: String,

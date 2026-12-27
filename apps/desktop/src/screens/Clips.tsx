@@ -591,7 +591,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
       {data.stale && (
         <Alert tone="warning">
           <Alert.Icon />
-          <Alert.Title>The script changed after these clip cards were built</Alert.Title>
+          <Alert.Title>The script or the language changed after these clip cards were built</Alert.Title>
           <Alert.Description>
             Make the narration again on the Voice stage so every prompt and target length matches the current script.
           </Alert.Description>

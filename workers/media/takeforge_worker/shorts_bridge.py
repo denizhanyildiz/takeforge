@@ -380,6 +380,11 @@ def _seconds(value: Any) -> float | None:
     return None
 
 
+def _language_mark(lang: dict[str, str]) -> list[str]:
+    """What the sidecar adds to the lines of a recording that is not English."""
+    return [f"language: {lang['id']}"] if lang else []
+
+
 def narration_lines(data: dict[str, Any]) -> list[str]:
     """The words the narration reads, scene by scene, then the outro."""
     scenes = data.get("scenes")
@@ -798,7 +803,12 @@ class ShortsBridge:
             )
             # The words as read aloud: after the legacy clean-up (hype words, spacing), like `data`.
             (new / NARRATION_LINES).write_text(
-                json.dumps(narration_lines(data), indent=2, ensure_ascii=False), encoding="utf-8"
+                json.dumps(
+                    narration_lines(data) + _language_mark(data.get("language") or {}),
+                    indent=2,
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
             )
             os.replace(new, job / VOICE_READY_DIR)
         self._take_new_voice(job)
@@ -925,15 +935,16 @@ class ShortsBridge:
         except BridgeError:
             return data
 
-    @staticmethod
-    def _words_changed(job: Path, data: dict[str, Any], audio: Path) -> bool:
-        """Whether the lines differ from the recorded ones (by the sidecar; recordings made
-        before it existed fall back to "scenario saved after the recording")."""
+    def _words_changed(self, job: Path, data: dict[str, Any], audio: Path) -> bool:
+        """Whether the lines or their language differ from the recorded ones (by the sidecar;
+        recordings made before it existed fall back to "scenario saved after the recording")."""
+        mark = _language_mark(self._module("language").job_language(job))
         try:
             recorded = json.loads((job / NARRATION_LINES).read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return (job / "scenario.json").stat().st_mtime > audio.stat().st_mtime + 1
-        return recorded != narration_lines(data)
+            newer = (job / "scenario.json").stat().st_mtime > audio.stat().st_mtime + 1
+            return newer or bool(mark)  # those recordings are English
+        return recorded != narration_lines(data) + mark
 
     def brief(self, params: dict[str, Any]) -> dict[str, Any]:
         """Rebuild BRIEF.md / veo_brief.json and return the per-scene prompt cards."""
@@ -1579,7 +1590,8 @@ class ShortsBridge:
         scenes = pipeline._full_scenes(data, topic)
         if len(durations) != len(scenes) or self._words_changed(job, data, job / "narration.wav"):
             raise BridgeError(
-                "The script changed after the narration was made. Make the narration again."
+                "The script or the language changed after the narration was made. Make the "
+                "narration again."
             )
 
         video, previous, marker = job / "video.mp4", job / PREVIOUS_VIDEO, job / ASSEMBLY_MARKER

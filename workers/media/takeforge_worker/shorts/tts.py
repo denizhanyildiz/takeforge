@@ -9,7 +9,7 @@ import soundfile as sf
 
 from .config import CFG, SR, VOICES_DIR
 from .console import log
-from .language import narrator, supertonic, timed_words
+from .language import VoiceError, narrator, supertonic, timed_words
 from .subtitles import WORDS_FILE, spoken_words
 
 SENTENCE_GAP_S = (
@@ -71,12 +71,17 @@ def make_voice(scenes, job, lang=None):
     read = _foreign(lang, CFG["voice"]) if lang else _kokoro(CFG["voice"])
     pad = np.zeros(int(SR * CFG.get("scene_gap_s", 0.25)), dtype=np.float32)
     parts, durs, words = [], [], []
-    for s in scenes:
+    for i, s in enumerate(scenes, 1):
         chunks, spoken = [], []
         for a, timed in read(s["narration"]):
             at = sum(map(len, chunks)) / SR
             spoken += [[st + at, en + at, w] for st, en, w in timed]
             chunks.append(a)
+        if not chunks:
+            raise VoiceError(
+                f"Scene {i} has no words to read aloud. Write its line on the Scenario step, then "
+                "try again."
+            )
         a, cut = trim_silence(np.concatenate(chunks))  # trim leading/trailing silence
         scene_at, length = sum(durs), len(a) / SR
         for st, en, w in spoken:

@@ -257,7 +257,7 @@ function LanguageCard({
   onPick,
 }: {
   choices: VideoChoices;
-  disabled: boolean;
+  disabled?: boolean;
   note: string;
   onPick: (language: string) => void;
 }) {
@@ -301,7 +301,6 @@ function LanguageCard({
 /** Language and style of a video that exists. A change is saved at once and counts from now on. */
 function JobChoices({ job }: { job: string }) {
   const [view, setView] = useState<VideoChoices | null>(null);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -313,33 +312,30 @@ function JobChoices({ job }: { job: string }) {
     };
   }, [job]);
 
-  async function pick(change: { chosen: string } | { language: string }) {
-    if (!view) return;
-    setSaving(true);
+  /** Saves run one after the other, and nothing is switched off meanwhile: the arrow keys walk
+   * through the styles faster than they are saved. */
+  const saves = useRef(Promise.resolve());
+  function pick(change: { chosen: string } | { language: string }) {
     setError(null);
-    try {
-      await ("chosen" in change ? setLook(job, change.chosen) : setLanguage(job, change.language));
-      setView({ ...view, ...change });
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setSaving(false);
-    }
+    setView((v) => v && { ...v, ...change });
+    const save = saves.current
+      .then(() => ("chosen" in change ? setLook(job, change.chosen) : setLanguage(job, change.language)))
+      .then(() => undefined)
+      .catch(async (e) => {
+        setError(String(e));
+        const kept = await getLooks(job).catch(() => null);
+        if (kept && saves.current === save) setView(kept);
+      });
+    saves.current = save;
   }
 
   return (
     <>
-      {error && (
-        <div className="mt-5">
-          <ErrorText>{error}</ErrorText>
-        </div>
-      )}
       {view && (
         <LanguageCard
           choices={view}
-          disabled={saving}
-          onPick={(language) => void pick({ language })}
-          note="After a change, write the scenario again and make the narration again: what exists stays as it is."
+          onPick={(language) => pick({ language })}
+          note="After a change, write the scenario again and make the narration again before you build the video."
         />
       )}
       {view && (
@@ -351,9 +347,14 @@ function JobChoices({ job }: { job: string }) {
             </Card.Description>
           </Card.Header>
           <Card.Content>
-            <LookPicker looks={view.looks} value={view.chosen} disabled={saving} onPick={(chosen) => void pick({ chosen })} />
+            <LookPicker looks={view.looks} value={view.chosen} onPick={(chosen) => pick({ chosen })} />
           </Card.Content>
         </Card>
+      )}
+      {error && (
+        <div className="sticky bottom-4 z-10 mt-5 rounded-lg border bg-card p-3 shadow-lg">
+          <ErrorText>{error}</ErrorText>
+        </div>
       )}
     </>
   );
