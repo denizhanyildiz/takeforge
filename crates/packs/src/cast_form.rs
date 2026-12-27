@@ -136,11 +136,14 @@ impl Pack {
 
     /// Write the user's answers into `visual_bible` and approve the cast. `answers` maps each card
     /// to its description; an empty answer keeps the current look, except for people and animals,
-    /// which must be answered. Returns the normalised scenario to save and the new bible.
+    /// which must be answered. The approved hands, and the channel's place `set` (empty: none)
+    /// when the video has none of its own, are written too: the clip prompts read only the bible.
+    /// Returns the normalised scenario to save and the new bible.
     pub fn apply_cast(
         &self,
         data: &Value,
         hands: &str,
+        set: &str,
         answers: &Value,
     ) -> Result<(Value, Value), String> {
         let Some(answers) = answers.as_object() else {
@@ -166,6 +169,7 @@ impl Pack {
             .cloned()
             .unwrap_or_default();
         let mut must_decide = Vec::new();
+        let mut approved_hands = None;
         for card in &cards {
             let entity = card["entity"].as_str().unwrap_or("");
             let text = match answers.get(entity) {
@@ -178,15 +182,15 @@ impl Pack {
                     "The description of '{entity}' is too long; keep it short."
                 ));
             }
-            if text.is_empty() {
-                if card["ask_always"] == true && entity != HANDS_CARD {
-                    must_decide.push(entity.to_owned());
-                }
+            if entity == HANDS_CARD {
+                let shown = card["description"].as_str().unwrap_or("").trim();
+                let text = [text, shown, hands].into_iter().find(|t| !t.is_empty());
+                approved_hands = text.map(str::to_owned);
                 continue;
             }
-            if entity == HANDS_CARD {
-                if text != card["description"].as_str().unwrap_or("").trim() {
-                    bible.insert("hands".into(), json!(text));
+            if text.is_empty() {
+                if card["ask_always"] == true {
+                    must_decide.push(entity.to_owned());
                 }
                 continue;
             }
@@ -215,6 +219,22 @@ impl Pack {
                 .collect();
             return Err(format!("Still missing a description: {}", list.join(", ")));
         }
+        if let Some(text) = approved_hands {
+            bible.retain(|k, _| k.to_lowercase() != "hands");
+            bible.insert("hands".into(), json!(text));
+        }
+        let place = bible
+            .iter()
+            .filter(|(k, _)| k.to_lowercase() == "setting")
+            .filter_map(|(_, v)| v.as_str().map(str::trim))
+            .chain([set])
+            .find(|s| !s.is_empty())
+            .map(str::to_owned);
+        if let Some(text) = place {
+            bible.retain(|k, _| k.to_lowercase() != "setting");
+            bible.insert("setting".into(), json!(text));
+        }
+        updated["visual_bible"] = Value::Object(bible.clone());
         updated["casting_confirmed"] = Value::Bool(true);
         let scenario = self
             .normalize_scenario(&updated)
@@ -273,20 +293,21 @@ mod tests {
             .apply_cast(
                 &data,
                 "gloved hands",
+                "",
                 &json!({"knife": "a steel chef's knife"}),
             )
             .unwrap_err();
         assert!(err.contains("must decide") && err.contains("cat"), "{err}");
         let err = p
-            .apply_cast(&data, "gloved hands", &json!({"dog": "x"}))
+            .apply_cast(&data, "gloved hands", "", &json!({"dog": "x"}))
             .unwrap_err();
         assert!(err.contains("not in this video's cast"), "{err}");
         let err = p
-            .apply_cast(&data, "gloved hands", &json!({"cat": 5}))
+            .apply_cast(&data, "gloved hands", "", &json!({"cat": 5}))
             .unwrap_err();
         assert!(err.contains("must be text"), "{err}");
         let err = p
-            .apply_cast(&data, "gloved hands", &json!({"cat": "a grey cat"}))
+            .apply_cast(&data, "gloved hands", "", &json!({"cat": "a grey cat"}))
             .unwrap_err();
         assert!(
             err.contains("Still missing") && err.contains("knife"),
@@ -294,12 +315,69 @@ mod tests {
         );
         let all = json!({"cat": " a grey cat ", "knife": "a steel chef's knife", "tomato": "one ripe tomato", "board": "a wooden board"});
         let (scenario, bible) = p
-            .apply_cast(&data, "gloved hands", &all)
+            .apply_cast(&data, "gloved hands", "", &all)
             .unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(scenario["casting_confirmed"], true);
         assert_eq!(bible["cat"], "a grey cat");
         assert_eq!(scenario["visual_bible"], bible);
         assert!(p.casting.status(&scenario, "gloved hands").0);
+    }
+
+    /// The hands and place of Settings → Models reach the clip prompts through the bible.
+    #[test]
+    fn the_channel_hands_and_place_are_written_when_the_cast_is_approved() {
+        let p = pack();
+        let all = json!({"cat": "a grey cat", "knife": "a steel knife", "tomato": "one ripe tomato", "board": "a wooden board"});
+        let approve = |data: &Value, answers: &Value| {
+            p.apply_cast(data, "gloved hands", "a garage", answers)
+                .unwrap()
+                .1
+        };
+        let mut data = p.normalize_scenario(&scenario()).unwrap();
+        let bible = approve(&data, &all);
+        assert_eq!(bible["hands"], "gloved hands");
+        assert_eq!(bible["setting"], "a kitchen", "the video's own place wins");
+
+        data["visual_bible"] = json!({"Hands": "a chef's hands", "Setting": "a boat"});
+        assert_eq!(approve(&data, &all)["setting"], "a boat");
+        data["visual_bible"] = json!({"Hands": "a chef's hands"});
+        let bible = approve(&data, &all);
+        assert_eq!(
+            bible["hands"], "a chef's hands",
+            "the video's own hands win"
+        );
+        assert!(bible.get("Hands").is_none());
+        assert_eq!(bible["setting"], "a garage");
+
+        data["visual_bible"]["Hands"] = json!(" ");
+        assert_eq!(approve(&data, &all)["hands"], "gloved hands");
+
+        let mut typed = all.clone();
+        typed[HANDS_CARD] = json!("a child's hands");
+        assert_eq!(approve(&data, &typed)["hands"], "a child's hands");
+
+        data["scenes"][0]["veo_prompt"] = json!("A knife lies on the board by a tomato.");
+        data["visual_bible"] = json!({});
+        assert!(
+            approve(&data, &all).get("hands").is_none(),
+            "no hands shown"
+        );
+    }
+
+    /// The saved hands ("... young woman") must not pass for the look of a woman in a scene.
+    #[test]
+    fn a_person_added_after_the_approval_is_still_asked_about() {
+        let p = pack();
+        let hands = "the hands of one young woman";
+        let mut data = p.normalize_scenario(&scenario()).unwrap();
+        let all = json!({"cat": "a grey cat", "knife": "a steel knife", "tomato": "one ripe tomato", "board": "a wooden board"});
+        (data, _) = p.apply_cast(&data, hands, "", &all).unwrap();
+        data["scenes"][2]["veo_prompt"] = json!("A woman smiles.");
+        let err = p.apply_cast(&data, hands, "", &all).unwrap_err();
+        assert!(
+            err.contains("must decide") && err.contains("woman"),
+            "{err}"
+        );
     }
 
     /// Output of the legacy bridge's `_cast_rows` + `_scenes_of` for the same input.

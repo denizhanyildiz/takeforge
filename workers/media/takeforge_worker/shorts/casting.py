@@ -58,7 +58,7 @@ CATEGORIES = {
     },
     "hands": {
         "ask_always": True,
-        "words": ["hand", "fingers", "fingertips", "thumb", "palm"],
+        "words": ["hand", "finger", "fingertip", "thumb", "palm"],
         "attributes": [
             "whose hands (age, gender)",
             "skin tone",
@@ -325,13 +325,16 @@ def _scene_prompts(data):
 def uncovered(data, hands_default=""):
     """Entities that appear in the prompts but have no visual_bible description.
     Returns {word: {"category": c, "scenes": [...]}}."""
-    covered = _bible_text(data.get("visual_bible"))
+    bible = data.get("visual_bible") or {}
+    covered = _bible_text(bible)
+    # "The hands of a young woman" does not say how a woman in the scene looks.
+    without_hands = _bible_text({k: v for k, v in bible.items() if k.lower() != "hands"})
     miss = {}
     for label, prompt in _scene_prompts(data):
         for w, cat in entities_in(prompt).items():
             if cat == "hands" and hands_default:
                 continue  # channel presenter hands (hands_description)
-            if _word_re(w).search(covered):
+            if _word_re(w).search(covered if cat == "hands" else without_hands):
                 continue
             miss.setdefault(w, {"category": cat, "scenes": []})["scenes"].append(label)
     return miss

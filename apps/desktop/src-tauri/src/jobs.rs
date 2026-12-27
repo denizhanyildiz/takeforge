@@ -548,11 +548,12 @@ pub fn save_cast(
     shorts_root: &Path,
     job: &Path,
     hands: &str,
+    set: &str,
     answers: &Value,
 ) -> Result<Value, String> {
     let job = job_dir(shorts_root, job)?;
     let data = load_scenario(pack, &job)?;
-    let (scenario, bible) = pack.apply_cast(&data, hands, answers)?;
+    let (scenario, bible) = pack.apply_cast(&data, hands, set, answers)?;
     write_scenario(&job, &scenario)?;
     let (ok, problems) = pack.casting.status(&scenario, hands);
     Ok(serde_json::json!({ "job": job, "ok": ok, "problems": problems, "visual_bible": bible }))
@@ -681,6 +682,19 @@ pub fn saved_scenario(
     })
 }
 
+/// The made videos a new scenario of `job` must not repeat. A finished video is in the log itself,
+/// and writing its scenario again is not a repeat.
+pub fn topics_to_avoid(shorts_root: &Path, job: &Path, topic: &str) -> Vec<Value> {
+    let mut log = std::fs::read_to_string(shorts_root.join(TOPIC_LOG))
+        .map(|t| takeforge_packs::topics::parse(&t))
+        .unwrap_or_default();
+    // `.assembling.json`: a first build that was stopped (see `summarize`).
+    if job.join("video.mp4").is_file() && !job.join(".assembling.json").exists() {
+        log.retain(|e| !same_topic(e, topic));
+    }
+    log
+}
+
 /// Whether the pipeline's topic log (`produced_topics.json`) lists `topic`.
 pub fn topic_logged(shorts_root: &Path, topic: &str) -> bool {
     std::fs::read_to_string(shorts_root.join(TOPIC_LOG))
@@ -806,6 +820,22 @@ mod tests {
     }
 
     #[test]
+    fn a_finished_video_does_not_block_its_own_new_scenario() {
+        let root = temp("avoid");
+        let job = create_job(&root, "How to peel garlic", false, "20261221-1000").unwrap();
+        std::fs::write(
+            root.join(TOPIC_LOG),
+            r#"[{"topic":"How to peel garlic"},{"topic":"How to boil rice"}]"#,
+        )
+        .unwrap();
+        let avoid = || topics_to_avoid(&root, &job, "How to peel garlic");
+        assert_eq!(avoid().len(), 2, "another video made it");
+        std::fs::write(job.join("video.mp4"), "v").unwrap();
+        assert_eq!(avoid(), [serde_json::json!({"topic": "How to boil rice"})]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn slugs_are_ascii_dashed_and_at_most_fifty_characters() {
         assert_eq!(slug("Çay: nasıl demlenir?"), "ay-nas-l-demlenir");
         assert_eq!(slug("???"), "video");
@@ -824,11 +854,12 @@ mod tests {
         let report = check_job(&p, &root, &job, "gloved hands").unwrap();
         assert_eq!(report["ready"], false);
         assert_eq!(report["cast"]["ok"], false);
-        let err = save_cast(&p, &root, &job, "gloved hands", &serde_json::json!({})).unwrap_err();
+        let err =
+            save_cast(&p, &root, &job, "gloved hands", "", &serde_json::json!({})).unwrap_err();
         assert!(err.contains("must decide"), "{err}");
         let before = std::fs::read_to_string(job.join("scenario.json")).unwrap();
         let answers = serde_json::json!({"cat": "a grey cat", "knife": "a steel knife", "garlic": "one garlic bulb"});
-        let saved = save_cast(&p, &root, &job, "gloved hands", &answers).unwrap();
+        let saved = save_cast(&p, &root, &job, "gloved hands", "", &answers).unwrap();
         assert_eq!(saved["ok"], true);
         assert_ne!(
             std::fs::read_to_string(job.join("scenario.json")).unwrap(),
