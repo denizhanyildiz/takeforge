@@ -10,6 +10,7 @@ import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
 import { Menu } from "@/components/panelui/menu";
 import { Message } from "@/components/panelui/message";
+import { Markdown } from "@/components/Markdown";
 import { Prompt } from "@/components/panelui/prompt";
 import { Spinner } from "@/components/panelui/spinner";
 import { Switch } from "@/components/panelui/switch";
@@ -516,11 +517,7 @@ function Turn({
                   i % 2 ? (
                     <Code key={i} text={part.replace(/\n$/, "")} />
                   ) : (
-                    part.trim() && (
-                      <p key={i} className="whitespace-pre-wrap">
-                        {part.trim()}
-                      </p>
-                    )
+                    <Markdown key={i} text={part} />
                   ),
                 )}
               </div>
