@@ -265,6 +265,8 @@ export interface AlertDialogContentProps extends Omit<ComponentProps<'div'>, 'ch
    * Default `neutral`.
    */
   tone?: AlertDialogTone;
+  /** Where the focus goes when it closes, for a dialog opened without a `Trigger`. */
+  finalFocus?: ComponentProps<typeof Primitive.Popup>['finalFocus'];
   /** `sm` is narrower, with the question centred over the answers. Default `default`. */
   size?: 'default' | 'sm';
   /** Frost the page behind the dialog instead of only dimming it. */

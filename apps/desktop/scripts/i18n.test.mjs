@@ -17,6 +17,8 @@ const t = translator({
   "narration {} s": "seslendirme {} sn",
   "Clips are missing for: {}.": "Eksik klipler: {}.",
   Cinematic: "Sinematik",
+  "Create a new video": "Yeni video oluştur",
+  "{} (failed)": "{} (başarısız)",
 });
 
 test("texts, values and errors inside errors are translated", () => {
@@ -34,7 +36,10 @@ test("texts, values and errors inside errors are translated", () => {
 
 test("a short pattern takes names and numbers, never the user's title", () => {
   assert.equal(t("Open Gemini"), "Gemini aç");
-  assert.equal(t("Open Runway"), "Runway aç");
+  for (const name of ["Runway", "Google Flow", "Google Flow (Veo)", "Sora", "Sora (ChatGPT)", "Luma Dream Machine", "Kling"]) {
+    assert.equal(t(`Open ${name}`), `${name} aç`);
+  }
+  assert.equal(t("Create a new video (failed)"), "Yeni video oluştur (başarısız)");
   assert.equal(t("Cinematic"), "Sinematik");
   keepText("Cinematic");
   assert.equal(t("Cinematic"), "Cinematic");

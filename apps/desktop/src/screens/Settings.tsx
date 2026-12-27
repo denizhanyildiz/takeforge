@@ -4,7 +4,7 @@
  * behind Details for when detection is wrong (ADR-0006: never a terminal, never a path on first
  * run). The health check runs when the page opens or on request — never on a timer.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { AlertTriangleIcon, CheckIcon, RefreshCwIcon } from "lucide-react";
 import { AlertDialog } from "@/components/panelui/alert-dialog";
@@ -52,6 +52,7 @@ interface Props {
 function AppLanguage() {
   const busy = useHeavyRun() !== null;
   const [next, setNext] = useState<string | null>(null);
+  const list = useRef<HTMLButtonElement>(null);
   const name = (id: string) => <span translate="no">{APP_LANGUAGES.find(([known]) => known === id)?.[1]}</span>;
   return (
     <div className="mt-auto flex flex-col gap-1 px-2 pt-4">
@@ -61,7 +62,7 @@ function AppLanguage() {
         disabled={busy}
         onValueChange={(v) => v !== null && v !== appLanguage() && setNext(String(v))}
       >
-        <Select.Trigger aria-label="Language of the app">
+        <Select.Trigger ref={list} aria-label="Language of the app">
           <Select.Value>{(id) => name(String(id))}</Select.Value>
         </Select.Trigger>
         <Select.Content>
@@ -73,7 +74,7 @@ function AppLanguage() {
         </Select.Content>
       </Select>
       <AlertDialog open={next !== null} onOpenChange={(open) => !open && setNext(null)}>
-        <AlertDialog.Content tone="warning">
+        <AlertDialog.Content tone="warning" finalFocus={list}>
           <AlertDialog.Title>Change the language now?</AlertDialog.Title>
           <AlertDialog.Description>
             Takeforge draws its window again. An answer or a scenario being written and changes you did not save are

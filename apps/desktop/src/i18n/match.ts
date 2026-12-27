@@ -3,7 +3,7 @@
 const KNOWN_MAX = 5000;
 /** Names, file names and times may stand in a short text: "Open Gemini", "Missing clip 1.mp4". */
 const NAME =
-  /^(Gemini|Gemini \(.+\)|Google Gemini|Google Flow \(Veo\)|Sora \(ChatGPT\)|Runway|Luma Dream Machine|Kling|Claude|Claude Code|Codex|Antigravity|OpenAI|Anthropic|OpenRouter|Ollama|LM Studio|\S+\.\w{2,4}|.*\d(:\d\d|[ap]m).*)$/;
+  /^(Gemini|Gemini \(.+\)|Google Gemini|Google Flow( \(Veo\))?|Sora( \(ChatGPT\))?|Runway|Luma Dream Machine|Kling|Claude|Claude Code|Codex|Antigravity|OpenAI|Anthropic|OpenRouter|Ollama|LM Studio|Local model|\S+\.\w{2,4}|.*\d(:\d\d|[ap]m).*)$/;
 const LETTER = /\p{L}/u;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -23,7 +23,7 @@ export function translator(dictionary: Record<string, string>) {
       put: value.split("{}"),
       // "Remove {}" also fits a video called "Remove a wine stain": with so few own words, only
       // numbers and names may be the values.
-      weak: !/[“”:·]/.test(key) && key.replace(/[^\p{L}]/gu, "").length < 10,
+      weak: !/[“”:·(]/.test(key) && key.replace(/[^\p{L}]/gu, "").length < 10,
     }));
   // What was asked before (a miss too): the same texts are drawn again and again.
   const known = new Map<string, string>();

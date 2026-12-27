@@ -821,7 +821,7 @@
  "The video is built on the narration and the clips made for it.": "Video, seslendirme ve onun için yapılan klipler üzerine kurulur.",
  "The video is ready, but without subtitles: this FFmpeg could not draw them. Open Settings → Video engine, press Install media tools, then build it again.": "Video hazır ama altyazısız: bu FFmpeg altyazıları çizemedi. Ayarlar → Video motoru'nu aç, Medya araçlarını yükle'ye bas, sonra yeniden oluştur.",
  "The video is ready, but {} stopped: {} Build the video again to get the thumbnails and the upload text.": "Video hazır ama {} durdu: {} Küçük resimleri ve yükleme metnini almak için videoyu yeniden oluştur.",
- "The video was moved to the Trash, but {}.": "Video Çöp Kutusu'ne taşındı ama {}.",
+ "The video was moved to the Trash, but {}.": "Video Çöp Kutusu'na taşındı ama {}.",
  "The videos folder does not exist yet.": "Videolar klasörü henüz yok.",
  "The voice cannot read this line: “{}”. Take out unusual signs in the script, then try again.": "Ses bu satırı okuyamıyor: “{}”. Metindeki olağandışı işaretleri çıkarıp tekrar dene.",
  "The voice could not be recorded. A voice is fetched from the internet the first time: check the connection, and that the disk is not full, then try again.": "Ses kaydedilemedi. İlk seferde internetten bir ses indirilir: bağlantıyı ve diskin dolu olmadığını kontrol edip tekrar dene.",
@@ -1082,6 +1082,6 @@
  "· rewrite {} blocked line": "· engellenen {} satırı yeniden yaz",
  "· rewrite {} blocked lines": "· engellenen {} satırı yeniden yaz",
  "— the cast is approved and nothing blocks the narration.": "— oyuncular onaylandı ve seslendirmeyi engelleyen bir şey yok.",
- "“{}” ({}) moves to the Trash, so you can still restore it from there. Its saved conversations are removed.": "“{}” ({}) Çöp Kutusu’ne taşınır, istersen oradan geri yükleyebilirsin. Kayıtlı konuşmaları silinir.",
- "“{}” moves to the Trash, so you can still restore it from there. Its saved conversations are removed.": "“{}” Çöp Kutusu’ne taşınır, istersen oradan geri yükleyebilirsin. Kayıtlı konuşmaları silinir."
+ "“{}” ({}) moves to the Trash, so you can still restore it from there. Its saved conversations are removed.": "“{}” ({}) Çöp Kutusu’na taşınır, istersen oradan geri yükleyebilirsin. Kayıtlı konuşmaları silinir.",
+ "“{}” moves to the Trash, so you can still restore it from there. Its saved conversations are removed.": "“{}” Çöp Kutusu’na taşınır, istersen oradan geri yükleyebilirsin. Kayıtlı konuşmaları silinir."
 }

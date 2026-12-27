@@ -197,7 +197,8 @@ export const IS_MAC = navigator.userAgent.includes("Mac");
 /** Jobs in the pipeline's output folder, newest first. Never starts the worker. */
 export const listJobs = async () => {
   const list = await invoke<JobsList>("list_jobs");
-  keepText(...list.jobs.map((job) => job.title));
+  // The rail shows them without "How to".
+  keepText(...list.jobs.flatMap(({ title }) => [title, title.replace(/^how to /i, "")]));
   return list;
 };
 /** Show a job in Finder / Explorer, with its video selected when it has one. */
