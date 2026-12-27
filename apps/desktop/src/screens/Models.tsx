@@ -7,6 +7,7 @@
  * Models are listed and tested only when the page opens or "Test" is pressed, never on a timer.
  * A key is never read here: Rust uses it to ask the provider and returns only the answer.
  */
+import { dateLocale } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import { PlayIcon, SquareIcon, XIcon } from "lucide-react";
 import { Badge } from "@/components/panelui/badge";
@@ -528,7 +529,7 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
                   </Frame.Content>
                   <Frame.Actions>
                     <span className="text-sm tabular-nums">
-                      {m.tokens.toLocaleString()} tokens
+                      {m.tokens.toLocaleString(dateLocale())} tokens
                       {m.costUsd !== null ? ` · $${m.costUsd.toFixed(4)}` : ""}
                     </span>
                   </Frame.Actions>
@@ -539,13 +540,13 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
                   <Frame.Content className="whitespace-normal">
                     <Frame.Title>{r.run}</Frame.Title>
                     <Frame.Description className={WRAP}>
-                      {new Date(r.at * 1000).toLocaleString()}
+                      {new Date(r.at * 1000).toLocaleString(dateLocale())}
                       {r.cacheHits > 0 ? ` · ${r.cacheHits} answered from the cache` : ""}
                     </Frame.Description>
                   </Frame.Content>
                   <Frame.Actions>
                     <span className="text-sm tabular-nums">
-                      {r.tokens.toLocaleString()} tokens
+                      {r.tokens.toLocaleString(dateLocale())} tokens
                       {r.costUsd !== null ? ` · $${r.costUsd.toFixed(4)}` : ""}
                     </span>
                   </Frame.Actions>

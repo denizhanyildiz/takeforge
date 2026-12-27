@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "check": "tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json && node scripts/i18n.mjs && node --experimental-strip-types --test scripts/i18n.test.mjs",
     "tauri": "tauri"
   },
   "devDependencies": {

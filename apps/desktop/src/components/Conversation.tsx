@@ -3,6 +3,7 @@
  * Codex. The model works in the app through Takeforge's tools (TF-00016, TF-00043). The route is off until switched on, sign-in is the tool's own, and the column says in
  * plain words what is missing instead of offering a dead input.
  */
+import { dateLocale } from "@/i18n";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckIcon, ChevronDownIcon, ClockIcon, CopyIcon, PlusIcon, SquareIcon, XIcon } from "lucide-react";
 import { Badge } from "@/components/panelui/badge";
@@ -227,7 +228,7 @@ function Column({ job, title, badge, onOpenStep, currentStep }: Props) {
                   <Menu.Item key={h.id} onClick={() => void openConversation(job, h.id)}>
                     <span className="max-w-56 truncate">{h.title}</span>
                     <span className="ml-auto text-xs text-muted-foreground">
-                      {new Date(h.updated * 1000).toLocaleDateString()}
+                      {new Date(h.updated * 1000).toLocaleDateString(dateLocale())}
                     </span>
                   </Menu.Item>
                 ))}
@@ -329,7 +330,7 @@ function Column({ job, title, badge, onOpenStep, currentStep }: Props) {
                 className="flex max-w-[85%] items-center gap-2 self-end rounded-xl border border-dashed px-3 py-1.5"
               >
                 <span className="text-xs text-muted-foreground">Queued</span>
-                <span className="min-w-0 truncate">{text}</span>
+                <span translate="no" className="min-w-0 truncate">{text}</span>
                 <Button size="icon-sm" variant="ghost" aria-label="Remove queued message" onClick={() => unqueue(job, i)}>
                   <XIcon />
                 </Button>
@@ -519,7 +520,7 @@ function Turn({
         <Message.Bubble>
           <Message.BubbleContent>
             {message.role === "user" ? (
-              <p className="whitespace-pre-wrap">{message.text}</p>
+              <p translate="no" className="whitespace-pre-wrap">{message.text}</p>
             ) : (
               <div className="flex flex-col gap-2 select-text">
                 {parts.map((part, i) =>
@@ -542,11 +543,11 @@ function Turn({
 
 /** One piece of a fix: removed words struck through, added words highlighted. */
 function Change({ piece }: { piece: Piece }) {
-  if (piece.kind === "same") return <>{piece.text}</>;
+  if (piece.kind === "same") return <span translate="no">{piece.text}</span>;
   return piece.kind === "removed" ? (
-    <del className="text-destructive">{piece.text}</del>
+    <del translate="no" className="text-destructive">{piece.text}</del>
   ) : (
-    <ins className="rounded bg-success/15 text-success no-underline">{piece.text}</ins>
+    <ins translate="no" className="rounded bg-success/15 text-success no-underline">{piece.text}</ins>
   );
 }
 
@@ -598,7 +599,7 @@ function Choices({ ask }: { ask: Ask }) {
   return (
     <Card>
       <Card.Header>
-        <Card.Title className="text-base">{ask.question}</Card.Title>
+        <Card.Title className="text-base"><span translate="no">{ask.question}</span></Card.Title>
       </Card.Header>
       <Card.Content className="flex flex-col gap-2">
         {ask.options.map((option, i) => (
@@ -608,7 +609,7 @@ function Choices({ ask }: { ask: Ask }) {
             className="h-auto justify-start py-2 text-left whitespace-normal"
             onClick={() => reply(ask, option)}
           >
-            {option}
+            <span translate="no">{option}</span>
           </Button>
         ))}
       </Card.Content>

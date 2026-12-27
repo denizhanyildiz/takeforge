@@ -69,6 +69,11 @@ Platform-specific worker backends (same JSON-RPC interface):
 
 ---
 
+**App language (TF-00184).** Texts are written in English in the code, also in Rust and Python. The
+JSX runtime in `apps/desktop/src/i18n` looks each one up in `<language>.json` when it is drawn;
+`translate="no"` leaves an element (and only that one) as it is, for text written by the user or a
+model. `node scripts/i18n.mjs --missing <language>` prints what a new text still needs.
+
 ## 3. Core concepts
 
 - **Project** — a channel/brand: style, voice, hands, set, music, language, publishing defaults

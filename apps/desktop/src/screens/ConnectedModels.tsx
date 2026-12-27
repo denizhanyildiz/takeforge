@@ -7,6 +7,7 @@
  * what the tools say is shown (signed in or not, models, usage meters); plan names and
  * credentials are never read.
  */
+import { dateLocale } from "@/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCwIcon } from "lucide-react";
 import { Badge } from "@/components/panelui/badge";
@@ -69,7 +70,7 @@ const CLI_NAMES: Record<string, string> = {
 function resetText(resets: string): string {
   if (/^\d{4}-\d{2}-\d{2}T/.test(resets)) {
     const when = new Date(resets);
-    if (!Number.isNaN(when.getTime())) return when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+    if (!Number.isNaN(when.getTime())) return when.toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short" });
   }
   return resets;
 }

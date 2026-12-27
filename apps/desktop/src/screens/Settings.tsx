@@ -4,20 +4,24 @@
  * behind Details for when detection is wrong (ADR-0006: never a terminal, never a path on first
  * run). The health check runs when the page opens or on request — never on a timer.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { AlertTriangleIcon, CheckIcon, RefreshCwIcon } from "lucide-react";
+import { AlertDialog } from "@/components/panelui/alert-dialog";
 import { Button } from "@/components/panelui/button";
 import { Frame } from "@/components/panelui/frame";
 import { Spinner } from "@/components/panelui/spinner";
 import { ErrorText } from "@/components/ScreenHeader";
 import { Input } from "@/components/panelui/input";
+import { Select } from "@/components/panelui/select";
 import { Textarea } from "@/components/panelui/textarea";
 import { ApiKeys } from "@/screens/ApiKeys";
 import { ConnectedModels } from "@/screens/ConnectedModels";
 import { MediaTools } from "@/screens/MediaTools";
 import { Models } from "@/screens/Models";
 import { Style } from "@/screens/Style";
+import { APP_LANGUAGES, appLanguage, setAppLanguage, t } from "@/i18n";
+import { useHeavyRun } from "@/lib/heavy";
 import { deleteTemplate, saveTemplate, savedTemplates } from "@/lib/slash";
 import { savedHelper, saveHelper, type Helper } from "@/lib/polish";
 import {
@@ -41,6 +45,49 @@ interface Props {
   start?: Page;
   /** Called after the paths change, so the shell can reload the library. */
   onPathsChanged: () => void;
+}
+
+/** The language of the app's own texts. Changing it draws the window again: not during a long job,
+ *  and asked first, because an answer being written and unsaved text are lost. */
+function AppLanguage() {
+  const busy = useHeavyRun() !== null;
+  const [next, setNext] = useState<string | null>(null);
+  const list = useRef<HTMLButtonElement>(null);
+  const name = (id: string) => <span translate="no">{APP_LANGUAGES.find(([known]) => known === id)?.[1]}</span>;
+  return (
+    <div className="mt-auto flex flex-col gap-1 px-2 pt-4">
+      <span className="text-xs text-muted-foreground">Language of the app</span>
+      <Select
+        value={appLanguage()}
+        disabled={busy}
+        onValueChange={(v) => v !== null && v !== appLanguage() && setNext(String(v))}
+      >
+        <Select.Trigger ref={list} aria-label="Language of the app">
+          <Select.Value>{(id) => name(String(id))}</Select.Value>
+        </Select.Trigger>
+        <Select.Content>
+          {APP_LANGUAGES.map(([id]) => (
+            <Select.Item key={id} value={id}>
+              {name(id)}
+            </Select.Item>
+          ))}
+        </Select.Content>
+      </Select>
+      <AlertDialog open={next !== null} onOpenChange={(open) => !open && setNext(null)}>
+        <AlertDialog.Content tone="warning" finalFocus={list}>
+          <AlertDialog.Title>Change the language now?</AlertDialog.Title>
+          <AlertDialog.Description>
+            Takeforge draws its window again. An answer or a scenario being written and changes you did not save are
+            lost. Your videos stay as they are.
+          </AlertDialog.Description>
+          <AlertDialog.Footer>
+            <AlertDialog.Cancel />
+            <AlertDialog.Action onClick={() => setAppLanguage(next ?? appLanguage())}>Change language</AlertDialog.Action>
+          </AlertDialog.Footer>
+        </AlertDialog.Content>
+      </AlertDialog>
+    </div>
+  );
 }
 
 /** Saved prompt templates: typed as `/name` in the message box. */
@@ -299,7 +346,7 @@ export function Settings({ start = "engine", onPathsChanged }: Props) {
 
   async function chooseFolder() {
     try {
-      const dir = await open({ directory: true, title: "Choose the video engine folder" });
+      const dir = await open({ directory: true, title: t("Choose the video engine folder") });
       if (typeof dir !== "string") return;
       await save({ shortsRoot: dir, python: (await suggestPython(dir)) ?? paths?.python ?? null });
     } catch (e) {
@@ -322,7 +369,7 @@ export function Settings({ start = "engine", onPathsChanged }: Props) {
 
   async function choosePython() {
     try {
-      const file = await open({ directory: false, title: "Choose the engine's Python" });
+      const file = await open({ directory: false, title: t("Choose the engine's Python") });
       if (typeof file !== "string") return;
       await save({ shortsRoot: paths?.shortsRoot ?? null, python: file });
     } catch (e) {
@@ -378,6 +425,7 @@ export function Settings({ start = "engine", onPathsChanged }: Props) {
             {p.label}
           </button>
         ))}
+        <AppLanguage />
       </nav>
       <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
       <section className="mx-auto flex max-w-3xl flex-col gap-5">

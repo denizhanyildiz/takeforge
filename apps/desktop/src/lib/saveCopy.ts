@@ -5,6 +5,7 @@
  */
 import { save } from "@tauri-apps/plugin-dialog";
 import { createToaster } from "@/components/panelui/toast";
+import { t } from "@/i18n";
 import { copyVideo } from "@/lib/ipc";
 
 /** Shown by the `Toast.Provider` in `App`. */
@@ -29,16 +30,16 @@ export async function saveVideoCopy(job: string, title: string) {
   saving = true;
   try {
     const target = await save({
-      title: "Save a copy of the video",
+      title: t("Save a copy of the video"),
       defaultPath: videoFileName(title),
       filters: [{ name: "Video", extensions: ["mp4"] }],
     });
     if (!target) return;
     await copyVideo(job, target);
-    toaster.add({ title: "Copy saved", description: target.split(/[\\/]/).pop(), type: "success" });
+    toaster.add({ title: t("Copy saved"), description: target.split(/[\\/]/).pop(), type: "success" });
   } catch (e) {
     // Stays until it is closed: the user has to do something about it.
-    toaster.add({ title: "The copy was not saved", description: String(e), type: "destructive", timeout: 0, priority: "high" });
+    toaster.add({ title: t("The copy was not saved"), description: t(String(e)), type: "destructive", timeout: 0, priority: "high" });
   } finally {
     saving = false;
   }

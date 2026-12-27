@@ -893,7 +893,7 @@ function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, claude,
       </Card.Header>
       <Card.Content className="flex gap-4">
         <div className="min-w-0 flex-1 space-y-3">
-          {card.narration && <p className="text-sm italic text-muted-foreground">“{card.narration}”</p>}
+          {card.narration && <p translate="no" className="text-sm italic text-muted-foreground">“{card.narration}”</p>}
           {claude ? (
             <ClaudeMaker card={card} job={claude.job} cli={claude.cli} model={claude.model} name={claude.name} busy={busy} onKeep={claude.onKeep} />
           ) : (

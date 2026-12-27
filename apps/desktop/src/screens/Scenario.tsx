@@ -4,6 +4,7 @@
  * reply, which the worker validates against the legacy schema and saves as `scenario.json` (the
  * previous file is kept as `scenario.prev.json`).
  */
+import { dateLocale } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ArrowRightIcon, CheckIcon, CopyIcon, SparklesIcon } from "lucide-react";
@@ -209,7 +210,7 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
                 <p className="mb-1 text-muted-foreground">Verified steps</p>
                 <ol className="list-decimal space-y-1 pl-5">
                   {saved.scenario.verified_steps.steps.map((step, i) => (
-                    <li key={i}>{step}</li>
+                    <li key={i} translate="no">{step}</li>
                   ))}
                 </ol>
               </div>
@@ -218,7 +219,7 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
               <p className="mb-1 text-muted-foreground">Scenes</p>
               <ol className="list-decimal space-y-1 pl-5">
                 {saved.scenario.scenes.map((scene, i) => (
-                  <li key={i}>{scene.narration}</li>
+                  <li key={i} translate="no">{scene.narration}</li>
                 ))}
               </ol>
             </div>
@@ -236,8 +237,8 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
                       <li key={edit.path} className="flex items-start gap-3 rounded-lg border p-3">
                         <div className="min-w-0 flex-1 space-y-1">
                           <p className="text-xs font-medium text-muted-foreground">{editPlace(edit.path)}</p>
-                          <p className={gone ? "" : "text-muted-foreground line-through"}>{edit.before}</p>
-                          <p className={gone ? "text-muted-foreground line-through" : ""}>{edit.after}</p>
+                          <p translate="no" className={gone ? "" : "text-muted-foreground line-through"}>{edit.before}</p>
+                          <p translate="no" className={gone ? "text-muted-foreground line-through" : ""}>{edit.after}</p>
                           {edit.reason && <p className="text-xs text-muted-foreground">{edit.reason}</p>}
                         </div>
                         {gone ? (
@@ -331,7 +332,7 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
             )}
             {written && writing === null && (
               <span className="text-sm text-success">
-                Written and saved · {written.tokens.toLocaleString()} tokens · next: approve how
+                Written and saved · {written.tokens.toLocaleString(dateLocale())} tokens · next: approve how
                 things look
               </span>
             )}
