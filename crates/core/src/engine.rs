@@ -137,6 +137,25 @@ fn fence_free(text: &str) -> &str {
     }
 }
 
+/// Put every field that `new` leaves out back from `old`, also inside scenes when their number is
+/// the same (with another number, a scene's place no longer says which one it was).
+fn fill_missing(new: &mut Value, old: &Value) {
+    match (new, old) {
+        (Value::Object(new), Value::Object(old)) => {
+            for (field, value) in old {
+                fill_missing(new.entry(field.as_str()).or_insert(Value::Null), value);
+            }
+        }
+        (Value::Array(new), Value::Array(old)) if new.len() == old.len() => {
+            for (n, o) in new.iter_mut().zip(old) {
+                fill_missing(n, o);
+            }
+        }
+        (new @ Value::Null, old) => *new = old.clone(),
+        _ => {}
+    }
+}
+
 impl TextEngine {
     /// An engine for `project`, calling `providers`, storing in `store`.
     pub fn new(
@@ -408,11 +427,18 @@ impl TextEngine {
                     },
                 )
                 .await?;
-            // The schema asks only for the scenes, and a model may send back just what it changed.
-            if let (Some(fixed), Some(before)) = (fixed.as_object_mut(), scenario.as_object()) {
-                for (field, value) in before {
-                    fixed.entry(field.as_str()).or_insert_with(|| value.clone());
-                }
+            // The schema asks only for the scenes' narration, and a model may send back just what
+            // it changed.
+            fill_missing(&mut fixed, scenario);
+            let bare = |s: &Value| {
+                let scenes = s["scenes"].as_array();
+                scenes.is_some_and(|l| l.iter().any(|x| x["veo_prompt"].is_null()))
+            };
+            if bare(&fixed) && !bare(scenario) {
+                return Err(EngineError::Invalid {
+                    step: "repair",
+                    problems: vec!["a corrected scene has no video prompt".into()],
+                });
             }
             pack.validate_scenario(&fixed)
                 .map_err(|problems| EngineError::Invalid {
@@ -923,6 +949,36 @@ mod tests {
         for field in ["description", "outro", "verified_steps", "visual_bible"] {
             assert_eq!(done[field], scenario(true)[field], "{field}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_corrected_scene_never_loses_its_video_prompt() {
+        let line = |n: &Value| json!({"narration": n["narration"]});
+        let all = scenario(true);
+        let scenes = all["scenes"].as_array().unwrap();
+        let mut same: Vec<Value> = scenes.iter().map(line).collect();
+        same[1]["narration"] = json!("Tap around the edge of the lid with a metal spoon handle.");
+        let run = |reply: Vec<Value>| async move {
+            let r = rig(
+                "review_policy = \"never\"",
+                vec![scenario(true), json!({"scenes": reply})],
+                vec![problem("Scene 2 names no metal."), ok()],
+                vec![],
+            )
+            .await;
+            r.engine.run(&request("t")).await
+        };
+        let done = run(same.clone()).await.unwrap().scenario;
+        assert_eq!(done["scenes"][1]["narration"], same[1]["narration"]);
+        for (scene, before) in done["scenes"].as_array().unwrap().iter().zip(scenes) {
+            assert_eq!(scene["veo_prompt"], before["veo_prompt"]);
+        }
+        // One scene fewer: nobody can tell which prompt belongs where.
+        same.pop();
+        let err = run(same).await.unwrap_err();
+        assert!(err.to_string().contains("no video prompt"), "{err}");
+        // A real correction may add or drop a scene.
+        assert!(run(scenes[..3].to_vec()).await.is_ok());
     }
 
     #[tokio::test]
