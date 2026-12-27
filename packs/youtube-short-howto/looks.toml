@@ -1,0 +1,73 @@
+# Visual styles a video can have (TF-00182). `look` opens every clip prompt of the video and takes
+# the place of the channel's style sentence. The first one is the usual look: it has no text here,
+# because the channel's own `visual_style` is used. The app shows an example picture per id
+# (`apps/desktop/src/assets/looks/<id>.webp`).
+
+[[look]]
+id = "photorealistic"
+name = "Photorealistic"
+
+[[look]]
+id = "realistic"
+name = "Realistic"
+look = "realistic everyday home video, natural colours and plain daylight, everything in focus, honest unpolished real-life look, shot on an ordinary camera on a tripod"
+
+[[look]]
+id = "cinematic"
+name = "Cinematic"
+look = "cinematic film look, dramatic warm key light with deep soft shadows, rich film colour grade, anamorphic lens, very shallow depth of field, slow elegant camera push-in, fine film grain"
+
+[[look]]
+id = "live-action"
+name = "Live action"
+look = "live-action television cooking and how-to show look, bright even studio light, crisp clean colours, real people and real objects, steady professional camera"
+
+[[look]]
+id = "semi-realistic"
+name = "Semi-realistic"
+look = "semi-realistic digital painting in motion, true proportions and believable light, visible soft brush texture, slightly idealised smooth surfaces, clearly painted and not a photograph"
+
+[[look]]
+id = "stylized-realism"
+name = "Stylized realism"
+look = "stylized realism, high-quality computer-animated look with realistic light and materials but simplified clean shapes, slightly exaggerated proportions and bold harmonious colours, not live-action footage"
+
+[[look]]
+id = "3d-animation"
+name = "3D animation"
+look = "polished 3D computer animation, soft global illumination, detailed materials, smooth rounded shapes, expressive clean motion, feature-film animation quality, not live-action footage"
+
+[[look]]
+id = "3d-cartoon"
+name = "3D cartoon"
+look = "playful 3D cartoon, chunky toy-like rounded shapes, bright saturated colours, simple smooth plastic-like materials, soft studio light, not live-action footage"
+
+[[look]]
+id = "2d-animation"
+name = "2D animation"
+look = "traditional hand-drawn 2D animation, clean ink outlines, flat colours with soft painted shading, painted background, smooth frame-by-frame motion, no 3D rendering, no live-action footage"
+
+[[look]]
+id = "cartoon"
+name = "Cartoon"
+look = "simple flat 2D cartoon, thick black outlines, bright flat colours, simplified funny shapes, plain background, bouncy motion, no 3D rendering, no live-action footage"
+
+[[look]]
+id = "anime"
+name = "Anime"
+look = "Japanese anime style, fine clean line art, cel shading with crisp shadow edges, glowing highlights, detailed painted background, soft luminous colours, no 3D rendering, no live-action footage"
+
+[[look]]
+id = "comic-book"
+name = "Comic book"
+look = "comic book illustration in motion, bold black ink lines, halftone dot shading, strong contrast, limited vivid colours on slightly aged paper, no speech bubbles, no captions, no live-action footage"
+
+[[look]]
+id = "caricature"
+name = "Caricature"
+look = "hand-drawn caricature, humorously exaggerated proportions, lively pencil and ink lines with watercolour washes, warm paper texture, no live-action footage"
+
+[[look]]
+id = "rotoscope"
+name = "Rotoscope animation"
+look = "rotoscope animation, drawn over real movement frame by frame, realistic motion and proportions, wavering hand-drawn outlines, flat shifting areas of colour, no photographic texture"

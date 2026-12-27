@@ -89,11 +89,19 @@ pub async fn check_topic(state: State<'_, AppState>, topic: String) -> Result<Va
 
 /// Create a job folder with a scenario template; a blocked duplicate is refused.
 #[tauri::command]
-pub async fn create_job(state: State<'_, AppState>, topic: String) -> Result<Value, String> {
+pub async fn create_job(
+    state: State<'_, AppState>,
+    topic: String,
+    look: Option<String>,
+) -> Result<Value, String> {
     let root = pipeline_root(&state).await?;
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M").to_string();
     let job = tauri::async_runtime::spawn_blocking(move || {
-        jobs::create_job(&root, &topic, false, &stamp)
+        let job = jobs::create_job(&root, &topic, false, &stamp)?;
+        if let Some(look) = look {
+            crate::looks::save(&crate::looks::pack_looks()?, &job, &look)?;
+        }
+        Ok::<_, String>(job)
     })
     .await
     .map_err(|e| format!("Creating the video failed: {e}"))??;
