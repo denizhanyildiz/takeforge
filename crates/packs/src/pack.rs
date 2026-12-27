@@ -82,6 +82,7 @@ struct Prompts {
     scenario: Vec<String>,
     review: Vec<String>,
     verify: Vec<String>,
+    repair: Vec<String>,
     veo: Vec<String>,
 }
 
@@ -128,6 +129,7 @@ pub struct Pack {
     scenario_prompt: String,
     review_prompt: String,
     verify_prompt: String,
+    repair_prompt: String,
     veo_prompt: String,
     pub(crate) min_scenes: usize,
     min_steps: usize,
@@ -175,6 +177,7 @@ impl Pack {
         let veo_prompt = join(&m.prompts.veo)?;
         let review_prompt = join(&m.prompts.review)?;
         let verify_prompt = join(&m.prompts.verify)?;
+        let repair_prompt = join(&m.prompts.repair)?;
         let cta = Regex::new(&format!("(?i){}", m.scenario.cta_pattern))?;
         Ok(Self {
             id: m.id,
@@ -190,6 +193,7 @@ impl Pack {
             scenario_prompt,
             review_prompt,
             verify_prompt,
+            repair_prompt,
             veo_prompt,
             min_scenes: m.scenario.min_scenes,
             min_steps: m.scenario.min_steps,
@@ -247,6 +251,11 @@ impl Pack {
     /// The accuracy checker's instructions.
     pub fn verify_prompt(&self) -> &str {
         &self.verify_prompt
+    }
+
+    /// What the writer is told, after its own prompt, when its scenario has factual problems.
+    pub fn repair_prompt(&self) -> &str {
+        &self.repair_prompt
     }
 
     /// The video-prompt guide (the legacy `VEO_PROMPT_GUIDE`).
@@ -361,7 +370,7 @@ mod tests {
         let after = Pack::load(&tmp).unwrap().cache_version();
         std::fs::remove_dir_all(&tmp).unwrap();
         assert_ne!(before, after);
-        assert!(before.starts_with("youtube-short-howto@0.6.4:"));
+        assert!(before.starts_with("youtube-short-howto@0.6.5:"));
     }
 
     fn walk(dir: &Path) -> Vec<PathBuf> {
