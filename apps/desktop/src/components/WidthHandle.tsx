@@ -26,6 +26,7 @@ export function WidthHandle() {
   const self = useRef<HTMLDivElement>(null);
   /** Where the pointer took hold: its distance from the panel's right edge. */
   const grab = useRef<number | null>(null);
+  const moved = useRef(false);
 
   const panel = () => self.current?.parentElement ?? null;
   const set = (width: number) => {
@@ -37,6 +38,7 @@ export function WidthHandle() {
     const width = Math.round(panel()?.getBoundingClientRect().width ?? 0);
     if (!width) return;
     set(width);
+    self.current?.setAttribute("aria-valuenow", String(width));
     localStorage.setItem(KEY, String(width));
   };
 
@@ -44,17 +46,21 @@ export function WidthHandle() {
     const box = panel()?.getBoundingClientRect();
     if (e.button !== 0 || !box) return;
     grab.current = e.clientX - box.right;
+    moved.current = false;
     e.currentTarget.setPointerCapture(e.pointerId);
     e.preventDefault(); // no text selection while dragging
   };
   const move = (e: PointerEvent) => {
     const box = panel()?.getBoundingClientRect();
-    if (grab.current !== null && box) set(e.clientX - grab.current - box.left);
+    if (grab.current === null || !box) return;
+    moved.current = true;
+    set(e.clientX - grab.current - box.left);
   };
   const end = () => {
     if (grab.current === null) return;
     grab.current = null;
-    keep();
+    // A plain click must not replace the kept width with the one a small window allows now.
+    if (moved.current) keep();
   };
   const key = (e: KeyboardEvent) => {
     const by = { ArrowLeft: -STEP, ArrowRight: STEP }[e.key];
@@ -71,6 +77,8 @@ export function WidthHandle() {
       role="separator"
       aria-orientation="vertical"
       aria-label="Width of the conversation"
+      aria-valuemin={300}
+      aria-valuenow={keptWidth()}
       title="Drag to resize. Double click for the usual width."
       tabIndex={0}
       onPointerDown={down}

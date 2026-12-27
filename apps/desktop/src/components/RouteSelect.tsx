@@ -50,7 +50,8 @@ export function RouteSelect({ label, value, options, withNone, disabled, classNa
       items={items.map((i) => ({ value: i.value, label: i.label }))}
       value={value ? routeKey(value) : NONE}
       disabled={disabled}
-      onValueChange={(v) => onPick(v === NONE ? null : fromKey(String(v)))}
+      // The select reports null by itself when its list changes under it; nobody picked that.
+      onValueChange={(v) => v !== null && onPick(v === NONE ? null : fromKey(String(v)))}
     >
       <Select.Trigger aria-label={label} className={className}>
         <Select.Value />
