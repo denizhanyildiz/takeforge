@@ -5,19 +5,22 @@
  */
 import type { ReactNode } from "react";
 
-const HEADING = /^\s*#{1,6}\s+(.+?)\s*#*$/;
-const ITEM = /^(\s*)(?:[-*•]|(\d+)[.)])\s+(.*)$/;
+const HEADING = /^\s*#{1,6}\s+(\S.*)$/;
+/** At most three digits: "2026. was a good year" is a sentence, not item 2026. */
+const ITEM = /^(\s*)(?:[-*•]|(\d{1,3})[.)])\s+(.*)$/;
+const WORD = /[\p{L}\p{N}]/u;
 
-type Item = { indent: number; text: string };
+/** `number` is the one the model wrote; the browser must not count for itself. */
+type Item = { indent: number; text: string; number?: number };
 type Block =
   | { kind: "heading"; text: string }
   | { kind: "text"; text: string }
-  | { kind: "list"; start: number | null; items: Item[] };
+  | { kind: "list"; ordered: boolean; items: Item[] };
 
 function blocks(text: string): Block[] {
   const out: Block[] = [];
   let open = false; // whether the next plain line still belongs to the last block
-  for (const line of text.split("\n")) {
+  for (const line of text.split(/\r?\n/)) {
     const last = out.at(-1);
     const heading = HEADING.exec(line);
     const item = ITEM.exec(line);
@@ -27,10 +30,10 @@ function blocks(text: string): Block[] {
       out.push({ kind: "heading", text: heading[1] ?? "" });
       open = false;
     } else if (item) {
-      const entry = { indent: item[1]?.length ?? 0, text: item[3] ?? "" };
-      const start = item[2] ? Number(item[2]) : null;
-      if (last?.kind === "list" && (last.start === null) === (start === null)) last.items.push(entry);
-      else out.push({ kind: "list", start, items: [entry] });
+      const ordered = item[2] !== undefined;
+      const entry = { indent: item[1]?.length ?? 0, text: item[3] ?? "", number: ordered ? Number(item[2]) : undefined };
+      if (last?.kind === "list" && last.ordered === ordered) last.items.push(entry);
+      else out.push({ kind: "list", ordered, items: [entry] });
       open = true;
     } else if (open && last?.kind === "text") {
       last.text += `\n${line}`;
@@ -46,13 +49,16 @@ function blocks(text: string): Block[] {
 }
 
 /**
- * `code` first, so stars inside it stay; a mark without its partner stays as typed. No look-behind
- * in the pattern: older macOS web views cannot read it.
+ * `code` first, so stars inside it stay; a mark without its partner stays as typed, and so do the
+ * stars of 2**3. No look-behind in the pattern: older macOS web views cannot read it. Bold text has
+ * a length limit so that many unpaired marks stay fast to read.
  */
 function inline(text: string): ReactNode[] {
-  return text.split(/(`[^`\n]+`|\*\*[^\s*](?:[^\n]*?\S)??\*\*)/).map((part, i) => {
+  return text.split(/(`[^`\n]+`|\*\*[^\s*](?:[^\n]{0,500}?\S)??\*\*)/).map((part, i, all) => {
     if (i % 2 === 0) return part;
-    return part.startsWith("`") ? <code key={i}>{part.slice(1, -1)}</code> : <strong key={i}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("`")) return <code key={i}>{part.slice(1, -1)}</code>;
+    if (WORD.test(all[i - 1]?.slice(-1) ?? "") && WORD.test(part.charAt(2))) return part;
+    return <strong key={i}>{part.slice(2, -2)}</strong>;
   });
 }
 
@@ -60,7 +66,7 @@ export function Markdown({ text }: { text: string }) {
   const found = blocks(text);
   if (found.length === 0) return null;
   const shown = found.map((block, i) => {
-    if (block.kind === "heading") return <h3 key={i}>{block.text.replaceAll("**", "")}</h3>;
+    if (block.kind === "heading") return <h3 key={i}>{inline(block.text)}</h3>;
     if (block.kind === "text")
       return (
         <p key={i} className="whitespace-pre-wrap">
@@ -68,11 +74,11 @@ export function Markdown({ text }: { text: string }) {
         </p>
       );
     const items = block.items.map((item, n) => (
-      <li key={n} className="whitespace-pre-wrap" style={{ marginInlineStart: `${Math.min(item.indent, 8) / 2}em` }}>
+      <li key={n} value={item.number} className="whitespace-pre-wrap" style={{ marginInlineStart: `${Math.min(item.indent, 8) / 2}em` }}>
         {inline(item.text)}
       </li>
     ));
-    return block.start === null ? <ul key={i}>{items}</ul> : <ol key={i} start={block.start}>{items}</ol>;
+    return block.ordered ? <ol key={i}>{items}</ol> : <ul key={i}>{items}</ul>;
   });
   return <div>{shown}</div>;
 }
