@@ -268,7 +268,7 @@ rest of M1. M1's worker methods are reused as agent tools. Ordered items live in
    trademark search before a public launch).
 2. Repo: `~/Documents/myApplications/takeforge` (moved there 2026-12-11), **private** GitHub repo.
 3. Stack: as in §2 (Tauri 2 + Rust core, React 19 + PanelUI UI since ADR-0009, on-demand Python worker).
-4. App licence: proprietary, all rights reserved.
+4. App licence: proprietary; official releases are free to use, also commercially (LICENSE, TF-00174).
 5. Branch model: see [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
 
 ## 12. AI-native development
