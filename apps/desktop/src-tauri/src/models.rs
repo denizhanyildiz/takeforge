@@ -325,10 +325,11 @@ async fn list_cloud_with_deadline(provider: &str, key: String) -> Result<Vec<Str
 }
 
 /// The user's own signed-in tools (personal builds). Listed only when "Use my own plan" is on and
-/// the tool is installed; whether it is signed in is checked by "Test", not on every page open.
+/// the tool is installed. Whether it is signed in is checked by "Test", not on every page open,
+/// except for a tool that lists its account's models (Antigravity).
 #[cfg(feature = "personal-cli")]
 async fn cli_options(app: &tauri::AppHandle) -> Vec<RouteOption> {
-    use takeforge_providers::cli::CliTool;
+    use takeforge_providers::cli::{CliTool, SignIn};
     let chat = app.state::<crate::chat::ChatState>();
     let on = chat.enabled();
     let mut out = Vec::new();
@@ -346,10 +347,12 @@ async fn cli_options(app: &tauri::AppHandle) -> Vec<RouteOption> {
                 "switch on \"Use my own plan\" in the chat first".into(),
             ));
         } else if let Some(program) = crate::chat::find_program(tool) {
-            let listed = match chat.workspace() {
-                Ok(cwd) => crate::chat::listed_models(tool, &program, &cwd).await,
-                Err(_) => Vec::new(),
-            };
+            let mut listed = Vec::new();
+            if let (Some(_), Ok(cwd)) = (tool.models_args(), chat.workspace()) {
+                if crate::chat::sign_in_of(tool, &program, &cwd).await == SignIn::SignedIn {
+                    listed = crate::chat::listed_models(tool, &program, &cwd).await;
+                }
+            }
             let fixed = tool.models().iter();
             let fixed = fixed.map(|&(model, label, _)| (model.to_owned(), label.to_owned()));
             out.extend(fixed.chain(listed).map(|(model, label)| RouteOption {

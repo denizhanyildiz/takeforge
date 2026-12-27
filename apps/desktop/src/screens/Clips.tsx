@@ -150,15 +150,22 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
   const cli = CLIS.find((c) => c.id === service) ?? null;
   const claudeMode = cli !== null;
   const [routes, setRoutes] = useState<RouteOption[] | null>(null);
+  const [routesError, setRoutesError] = useState<string | null>(null);
   const [, modelPicked] = useState(0);
   useEffect(() => {
     if (!claudeMode) return;
+    let live = true;
+    setRoutesError(null);
     modelsGet()
-      .then((v) => setRoutes(v.options))
+      .then((v) => live && setRoutes(v.options))
       .catch((e) => {
+        if (!live) return;
         setRoutes([]);
-        setError(String(e));
+        setRoutesError(String(e));
       });
+    return () => {
+      live = false;
+    };
   }, [claudeMode]);
   const serviceName = (models.find((x) => x.id === service)?.label ?? "Gemini (Veo)").replace(/ \(.*\)$/, "");
   const pickService = (id: string) => {
@@ -554,6 +561,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
                 <Spinner className="size-4" /> Looking at the models you can use…
               </span>
             )}
+            {routesError && <ErrorText>{routesError}</ErrorText>}
           </div>
         )}
       </div>
