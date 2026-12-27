@@ -8,7 +8,6 @@ import type { ReactNode } from "react";
 const HEADING = /^\s*#{1,6}\s+(\S.*)$/;
 /** At most three digits: "2026. was a good year" is a sentence, not item 2026. */
 const ITEM = /^(\s*)(?:[-*•]|(\d{1,3})[.)])\s+(.*)$/;
-const WORD = /[\p{L}\p{N}]/u;
 
 /** `number` is the one the model wrote; the browser must not count for itself. */
 type Item = { indent: number; text: string; number?: number };
@@ -49,15 +48,16 @@ function blocks(text: string): Block[] {
 }
 
 /**
- * `code` first, so stars inside it stay; a mark without its partner stays as typed, and so do the
- * stars of 2**3. No look-behind in the pattern: older macOS web views cannot read it. Bold text has
- * a length limit so that many unpaired marks stay fast to read.
+ * `code` first, so stars inside it stay; a mark without its partner stays as typed, and so do
+ * stars right after a letter, digit or closing bracket, as in 2**3. No look-behind in the pattern:
+ * older macOS web views cannot read it. Bold text has a length limit so that many unpaired marks
+ * stay fast to read.
  */
 function inline(text: string): ReactNode[] {
-  return text.split(/(`[^`\n]+`|\*\*[^\s*](?:[^\n]{0,500}?\S)??\*\*)/).map((part, i, all) => {
+  return text.split(/(`[^`\n]+`|[\p{L}\p{N})\]]\*\*|\*\*[^\s*](?:[^\n]{0,500}?\S)??\*\*)/u).map((part, i) => {
     if (i % 2 === 0) return part;
     if (part.startsWith("`")) return <code key={i}>{part.slice(1, -1)}</code>;
-    if (WORD.test(all[i - 1]?.slice(-1) ?? "") && WORD.test(part.charAt(2))) return part;
+    if (!part.startsWith("**")) return part;
     return <strong key={i}>{part.slice(2, -2)}</strong>;
   });
 }
