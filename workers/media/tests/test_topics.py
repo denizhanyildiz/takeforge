@@ -48,3 +48,15 @@ def test_a_stopped_write_leaves_the_log_as_it_was(topics, monkeypatch):
     with pytest.raises(OSError, match="disk full"):
         topics.append_topic("Tea")
     assert logged(topics) == ["Rice"]
+
+
+def test_the_hands_text_does_not_describe_a_person_in_a_scene():
+    """The same rule as the app's `Casting::uncovered`."""
+    from takeforge_worker.shorts.casting import uncovered
+
+    data = {
+        "visual_bible": {"hands": "the hands of one young woman"},
+        "scenes": [{"veo_prompt": "A woman smiles. One finger points."}],
+    }
+    assert list(uncovered(data, "gloved hands")) == ["woman"]
+    assert set(uncovered(data)) == {"woman", "finger"}

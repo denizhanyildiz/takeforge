@@ -184,7 +184,8 @@ impl Pack {
             }
             if entity == HANDS_CARD {
                 let shown = card["description"].as_str().unwrap_or("").trim();
-                approved_hands = Some(if text.is_empty() { shown } else { text }.to_owned());
+                let text = [text, shown, hands].into_iter().find(|t| !t.is_empty());
+                approved_hands = text.map(str::to_owned);
                 continue;
             }
             if text.is_empty() {
@@ -218,17 +219,20 @@ impl Pack {
                 .collect();
             return Err(format!("Still missing a description: {}", list.join(", ")));
         }
-        // After the check above: words of these texts ("sweater") must not count as describing a
-        // thing the user was asked about.
         if let Some(text) = approved_hands {
             bible.retain(|k, _| k.to_lowercase() != "hands");
             bible.insert("hands".into(), json!(text));
         }
-        let placed = bible.iter().any(|(k, v)| {
-            k.to_lowercase() == "setting" && v.as_str().is_some_and(|s| !s.trim().is_empty())
-        });
-        if !placed && !set.is_empty() {
-            bible.insert("setting".into(), json!(set));
+        let place = bible
+            .iter()
+            .filter(|(k, _)| k.to_lowercase() == "setting")
+            .filter_map(|(_, v)| v.as_str().map(str::trim))
+            .chain([set])
+            .find(|s| !s.is_empty())
+            .map(str::to_owned);
+        if let Some(text) = place {
+            bible.retain(|k, _| k.to_lowercase() != "setting");
+            bible.insert("setting".into(), json!(text));
         }
         updated["visual_bible"] = Value::Object(bible.clone());
         updated["casting_confirmed"] = Value::Bool(true);
@@ -334,6 +338,8 @@ mod tests {
         assert_eq!(bible["hands"], "gloved hands");
         assert_eq!(bible["setting"], "a kitchen", "the video's own place wins");
 
+        data["visual_bible"] = json!({"Hands": "a chef's hands", "Setting": "a boat"});
+        assert_eq!(approve(&data, &all)["setting"], "a boat");
         data["visual_bible"] = json!({"Hands": "a chef's hands"});
         let bible = approve(&data, &all);
         assert_eq!(
@@ -342,6 +348,9 @@ mod tests {
         );
         assert!(bible.get("Hands").is_none());
         assert_eq!(bible["setting"], "a garage");
+
+        data["visual_bible"]["Hands"] = json!(" ");
+        assert_eq!(approve(&data, &all)["hands"], "gloved hands");
 
         let mut typed = all.clone();
         typed[HANDS_CARD] = json!("a child's hands");
@@ -352,6 +361,22 @@ mod tests {
         assert!(
             approve(&data, &all).get("hands").is_none(),
             "no hands shown"
+        );
+    }
+
+    /// The saved hands ("... young woman") must not pass for the look of a woman in a scene.
+    #[test]
+    fn a_person_added_after_the_approval_is_still_asked_about() {
+        let p = pack();
+        let hands = "the hands of one young woman";
+        let mut data = p.normalize_scenario(&scenario()).unwrap();
+        let all = json!({"cat": "a grey cat", "knife": "a steel knife", "tomato": "one ripe tomato", "board": "a wooden board"});
+        (data, _) = p.apply_cast(&data, hands, "", &all).unwrap();
+        data["scenes"][2]["veo_prompt"] = json!("A woman smiles.");
+        let err = p.apply_cast(&data, hands, "", &all).unwrap_err();
+        assert!(
+            err.contains("must decide") && err.contains("woman"),
+            "{err}"
         );
     }
 

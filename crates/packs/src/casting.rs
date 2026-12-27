@@ -168,9 +168,9 @@ impl Casting {
         found
     }
 
-    fn bible_text(bible: Option<&serde_json::Map<String, Value>>) -> String {
+    fn bible_text<'a>(bible: impl Iterator<Item = (&'a String, &'a Value)>) -> String {
         let mut parts = Vec::new();
-        for (k, v) in bible.into_iter().flatten() {
+        for (k, v) in bible {
             parts.push(k.clone());
             parts.push(v.as_str().map_or_else(|| v.to_string(), str::to_owned));
         }
@@ -180,14 +180,27 @@ impl Casting {
     /// Things the prompts mention that the `visual_bible` does not describe. Presenter hands are
     /// skipped when `hands_default` is given (the channel decides them).
     pub fn uncovered(&self, data: &Value, hands_default: &str) -> Vec<Uncovered> {
-        let covered = Self::bible_text(data.get("visual_bible").and_then(Value::as_object));
+        let bible = || {
+            data.get("visual_bible")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+        };
+        let covered = Self::bible_text(bible());
+        // "The hands of a young woman" does not say how a woman in the scene looks.
+        let without_hands = Self::bible_text(bible().filter(|(k, _)| k.to_lowercase() != "hands"));
         let mut miss: Vec<Uncovered> = Vec::new();
         for (label, prompt) in prompts_of(data) {
             for (w, cat) in self.entities_in(&prompt) {
                 if cat == "hands" && !hands_default.is_empty() {
                     continue;
                 }
-                if word_re(&w).is_ok_and(|re| re.is_match(&covered)) {
+                let described = if cat == "hands" {
+                    &covered
+                } else {
+                    &without_hands
+                };
+                if word_re(&w).is_ok_and(|re| re.is_match(described)) {
                     continue;
                 }
                 match miss.iter_mut().find(|m| m.word == w) {

@@ -688,7 +688,8 @@ pub fn topics_to_avoid(shorts_root: &Path, job: &Path, topic: &str) -> Vec<Value
     let mut log = std::fs::read_to_string(shorts_root.join(TOPIC_LOG))
         .map(|t| takeforge_packs::topics::parse(&t))
         .unwrap_or_default();
-    if job.join("video.mp4").is_file() {
+    // `.assembling.json`: a first build that was stopped (see `summarize`).
+    if job.join("video.mp4").is_file() && !job.join(".assembling.json").exists() {
         log.retain(|e| !same_topic(e, topic));
     }
     log

@@ -19,7 +19,7 @@ attributes = ["age", "gender", "skin tone", "hair colour / length / style", "bui
 [[category]]
 name = "hands"
 ask_always = true
-words = ["hand", "fingers", "fingertips", "thumb", "palm"]
+words = ["hand", "finger", "fingertip", "thumb", "palm"]
 attributes = ["whose hands (age, gender)", "skin tone", "nails (length, polish)", "rings / watch / jewellery", "sleeves (garment and colour)"]
 
 [[category]]
