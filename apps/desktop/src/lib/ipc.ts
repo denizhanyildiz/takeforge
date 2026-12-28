@@ -435,6 +435,8 @@ export interface ClipCard {
   label: string;
   file: string;
   narration: string;
+  /** What the script says the scene shows (the clip prompt without the fixed texts around it). */
+  action: string;
   seconds: number | null;
   target: number | null;
   prompt: string;
@@ -553,16 +555,29 @@ export const addClip = (job: string, src: string, scene: number, segment?: numbe
 /** Opens Gemini in a Takeforge window; with a job and scene, its next download is imported there. */
 export const geminiOpen = (browser: string, job?: string, scene?: number, service?: string) =>
   invoke<void>("gemini_open", { browser, job, scene, service });
-/** Ask the user's own Claude for a scene's animation and draw it (TF-00094); returns the preview clip. */
 export type SceneCli = "claude" | "codex" | "agy";
-export const claudeSceneMake = (
-  job: string,
-  scene: number,
-  show: string,
-  style: "text" | "diagram",
-  cli: SceneCli,
-  model: string,
-) => invoke<{ path: string; seconds: number }>("claude_scene_make", { job, scene, show, style, cli, model });
+/** What the user's CLI should draw (TF-00187), mirrors `Wish` in `claude_scene.rs`. */
+export interface SceneWish {
+  job: string;
+  scene: number;
+  scenes: number;
+  seconds: number;
+  narration: string;
+  show: string;
+  kind: "drawing" | "diagram" | "text";
+  cli: SceneCli;
+  model: string;
+  /** The drawing to improve on, and what should change in it. */
+  previous?: string;
+  change: string;
+}
+/** Ask the user's own CLI to draw a scene; returns its reply (see `drawScene.ts`). */
+export const claudeSceneDraw = (wish: SceneWish) => invoke<string>("claude_scene_draw", { wish });
+/** Turn the painted frames (JPEGs one after another) into the scene's preview clip. */
+export const claudeSceneClip = (job: string, scene: number, fps: number, frames: ArrayBuffer) =>
+  invoke<{ path: string }>("claude_scene_clip", frames, {
+    headers: { job: encodeURIComponent(job), scene: String(scene), fps: String(fps) },
+  });
 /** The video models Takeforge can open (Gemini, Flow, Sora, Runway, Luma, Kling). */
 export const videoServices = () => invoke<{ id: string; label: string }[]>("video_services");
 export interface Browser {

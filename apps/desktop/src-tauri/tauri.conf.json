@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [
-      { "label": "main", "title": "Takeforge", "width": 1200, "height": 800, "minWidth": 900, "minHeight": 600 }
+      { "label": "main", "title": "Takeforge", "width": 1200, "height": 800, "minWidth": 900, "minHeight": 600, "backgroundThrottling": "disabled" }
     ],
     "security": {
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset: http://asset.localhost; media-src 'self' asset: http://asset.localhost; connect-src ipc: http://ipc.localhost",

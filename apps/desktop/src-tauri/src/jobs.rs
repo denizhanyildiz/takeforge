@@ -446,7 +446,7 @@ pub fn job_dir(shorts_root: &Path, job: &Path) -> Result<PathBuf, String> {
     }
 }
 
-fn read_scenario_file(job: &Path) -> Result<Value, String> {
+pub(crate) fn read_scenario_file(job: &Path) -> Result<Value, String> {
     let path = job.join("scenario.json");
     let text = std::fs::read_to_string(&path)
         .map_err(|e| format!("Could not read {}: {e}.", path.display()))?;

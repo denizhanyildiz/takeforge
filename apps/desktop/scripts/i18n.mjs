@@ -107,7 +107,7 @@ for (const file of files(path.join(ROOT, "apps/desktop/src-tauri/src"), /\.rs$/)
   if (/(media_env|cli|models)\.rs$/.test(file))
     for (const [, text] of code.matchAll(/"([A-Z][a-z]+,?(?: [^"\\{}=<>]*)?)"/g)) if (/ |^Fastest$/.test(text) && !/^(Opus|Sonnet|Haiku) [\d.]+$|^Logged in/.test(text)) add(text);
 }
-for (const file of files(path.join(ROOT, "workers/media/takeforge_worker"), /(shorts_bridge|claude_scene|carousel|language|tts|style)\.py$/)) {
+for (const file of files(path.join(ROOT, "workers/media/takeforge_worker"), /(shorts_bridge|carousel|language|tts|style)\.py$/)) {
   const code = fs.readFileSync(file, "utf8").replace(/"""[\s\S]*?"""/g, "").replace(/^\s*(#|log\().*$/gm, "");
   for (const [block] of code.matchAll(/(?:f?"(?:[^"\\\n]|\\.)*"\s*)+/g)) sentence([...block.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)].map((m) => m[1]).join(""));
 }

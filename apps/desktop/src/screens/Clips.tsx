@@ -47,8 +47,10 @@ import {
   clipSegments,
   fileUrl,
   geminiBrowsers,
-  claudeSceneMake,
+  claudeSceneClip,
+  claudeSceneDraw,
   type SceneCli,
+  type SceneWish,
   geminiOpen,
   modelsGet,
   videoServices,
@@ -61,6 +63,7 @@ import {
   type ClipsData,
   type RouteOption,
 } from "@/lib/ipc";
+import { FPS, paintDrawing, readDrawing } from "@/lib/drawScene";
 import { runHeavy, takeFailure, useHeavyRun } from "@/lib/heavy";
 import { BatchDialog, type BatchItem, type BatchResult, fileName, guessScenes, importBatch } from "@/screens/ClipBatch";
 import { Loading } from "@/screens/Studio";
@@ -82,7 +85,7 @@ const BROWSER_KEY = "takeforge.geminiBrowser";
 const SERVICE_KEY = "takeforge.videoService";
 /** Not web pages: the user's own CLI writes an animation that is drawn on this computer (TF-00094, TF-00109). */
 const CLIS = [
-  { id: "claude", label: "Claude (animation)", name: "Claude", usual: "sonnet" },
+  { id: "claude", label: "Claude (animation)", name: "Claude", usual: "opus" },
   { id: "codex", label: "Codex (animation)", name: "Codex", usual: "" },
   { id: "agy", label: "Gemini in Antigravity (animation)", name: "Antigravity", usual: "" },
 ] as const;
@@ -524,9 +527,8 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
         <p className="text-sm text-muted-foreground">
           {cli ? (
             <>
-              Press Make with {cli.name} on a scene. Your own {cli.name} plan writes a short animation for it (moving text,
-              or a simple diagram) and Takeforge draws it as a 9:16 clip on this computer. It is an animation, not
-              camera footage. You see it before it goes onto the scene.
+              Press Make with {cli.name} on a scene. Your own {cli.name} plan draws the scene as a short animation and
+              Takeforge turns it into a 9:16 clip on this computer. It is a drawing, not camera footage. You see it before it goes onto the scene.
             </>
           ) : (
             <>
@@ -630,7 +632,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
               stage={importing?.stage ?? null}
               onChoose={() => void chooseFile(card)}
               serviceName={serviceName}
-              claude={cli ? { job, cli: cli.id, model: cliModel(cli), name: cli.name, onKeep: (path: string) => startImport(card, path) } : null}
+              claude={cli ? { job, scenes: data.cards.length, cli: cli.id, model: cliModel(cli), name: cli.name, onKeep: (path: string) => startImport(card, path) } : null}
               onGemini={() => geminiOpen(browser, job, card.index, service).catch((e) => setError(String(e)))}
               onCancel={() => {
                 stopBatch = true;
@@ -818,7 +820,7 @@ interface CardProps {
   stage: string | null;
   onChoose: () => void;
   /** Set when Claude (animation) is the video model: the scene is made here, then kept. */
-  claude: { job: string; cli: SceneCli; model: string; name: string; onKeep: (path: string) => void } | null;
+  claude: { job: string; scenes: number; cli: SceneCli; model: string; name: string; onKeep: (path: string) => void } | null;
   /** The chosen video model's short name, for the button. */
   serviceName: string;
   /** Opens the video model; in Takeforge's window its next download is imported onto this scene. */
@@ -895,7 +897,7 @@ function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, claude,
         <div className="min-w-0 flex-1 space-y-3">
           {card.narration && <p translate="no" className="text-sm italic text-muted-foreground">“{card.narration}”</p>}
           {claude ? (
-            <ClaudeMaker card={card} job={claude.job} cli={claude.cli} model={claude.model} name={claude.name} busy={busy} onKeep={claude.onKeep} />
+            <ClaudeMaker card={card} job={claude.job} scenes={claude.scenes} cli={claude.cli} model={claude.model} name={claude.name} busy={busy} onKeep={claude.onKeep} />
           ) : (
           <div className="rounded-lg border bg-muted/30 p-3">
             {copyBlocked ? (
@@ -985,10 +987,22 @@ function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, claude,
   );
 }
 
-/** "Make with <CLI>" on one scene card (TF-00094, TF-00109): what it should show, a style, the preview. */
+/** Seconds a drawn scene lasts: the spoken line and a little rest after it. */
+const drawnSeconds = (card: ClipCard) =>
+  Math.min(20, Math.max(2, card.seconds !== null ? card.seconds + 0.6 : (card.target ?? 5)));
+
+const KINDS = [
+  ["drawing", "Drawn scene"],
+  ["diagram", "Diagram"],
+  ["text", "Moving text"],
+] as const;
+
+/** "Make with <CLI>" on one scene card (TF-00094, TF-00187): the CLI draws the scene, the frames
+ *  are painted here, and the user sees the clip before keeping it. */
 function ClaudeMaker({
   card,
   job,
+  scenes,
   cli,
   model,
   name,
@@ -997,32 +1011,69 @@ function ClaudeMaker({
 }: {
   card: ClipCard;
   job: string;
+  scenes: number;
   cli: SceneCli;
   model: string;
   name: string;
   busy: boolean;
   onKeep: (path: string) => void;
 }) {
-  const [show, setShow] = useState(card.narration);
-  const [style, setStyle] = useState<"text" | "diagram">("text");
-  const [making, setMaking] = useState(false);
-  const [made, setMade] = useState<{ path: string; at: number } | null>(null);
+  const [show, setShow] = useState(card.action || card.narration);
+  const [kind, setKind] = useState<SceneWish["kind"]>("drawing");
+  const [change, setChange] = useState("");
+  /** Null = idle; -1 = the CLI is drawing; 0 to 100 = painting. */
+  const [percent, setPercent] = useState<number | null>(null);
+  const [made, setMade] = useState<{ path: string; at: number; drawing: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
 
-  const make = () => {
-    setMaking(true);
+  const make = async () => {
+    setPercent(-1);
     setError(null);
-    claudeSceneMake(job, card.index, show, style, cli, model)
-      .then((r) => setMade({ path: r.path, at: Date.now() }))
-      .catch((e) => setError(String(e)))
-      .finally(() => setMaking(false));
+    const seconds = drawnSeconds(card);
+    try {
+      const reply = await claudeSceneDraw({
+        job,
+        scene: card.index,
+        scenes,
+        seconds,
+        narration: card.narration,
+        show,
+        kind,
+        cli,
+        model,
+        previous: made?.drawing,
+        change: made ? change : "",
+      });
+      const drawing = readDrawing(reply);
+      const frames: Blob[] = [];
+      await paintDrawing(drawing, seconds, async (jpeg, n, total) => {
+        // The screen was left: nobody waits for this clip.
+        if (gone.current) throw new Error("left");
+        frames.push(jpeg);
+        setPercent(Math.round(((n + 1) * 100) / total));
+      });
+      const clip = await claudeSceneClip(job, card.index, FPS, await new Blob(frames).arrayBuffer());
+      setMade({ path: clip.path, at: Date.now(), drawing });
+      setChange("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPercent(null);
+    }
   };
 
   return (
     <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
       <label className="block text-sm font-medium" htmlFor={`show-${card.index}`}>
         What should it show?{" "}
-        <span className="font-normal text-muted-foreground">(from the narration; change it if you like)</span>
+        <span className="font-normal text-muted-foreground">(from the script; change it if you like)</span>
       </label>
       <Textarea
         id={`show-${card.index}`}
@@ -1030,56 +1081,81 @@ function ClaudeMaker({
         value={show}
         minRows={2}
         maxRows={6}
-        maxLength={600}
+        maxLength={1500}
         onChange={(e) => setShow(e.target.value)}
       />
-      <div role="radiogroup" aria-label="Style" className="flex flex-wrap gap-2">
-        {(
-          [
-            ["text", "Moving text"],
-            ["diagram", "Simple diagram"],
-          ] as const
-        ).map(([id, label]) => (
+      <div role="radiogroup" aria-label="Kind of animation" className="flex flex-wrap gap-2">
+        {KINDS.map(([id, label]) => (
           <Button
             key={id}
             size="sm"
             role="radio"
-            aria-checked={style === id}
-            variant={style === id ? "secondary" : "outline"}
-            onClick={() => setStyle(id)}
+            aria-checked={kind === id}
+            variant={kind === id ? "secondary" : "outline"}
+            onClick={() => setKind(id)}
           >
-            {style === id && <CheckIcon />}
+            {kind === id && <CheckIcon />}
             {label}
           </Button>
         ))}
       </div>
       {made && (
-        <div className="flex flex-wrap items-end gap-3">
-          <video
-            key={made.at}
-            // #t=2: the first frame is the empty background; the text comes in after it.
-            src={`${fileUrl(made.path)}?v=${made.at}#t=2`}
-            controls
-            muted
-            playsInline
-            aria-label={`Animation made by ${name} for scene ${card.index}`}
-            className="aspect-[9/16] w-36 rounded-lg bg-black object-cover"
+        <>
+          <div className="flex flex-wrap items-end gap-3">
+            <video
+              key={made.at}
+              src={`${fileUrl(made.path)}?v=${made.at}#t=1`}
+              controls
+              loop
+              muted
+              playsInline
+              aria-label={`Animation made by ${name} for scene ${card.index}`}
+              className="aspect-[9/16] w-36 rounded-lg bg-black object-cover"
+            />
+            <Button
+              size="sm"
+              disabled={busy || percent !== null}
+              onClick={() => {
+                onKeep(made.path);
+                setMade(null);
+              }}
+            >
+              <CheckIcon />
+              Keep it
+            </Button>
+          </div>
+          <label className="block text-sm font-medium" htmlFor={`change-${card.index}`}>
+            What should change?{" "}
+            <span className="font-normal text-muted-foreground">(leave it empty for another idea)</span>
+          </label>
+          <Textarea
+            id={`change-${card.index}`}
+            size="sm"
+            value={change}
+            minRows={1}
+            maxRows={4}
+            maxLength={500}
+            placeholder="Make the drop bigger and let it fall slower"
+            onChange={(e) => setChange(e.target.value)}
           />
-          <Button size="sm" disabled={busy} onClick={() => {
-              onKeep(made.path);
-              setMade(null);
-            }}>
-            <CheckIcon />
-            Keep it
-          </Button>
-        </div>
+        </>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant={made ? "outline" : "default"} loading={making} disabled={busy || !show.trim()} onClick={make}>
-          {made ? "Try again" : `Make with ${name}`}
+        <Button
+          size="sm"
+          variant={made ? "outline" : "default"}
+          loading={percent !== null}
+          disabled={busy || !show.trim()}
+          onClick={() => void make()}
+        >
+          {made ? (change.trim() ? "Change it" : "Try again") : `Make with ${name}`}
         </Button>
-        <span className="text-xs text-muted-foreground">
-          {making ? `${name} is writing it, then it is drawn here…` : `Uses your ${name} plan, about one message.`}
+        <span className="text-xs text-muted-foreground" aria-live="polite">
+          {percent === null
+            ? `Uses your ${name} plan, about one message.`
+            : percent < 0
+              ? `${name} is drawing the scene. This takes about a minute.`
+              : `Making the clip: ${percent}%`}
         </span>
       </div>
       {error && <ErrorText>{error}</ErrorText>}
