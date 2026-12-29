@@ -4,10 +4,10 @@ import importlib
 import json
 
 
-def _brief(monkeypatch, root):
+def _brief(monkeypatch, root, style="CHANNEL STYLE"):
     import sys
 
-    (root / "settings.json").write_text(json.dumps({"visual_style": "CHANNEL STYLE"}))
+    (root / "settings.json").write_text(json.dumps({"visual_style": style}))
     monkeypatch.setenv("TAKEFORGE_SHORTS_ROOT", str(root))
     for name in [m for m in sys.modules if m.startswith("takeforge_worker.shorts.")]:
         monkeypatch.delitem(sys.modules, name)
@@ -32,3 +32,22 @@ def test_no_or_damaged_look_keeps_the_prompt_as_it_was(tmp_path, monkeypatch):
         if text is not None:
             (tmp_path / "look.json").write_text(text)
         assert brief.job_look(tmp_path) == ""
+
+
+def test_a_factory_scene_gets_no_kitchen_food_or_second_camera(tmp_path, monkeypatch):
+    """TF-00188: the fixed texts were written for cooking videos."""
+    old = (
+        "photorealistic cinematic video, real modern kitchen, soft natural window light, subtle "
+        "handheld camera movement, documentary food-cinematography look, vertical 9:16 framing"
+    )
+    brief = _brief(monkeypatch, tmp_path, old)
+    for scene in (
+        "Close-up, static camera. A steel blade cuts a glowing glass drop from a stream",
+        "Close-up. The two halves of the mold close around the glowing glass",
+    ):
+        prompt = brief.veo_full_prompt(scene, 8, 4, 7, setting="a glass bottle factory")
+        for word in ("kitchen", "food", "handheld", "knife", "existing cuts"):
+            assert word not in prompt
+    for scene in ("Hands cut a tomato", "A knife cuts bread", "She cuts it with a knife"):
+        assert "the knife moves in one" in brief.veo_full_prompt(scene)
+    assert "existing cuts" in brief.veo_full_prompt("The bread ends as two halves.")

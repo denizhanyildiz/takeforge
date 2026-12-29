@@ -45,7 +45,10 @@ RISK_GUARDS = [
     {
         "id": "cutting",
         "hands": False,
-        "trigger": r"\b(slic\w*|cut\w*|chop\w*|dic(?:e|es|ing)|scor(?:e|es|ing)|carv\w*)\b",
+        "trigger": r"\b(slic\w*|chop\w*|dic(?:e|es|ing)|scor(?:e|es|ing)|carv\w*)\b"
+        # "cut" alone is also said of glass, wire or paper: only with a hand or a blade at it.
+        r"|\bhands?\s+cut\w*|\bcut\w*\b[\s\S]*\b(?:knife|knives|scissors|cleaver)\b"
+        r"|\b(?:knife|knives|scissors|cleaver)\b[\s\S]*\bcut\w*\b",
         "guard": "The free hand only steadies the food with curled fingertips and never holds a "
         "second blade; the knife moves in one continuous stroke and the food separates "
         "only along that cut",
@@ -127,8 +130,8 @@ RISK_GUARDS = [
     {
         "id": "splitting",
         "hands": False,
-        "trigger": r"\b(pull\w* (?:it )?apart|split\w*|tear\w*|halves)\b",
-        "guard": "The food separates only along existing cuts; the pieces keep their combined "
+        "trigger": r"\b(pull\w* (?:it )?apart|split\w*|tear\w*)\b|\bhalves\s*(?:[.,;]|$)",
+        "guard": "It separates only along existing cuts; the pieces keep their combined "
         "size and no extra pieces appear",
         "seen": "preventive",
     },

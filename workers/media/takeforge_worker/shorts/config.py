@@ -51,10 +51,17 @@ VEO_ASPECT = CFG.get("veo_aspect", "9:16")
 # to photoreal on 2026-12-09 to escape the "AI look").
 VEO_STYLE = CFG.get(
     "visual_style",
-    "photorealistic cinematic video, real modern kitchen, soft "
-    "natural window light, shallow depth of field, realistic textures, subtle "
-    "handheld documentary feel, vertical 9:16 framing, no on-screen text",
+    "photorealistic cinematic video, natural light that fits the place, shallow depth of "
+    "field, realistic textures, documentary look, vertical 9:16 framing, no on-screen text",
 )
+# Older settings.json files hold a style written for cooking videos. The place comes from the
+# scenario and the camera from the scene, so in a factory these words contradicted both (TF-00188).
+for _old, _new in (
+    ("real modern kitchen, soft natural window light", "natural light that fits the place"),
+    ("documentary food-cinematography look", "documentary look"),
+    ("subtle handheld camera movement, ", ""),
+):
+    VEO_STYLE = VEO_STYLE.replace(_old, _new)
 
 # Physics guard appended to every Veo prompt (settings.json -> veo_physics). Video models tend to
 # break real-world physics (utensils passing through glass, extra hands, morphing objects);

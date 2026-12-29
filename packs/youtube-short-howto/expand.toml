@@ -4,7 +4,7 @@
 # (TF-00064) overrides them per channel.
 
 [channel]
-style = "photorealistic cinematic video, real modern kitchen, soft natural window light, shallow depth of field, realistic textures and materials, true-to-life colours, subtle handheld camera movement, documentary food-cinematography look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing"
+style = "photorealistic cinematic video, natural light that fits the place, shallow depth of field, realistic textures and materials, true-to-life colours, documentary look, clean real-life composition with only the described subject, no on-screen text, no words, no letters, no captions, no watermark, vertical 9:16 framing"
 physics = "physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements"
 hands = "the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms"
 set = "a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left"
