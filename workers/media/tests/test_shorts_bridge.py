@@ -1595,26 +1595,25 @@ def test_clip_prompts_ask_for_the_action_first_not_an_exact_length():
     assert _action_first("a single continuous shot, short, no cuts").endswith("short, no cuts")
 
 
-def test_claude_scene_is_drawn_into_its_own_folder(fake_bridge):
+def test_a_drawn_scene_becomes_a_preview_in_its_own_folder(fake_bridge, tmp_path):
     bridge, job = fake_bridge
-    (bridge.root / "fonts").mkdir()
-    (bridge.root / "fonts" / "Poppins-Bold.ttf").write_bytes(b"font")
-    spec = {
-        "seconds": 4,
-        "background": "#202020",
-        "accent": "#FFAA00",
-        "items": [{"kind": "text", "text": "Hello", "size": "l", "y": 0.4, "start": 0}],
-    }
-    result = bridge.claude_scene({"job": str(job), "scene": 2, "spec": spec})
+    frames = tmp_path / "frames.mjpeg"
+    frames.write_bytes(b"jpegs\xff\xd9")
+    params = {"job": str(job), "scene": 2, "frames": str(frames), "fps": 30}
+    result = bridge.claude_scene(params)
     assert result["path"] == str(job / "claude_scenes" / "scene-02.mp4")
-    assert Path(result["path"]).is_file()
-    assert not list((job / "claude_scenes").glob("*.txt"))
+    assert [f.name for f in (job / "claude_scenes").iterdir()] == ["scene-02.mp4"]
 
 
-def test_a_bad_claude_recipe_writes_nothing(fake_bridge):
+def test_missing_frames_write_nothing(fake_bridge, tmp_path):
     bridge, job = fake_bridge
-    with pytest.raises(BridgeError, match="Ask Claude again"):
-        bridge.claude_scene({"job": str(job), "scene": 1, "spec": {"seconds": 99}})
+    empty = tmp_path / "empty.mjpeg"
+    empty.write_bytes(b"")
+    cut = tmp_path / "cut.mjpeg"
+    cut.write_bytes(b"\xff\xd8 one \xff\xd9\xff\xd8 half")
+    for frames, fps in [(tmp_path / "no.mjpeg", 30), (empty, 30), (cut, 30), (Path(__file__), 0)]:
+        with pytest.raises(BridgeError, match="did not arrive"):
+            bridge.claude_scene({"job": str(job), "scene": 1, "frames": str(frames), "fps": fps})
     assert not (job / "claude_scenes").exists()
 
 

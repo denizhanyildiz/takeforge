@@ -12,8 +12,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from .claude_scene import _wrap
-
 # (most characters, font size, characters per line): longer text, smaller type, so it fits.
 SIZES = [(60, 76, 22), (160, 60, 28), (320, 48, 36), (10_000, 40, 44)]
 MAX_TEXT = 600
@@ -25,6 +23,16 @@ MAX_STEPS = 9
 
 class CarouselError(ValueError):
     """The slides cannot be made; the message says why in plain words."""
+
+
+def _wrap(text: str, width: int) -> str:
+    lines: list[str] = []
+    for word in text.split():
+        if lines and len(lines[-1]) + 1 + len(word) <= width:
+            lines[-1] += " " + word
+        else:
+            lines.append(word)
+    return "\n".join(lines)
 
 
 def slides(data: dict[str, Any], lang: dict[str, str]) -> list[dict[str, str]]:

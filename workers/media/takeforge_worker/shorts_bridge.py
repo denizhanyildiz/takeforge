@@ -33,7 +33,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from . import carousel, claude_scene
+from . import carousel
 from .rpc import Server
 
 #: Sidecar written by ``prepare``: the lines that were read aloud, so ``narration`` can tell
@@ -1025,6 +1025,7 @@ class ShortsBridge:
                     else f"Step {i - 1}",
                     "file": path.name,
                     "narration": str(scene.get("narration") or ""),
+                    "action": str(scene.get("veo_prompt") or scene.get("image_prompt") or ""),
                     "seconds": _seconds(clip.get("narration_s")),
                     "target": target,
                     "prompt": _action_first(
@@ -1123,33 +1124,42 @@ class ShortsBridge:
         return {"src": str(src), "duration": round(total, 3), "segments": segments}
 
     def claude_scene(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Draw a scene from the animation recipe the user's Claude wrote (TF-00094) into
-        ``<job>/claude_scenes/scene-NN.mp4`` for the user to preview; keeping it imports it like
-        any downloaded clip. The recipe is checked first; a bad one writes nothing."""
+        """Turn the painted frames of a drawn scene (JPEGs one after another in ``frames``, made by
+        the window from the model's drawing, TF-00187) into ``<job>/claude_scenes/scene-NN.mp4``
+        for the user to preview; keeping it imports it like any downloaded clip."""
         job = self._job(params)
         scene = params.get("scene")
         if isinstance(scene, bool) or not isinstance(scene, int) or not 1 <= scene <= 99:
             raise BridgeError("Pick the scene to make first.")
-        try:
-            spec = claude_scene.check(params.get("spec"))
-        except claude_scene.SceneError as exc:
-            raise BridgeError(f"{exc} Ask Claude again.") from exc
-        config = self._module("config")
-        font = Path(getattr(config, "FONTS", self.root / "fonts")) / "Poppins-Bold.ttf"
-        if not font.is_file():
-            raise BridgeError("The Poppins font is missing from the engine folder's fonts folder.")
+        fps = params.get("fps")
+        frames = Path(str(self._require(params, "frames")))
+        if fps not in range(10, 61) or not frames.is_file() or not frames.stat().st_size:
+            raise BridgeError("The painted frames did not arrive. Try again.")
+        with frames.open("rb") as f:
+            f.seek(-min(2, frames.stat().st_size), 2)
+            if f.read() != b"\xff\xd9":  # the end mark of a JPEG: else the last frames were cut off
+                raise BridgeError("The painted frames did not arrive. Try again.")
         out_dir = job / CLAUDE_DIR
         if out_dir.is_symlink():
             raise BridgeError("The claude_scenes folder of this video is a link; remove it first.")
         out_dir.mkdir(exist_ok=True)
         name = f"scene-{scene:02d}.mp4"
-        args = claude_scene.render_args(spec, font, out_dir, name)
+        # Written beside the old preview first, so a failed draw keeps it.
+        part = f"new-{name}"
+        # Browsers paint JPEGs in BT.601 full range; video players expect BT.709 limited range.
+        colour = (
+            "scale=1080:1920:in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,"
+            "format=yuv420p"
+        )
+        args = ["-f", "mjpeg", "-framerate", str(fps), "-i", str(frames), "-vf", colour]
+        args += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18"]
+        args += ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
         try:
-            self._module("ffmpeg_utils").ffmpeg(args, cwd=str(out_dir))
+            self._module("ffmpeg_utils").ffmpeg([*args, "-an", part], cwd=str(out_dir))
+            (out_dir / part).replace(out_dir / name)
         finally:
-            for tf in [*out_dir.glob(f"{name}.t*.txt"), out_dir / f"{name}.font.ttf"]:
-                tf.unlink(missing_ok=True)
-        return {"path": str(out_dir / name), "seconds": spec["seconds"]}
+            (out_dir / part).unlink(missing_ok=True)
+        return {"path": str(out_dir / name)}
 
     def carousel(self, params: dict[str, Any]) -> dict[str, Any]:
         """Draw the scenario as carousel slides into ``<job>/carousel/slide-NN.png`` (TF-00114),
