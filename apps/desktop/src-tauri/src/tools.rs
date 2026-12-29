@@ -757,7 +757,7 @@ async fn run(
         "approve_cast" => {
             let answers = serde_json::from_value(args["answers"].clone())
                 .map_err(|_| "`answers` must map each entity name to a description.".to_string())?;
-            commands::save_cast(handle, state, job()?, answers).await
+            commands::save_told_cast(handle, state, job()?, answers).await
         }
         "narration_status" => commands::narration(handle, state, job()?).await,
         "make_narration" => commands::prepare_job(handle, state, lock, job()?).await,

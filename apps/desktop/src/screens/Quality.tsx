@@ -131,7 +131,12 @@ export function Quality({ job, title, onBack, onFixScenario, onOpenCast, onNext 
             <Frame.Panel>
               {report.cast.problems.map((problem, i) => (
                 <Finding key={i} badge={<Badge variant="destructive">block</Badge>}>
-                  {problem}
+                  {/* The core's words are for a model; which things they are is on the cast screen. */}
+                  {problem.startsWith("not described")
+                    ? "Some things in the video have no look yet."
+                    : problem.startsWith("cast not approved")
+                      ? "You have not approved the cast yet."
+                      : problem}
                 </Finding>
               ))}
               <Frame.Row>

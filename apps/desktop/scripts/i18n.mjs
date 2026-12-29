@@ -124,6 +124,11 @@ for (const file of ["looks.toml", "languages.toml"])
   .split("|").forEach((label) => keys.add(label));
 ["Hook", "Step {}", "Outro", "{}/{} clips", ...["", ", completed", ", in progress", ", not started"].map((s) => `step {} of {}${s}`)].forEach((label) => keys.add(label));
 
+// What the cast screen asks, and the names of what is not a thing of the video.
+for (const [, list] of fs.readFileSync(path.join(PACK, "casting.toml"), "utf8").matchAll(/^\w*attributes = \[(.*)\]$/gm))
+  for (const [, text] of list.matchAll(/"([^"]+)"/g)) keys.add(text);
+["look", "setting", "hands (channel default)", "scene {}", "outro"].forEach((label) => keys.add(label));
+
 const LANGUAGES = path.join(APP, "src/i18n");
 const read = (id) => JSON.parse(fs.readFileSync(path.join(LANGUAGES, `${id}.json`), "utf8"));
 const places = (text) => text.split("{}").length;

@@ -441,6 +441,13 @@ export interface SavedCast {
 
 export const checkJob = (job: string) => invoke<QualityReport>("check_job", { job });
 export const castEntities = (job: string) => invoke<CastForm>("cast_entities", { job });
+/** The cast's names and looks in the app's language, by their English; empty when it is English. */
+export const castWords = (job: string, texts: string[]) =>
+  invoke<Record<string, string>>("cast_words", { job, texts });
+/** What the user typed about how `thing` looks, in good English; `asked` is what the screen asks. */
+export const castLook = (job: string, thing: string, asked: string[], text: string) =>
+  invoke<string>("cast_look", { job, thing, asked, text });
+/** `answers` go into the clip prompts, so they are in English. */
 export const saveCast = (job: string, answers: Record<string, string>) =>
   invoke<SavedCast>("save_cast", { job, answers });
 
