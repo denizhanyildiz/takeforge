@@ -268,7 +268,19 @@ pub async fn cast_entities(
     .await
 }
 
-/// Write the approved looks into the scenario and approve the cast.
+/// The names and looks of the cast in the app's language, by their English (to show only).
+#[tauri::command]
+pub async fn cast_words(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job: PathBuf,
+    texts: Vec<String>,
+) -> Result<HashMap<String, String>, String> {
+    let job = jobs::job_dir(&pipeline_root(&state).await?, &job)?;
+    crate::english::cast_words(&app, &job, texts).await
+}
+
+/// Write the approved looks, which are in English by now, into the scenario and approve the cast.
 #[tauri::command]
 pub async fn save_cast(
     app: AppHandle,
@@ -277,8 +289,24 @@ pub async fn save_cast(
     answers: HashMap<String, String>,
 ) -> Result<Value, String> {
     let root = pipeline_root(&state).await?;
-    let mut answers = answers;
-    // Clip prompts are English and the looks go into them. What stands there already is kept.
+    let answers = json!(answers);
+    run_with_pack(job, move |pack, job| {
+        let hands = crate::models::channel_hands(&app, pack)?;
+        let set = crate::models::channel_set(&app)?;
+        jobs::save_cast(pack, &root, job, &hands, &set, &answers)
+    })
+    .await
+}
+
+/// [`save_cast`] for the conversation, whose model may hand on the user's own words. The clip
+/// prompts are English and the looks go into them; what stands there already is kept.
+pub async fn save_told_cast(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job: PathBuf,
+    mut answers: HashMap<String, String>,
+) -> Result<Value, String> {
+    let root = pipeline_root(&state).await?;
     let has = jobs::read_scenario_file(&jobs::job_dir(&root, &job)?).unwrap_or_default();
     for (entity, look) in &mut answers {
         if has["visual_bible"][entity.as_str()].as_str() != Some(look.as_str()) {
@@ -289,13 +317,7 @@ pub async fn save_cast(
             }
         }
     }
-    let answers = json!(answers);
-    run_with_pack(job, move |pack, job| {
-        let hands = crate::models::channel_hands(&app, pack)?;
-        let set = crate::models::channel_set(&app)?;
-        jobs::save_cast(pack, &root, job, &hands, &set, &answers)
-    })
-    .await
+    save_cast(app, state, job, answers).await
 }
 
 /// Refusal while another long job holds the heavy-job permit.

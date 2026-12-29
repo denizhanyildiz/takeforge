@@ -5,7 +5,7 @@
  */
 import { dateLocale } from "@/i18n";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { CheckIcon, ChevronDownIcon, ClockIcon, CopyIcon, LanguagesIcon, PlusIcon, SquareIcon, XIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, ClockIcon, CopyIcon, PlusIcon, SquareIcon, XIcon } from "lucide-react";
 import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
@@ -16,6 +16,7 @@ import { keptWidth, WIDTH_CLASS, WidthHandle } from "@/components/WidthHandle";
 import { Prompt } from "@/components/panelui/prompt";
 import { Spinner } from "@/components/panelui/spinner";
 import { Switch } from "@/components/panelui/switch";
+import { TranslateButton } from "@/components/TranslateButton";
 import { chatPolish, chatTranslate } from "@/lib/ipc";
 import { diff, type Piece } from "@/lib/polish";
 import { saveTemplate, slashMatches, type Slash } from "@/lib/slash";
@@ -516,18 +517,13 @@ function Column({ job, title, badge, onOpenStep, currentStep }: Props) {
                   </Menu>
                 </Prompt.Tools>
                 <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
+                  <TranslateButton
+                    translated={translated}
                     disabled={!draft.trim() || translating}
                     loading={translating}
                     title="The model gets every message in English. Without this button it is translated when you send it."
                     onClick={translate}
-                  >
-                    <LanguagesIcon />
-                    {translated ? "Show mine" : "Translate"}
-                  </Button>
+                  />
                   {chat.pending !== null && (
                     <Button type="button" variant="secondary" size="icon" aria-label="Stop" onClick={() => stop(job)}>
                       <SquareIcon />

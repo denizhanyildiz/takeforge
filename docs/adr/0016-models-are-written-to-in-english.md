@@ -14,8 +14,12 @@ better, and video models only work well, when the rest of the prompt is English 
   translated when it is sent. The English is what the transcript keeps, with the user's words.
 - When the small model cannot answer, the conversation's own model and then the writer translate. When
   none can, the message or the run stops with the reason; nothing untranslated is sent.
+- The cast screen (TF-00207) shows names and looks in the app's language, translated once and kept in
+  `cast-words.json`. A look left as it was keeps its English; a typed one is always translated, and
+  its grammar corrected, before it is saved. A Translate button at each box shows the English first.
 - Exceptions, where no model of ours reads the text: the prompt to copy into another chat app, and
-  looks typed by hand. There the user's words stay when nothing can translate.
+  looks typed by hand. There the user's words can stay when nothing can translate; on the cast screen
+  the user says so with a button.
 - Answers and topic ideas come in the app's language. The language of a video does not change: its
   script is written, and sent for checks, in that language.
 
