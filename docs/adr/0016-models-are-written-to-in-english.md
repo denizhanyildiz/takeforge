@@ -19,7 +19,8 @@ better, and video models only work well, when the rest of the prompt is English 
   its grammar corrected, before it is saved. A Translate button at each box shows the English first.
 - Exceptions, where no model of ours reads the text: the prompt to copy into another chat app, and
   looks typed by hand. There the user's words can stay when nothing can translate; on the cast screen
-  the user says so with a button.
+  the user says so with a button. The same goes for the presenter's hands and place in Settings, and
+  for an answer to a question of the conversation's model.
 - Answers and topic ideas come in the app's language. The language of a video does not change: its
   script is written, and sent for checks, in that language.
 

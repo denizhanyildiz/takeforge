@@ -324,7 +324,7 @@ pub async fn save_told_cast(
 }
 
 /// Refusal while another long job holds the heavy-job permit.
-const BUSY: &str = "Another long job is running. Wait for it to finish, then try again.";
+pub(crate) const BUSY: &str = "Another long job is running. Wait for it to finish, then try again.";
 
 /// Make the narration and the clip brief (Kokoro on this machine, about a minute). Holds the
 /// heavy-job permit, so it refuses while another long job runs. Progress arrives as

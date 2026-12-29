@@ -15,7 +15,8 @@ use std::sync::Mutex;
 
 use crate::permission::{Decision, PermissionPolicy};
 use serde_json::{json, Map, Value};
-use tauri::{AppHandle, Emitter, Manager};
+use takeforge_core::{HeavyJobKind, HeavyJobLock};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
@@ -210,8 +211,8 @@ pub struct Permissions {
     allowed: Mutex<HashMap<String, HashSet<&'static str>>>,
     waiting: Mutex<HashMap<(String, u64), oneshot::Sender<Reply>>>,
     next: AtomicU64,
-    /// Conversations whose tool is recording or building right now.
-    long: Mutex<HashSet<String>>,
+    /// Conversations whose tool is recording, building or writing right now, with that tool.
+    long: Mutex<HashMap<String, String>>,
 }
 
 impl Permissions {
@@ -255,14 +256,14 @@ impl Permissions {
     }
 
     /// Whether a step that Stop should cancel is running for this conversation.
-    pub fn long_step(&self, conversation: &str) -> bool {
-        self.long.lock().is_ok_and(|l| l.contains(conversation))
+    pub fn long_step(&self, conversation: &str) -> Option<String> {
+        self.long.lock().ok()?.get(conversation).cloned()
     }
 
-    fn set_long(&self, conversation: &str, running: bool) {
+    fn set_long(&self, conversation: &str, running: Option<&str>) {
         if let Ok(mut long) = self.long.lock() {
-            if running {
-                long.insert(conversation.to_string());
+            if let Some(tool) = running {
+                long.insert(conversation.to_string(), tool.to_string());
             } else {
                 long.remove(conversation);
             }
@@ -545,7 +546,7 @@ impl Host for AppHost<'_> {
             "make_narration" | "add_clip" | "build_video" | "write_scenario"
         );
         if long {
-            self.permissions.set_long(&self.conversation, true);
+            self.permissions.set_long(&self.conversation, Some(name));
         }
         let ran = match (name, &job) {
             // The window draws: it paints what the model wrote (`src/lib/sceneMaker.ts`).
@@ -557,7 +558,7 @@ impl Host for AppHost<'_> {
                 .await
             }
         };
-        self.permissions.set_long(&self.conversation, false);
+        self.permissions.set_long(&self.conversation, None);
         let ran = ran.map_err(|e| e.to_string())?;
         // Reads leave no trace, except the two that have a card to open (quality report, cast).
         let shown = matches!(name, "check_video" | "cast_list");
@@ -673,6 +674,21 @@ async fn run(
     let lock = app.state();
     let handle = app.clone();
     let job = || job.clone().ok_or_else(|| "`video` is missing.".to_string());
+    // The commands of the long steps refuse a second one themselves; these are quick, but would
+    // change a script under a step that is reading or writing it.
+    let _alone = match name {
+        "save_scenario" | "approve_cast" | "set_style" => {
+            let lock: State<'_, HeavyJobLock> = app.state();
+            if app.state::<crate::write::WriteRuns>().is_busy() {
+                return Err(commands::BUSY.into());
+            }
+            Some(
+                lock.try_acquire(HeavyJobKind::MediaAssembly)
+                    .ok_or(commands::BUSY)?,
+            )
+        }
+        _ => None,
+    };
     match name {
         "list_videos" => {
             let list = commands::list_jobs(state).await?;
@@ -717,7 +733,11 @@ async fn run(
                 crate::looks::set_look(app.state(), job()?, look.into()).await?;
             }
             if let Some(language) = language {
-                crate::looks::set_language(app.state(), job()?, language.into()).await?;
+                let saved = crate::looks::set_language(app.state(), job()?, language.into()).await;
+                saved.map_err(|e| match look {
+                    Some(_) => format!("The look was saved, but not the language: {e}"),
+                    None => e,
+                })?;
             }
             Ok(json!({ "saved": true }))
         }

@@ -5,7 +5,8 @@
 //! `channel.json` in a video's folder, which names its channel and its library in it (TF-00205).
 //! **Never:** moves or changes a video: one without a `channel.json` (made before there were
 //! channels) belongs to the first channel. The looks and voices are other settings.
-//! **Invariants:** a `channels.json` that cannot be read is an error, never "no channels yet"; a
+//! **Invariants:** a damaged `channels.json` gives way to the copy before the last change; without
+//! a good one it is an error, never "no channels yet", until the user starts again with a button; a
 //! channel with videos, and the last one, cannot be deleted; what the models read of a channel is
 //! in English (`english.rs`), kept beside the user's words.
 
@@ -19,6 +20,8 @@ use tauri::{AppHandle, State};
 use crate::{commands, english, jobs, AppState};
 
 const FILE: &str = "channels.json";
+/// The channels before the last change: used when `channels.json` is damaged.
+const PREVIOUS: &str = "channels.prev.json";
 /// In a video's folder: `{ "id": ..., "library": ... }`.
 const OF_JOB: &str = "channel.json";
 const NAME_MAX: usize = 60;
@@ -108,16 +111,29 @@ impl Channel {
 /// The channels in `root`, the first one first.
 pub(crate) fn load(root: &Path) -> Result<Vec<Channel>, String> {
     match std::fs::read_to_string(root.join(FILE)) {
-        Ok(text) => serde_json::from_str(&text).map_err(|e| {
-            format!("Your channels cannot be read ({FILE} in the engine folder is damaged; without that file you can describe them again): {e}")
+        Ok(text) => serde_json::from_str(&text).or_else(|e| {
+            previous(root)
+                .ok_or_else(|| format!("Your channels cannot be read, their file is damaged: {e}"))
         }),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(e) => Err(format!("Your channels cannot be read: {e}")),
     }
 }
 
+fn read(file: &Path) -> Option<Vec<Channel>> {
+    serde_json::from_slice(&std::fs::read(file).ok()?).ok()
+}
+
+fn previous(root: &Path) -> Option<Vec<Channel>> {
+    read(&root.join(PREVIOUS)).filter(|c| !c.is_empty())
+}
+
 fn save(root: &Path, channels: &[Channel]) -> Result<(), String> {
     let failed = |e: std::io::Error| format!("Could not save the channel: {e}");
+    // Only a good file is worth keeping. Best effort: the change itself matters more.
+    if read(&root.join(FILE)).is_some() {
+        let _ = std::fs::copy(root.join(FILE), root.join(PREVIOUS));
+    }
     let text = serde_json::to_string_pretty(channels).map_err(|e| failed(e.into()))?;
     let tmp = root.join(format!("{FILE}.tmp"));
     std::fs::write(&tmp, text)
@@ -221,6 +237,22 @@ pub async fn channels(state: State<'_, AppState>) -> Result<Vec<Channel>, String
     load(&commands::pipeline_root(&state).await?)
 }
 
+/// Put a damaged `channels.json` aside, so the channels can be described again. The videos stay.
+#[tauri::command]
+pub async fn channels_reset(state: State<'_, AppState>) -> Result<(), String> {
+    reset(&commands::pipeline_root(&state).await?)
+}
+
+fn reset(root: &Path) -> Result<(), String> {
+    let text =
+        std::fs::read(root.join(FILE)).map_err(|e| format!("Your channels cannot be read: {e}"))?;
+    if serde_json::from_slice::<Vec<Channel>>(&text).is_ok() {
+        return Err("Your channels are not damaged. Press Refresh.".into());
+    }
+    std::fs::rename(root.join(FILE), jobs::free_copy(root, "channels")?)
+        .map_err(|e| format!("Could not put the damaged file aside: {e}"))
+}
+
 /// Add a channel (no id) or change one. Returns it as saved.
 #[tauri::command]
 pub async fn channel_save(
@@ -293,7 +325,7 @@ fn delete(root: &Path, id: &str) -> Result<(), String> {
         .flatten()
         .flatten()
         .map(|e| e.path())
-        .filter(|job| job.join("scenario.json").is_file())
+        .filter(|job| jobs::is_video_folder(job))
         .collect();
     let used = |job: &PathBuf| pick(&all, written_id(job).as_deref()).is_some_and(|c| c.id == id);
     if videos.iter().any(used) {
@@ -305,7 +337,9 @@ fn delete(root: &Path, id: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{brief_of, delete, join, library_of, load, move_to, save, Channel, Library, FILE};
+    use super::{
+        brief_of, delete, join, library_of, load, move_to, reset, save, Channel, Library, FILE,
+    };
 
     fn channel(id: &str, purpose: &str) -> Channel {
         Channel {
@@ -367,8 +401,17 @@ mod tests {
         assert!(delete(&root, "b").is_ok());
         assert!(delete(&root, "a").is_err(), "the last one");
 
+        let good = load(&root).expect("good");
+        assert!(reset(&root).is_err(), "nothing is damaged");
         std::fs::write(root.join(FILE), "[{").expect("damage");
+        let before = load(&root).expect("the copy before the last change");
+        assert!(before.iter().any(|c| c.id == good[0].id));
+        std::fs::remove_file(root.join(super::PREVIOUS)).expect("remove");
         assert!(load(&root).is_err());
+        assert!(reset(&root).is_ok());
+        assert_eq!(load(&root), Ok(vec![]));
+        assert!(root.join("channels.damaged.json").is_file());
+        assert!(old.is_dir());
         let _ = std::fs::remove_dir_all(&root);
     }
 

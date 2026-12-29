@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00211** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00212** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 **Resume here (2026-12-29):** M1, M2, M3, M5 (free parts) and M6 are done; M4 was removed (ADR-0013). v0.1.5 (TF-00175–00177: the crash while clips play, and scenarios the accuracy check refused) is published on the user's OK and `main` points at it. v0.1.6 (TF-00178–00185) is published and `main` points at it. v0.1.7 (TF-00186–00189) is published on the user's OK and `main` points at it. v0.1.8 (TF-00190–00191) is published on the user's OK and `main` points at it. v0.1.9 (TF-00192–00193) is published on the user's OK and `main` points at it. **Next: the user's list of 2026-12-29 below (TF-00194–00203), in order.** Open, needs the user: Google sign-in and a clip download in the Gemini window; live runs of the Codex CLI route (not installed here). TF-00093 (local video models): user undecided; TF-00074 (live API-key checks) is parked. Known limit: narration stops the worker when the media tools' path is too long for espeak (about 160 characters for `espeak-ng-data`; on a Mac a home folder path of about 40 characters or more).
@@ -349,7 +349,8 @@ Open questions for the user are listed with the ADR (TF-00052): which cloud mode
 | TF-00207 | The cast screen in the app's language: questions, names and looks; what the user types is always put into good English, with a Translate button at each box. (User's wish, 2026-12-30.) | A look left as it was keeps its English; untranslated words are saved only when the user says so; tester passes; merged. |
 | TF-00208 | `desktop`: a search box in Settings, in the app's language; the matching settings show on the right. (User's wish, 2026-12-30.) | Typing a word shows the settings that have it, from every page, ready to use; tester passes; merged. |
 | TF-00209 | What the tester found in TF-00194–00199: "Start over" gave the same draft, a scenario of the wrong shape or one that cannot be opened was not shown as damaged, and small ones. | Tests for each; tester passes; merged. |
-| TF-00210 | Version 0.1.10 (TF-00194–00209), as a draft. | The user publishes it. |
+| TF-00210 | Version 0.1.10 (TF-00194–00211), as a draft. | The user publishes it. |
+| TF-00211 | What the tester found in TF-00200–00209: Turkish taken for English, a damaged list of channels hiding the videos, Stop in the chat reaching other work, and others. | Tests for each; tester passes; merged. |
 
 See [ARCHITECTURE.md §10](ARCHITECTURE.md): media port + first-run setup wizard (M3), MCP host for third-party servers (M4), Windows parity + signed installers (M5), extras (M6).
 

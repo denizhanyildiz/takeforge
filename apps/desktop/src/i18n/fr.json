@@ -1145,7 +1145,6 @@
  "Your writer model (Settings → Models) suggests topics that fit this channel and that it does not have yet.": "Ton modèle rédacteur (Réglages → Modèles) propose des sujets adaptés à cette chaîne et qu'elle n'a pas encore.",
  "Give the channel a name and say what it is for.": "Donne un nom à la chaîne et dis à quoi elle sert.",
  "Keep the name under {} characters and each text under {}.": "Le nom ne doit pas dépasser {} caractères et chaque texte {}.",
- "Your channels cannot be read ({} in the engine folder is damaged; without that file you can describe them again): {}": "Tes chaînes sont illisibles ({} dans le dossier du moteur est endommagé ; sans ce fichier tu pourras les décrire à nouveau) : {}",
  "Your channels cannot be read: {}": "Tes chaînes sont illisibles : {}",
  "Could not save the channel: {}": "Impossible d'enregistrer la chaîne : {}",
  "Describe your channel first.": "Décris d'abord ta chaîne.",
@@ -1229,5 +1228,10 @@
  "No setting matches.": "Aucun réglage ne correspond.",
  "Search settings": "Rechercher dans les réglages",
  "The last write did not finish. Continue writing uses the steps already done, unless the topic or a model has changed.": "La dernière rédaction n'est pas terminée. Si tu continues, les étapes déjà faites sont utilisées, sauf si le sujet ou un modèle a changé.",
- "There are too many damaged copies in this video's folder.": "Il y a trop de copies abîmées dans le dossier de cette vidéo."
+ "Your channels cannot be read, their file is damaged: {}": "Tes chaînes ne peuvent pas être lues, leur fichier est abîmé : {}",
+ "Describe the channels again": "Décrire les chaînes à nouveau",
+ "Your channels are not damaged. Press Refresh.": "Tes chaînes ne sont pas abîmées. Appuie sur Actualiser.",
+ "Could not put the damaged file aside: {}": "Impossible de mettre le fichier abîmé de côté : {}",
+ "There are too many damaged copies in this folder.": "Il y a trop de copies abîmées dans ce dossier.",
+ "The look was saved, but not the language: {}": "Le style est enregistré, mais pas la langue : {}"
 }
