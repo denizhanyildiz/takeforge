@@ -30,6 +30,8 @@ const PLACEHOLDER_TITLE: &str = "How to ...";
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Step {
+    /// `scenario.json` cannot be read; [`repair_scenario`] brings the video back.
+    Damaged,
     /// Scenario still being written.
     Scenario,
     /// Scenario written; quality report and cast approval pending.
@@ -76,12 +78,19 @@ const THUMBNAILS: [&str; 4] = [
     "thumbnail.jpg",
 ];
 
+fn thumbnail_of(dir: &Path) -> Option<PathBuf> {
+    THUMBNAILS
+        .iter()
+        .map(|name| dir.join(name))
+        .find(|p| p.is_file())
+}
+
 /// List the jobs of the pipeline at `shorts_root`, newest first.
 ///
 /// A missing or unreadable output folder is an empty list, not an error: a fresh pipeline simply
 /// has no videos yet. `None` only when the system refuses access (macOS asks before an app may
-/// read the Documents folder), so a refusal never looks like an empty library. Folders whose
-/// `scenario.json` cannot be parsed are skipped.
+/// read the Documents folder), so a refusal never looks like an empty library. A video whose
+/// `scenario.json` is damaged is listed as [`Step::Damaged`], never left out.
 pub fn list_jobs(shorts_root: &Path) -> Option<Vec<JobSummary>> {
     let output_dir = shorts_root.join("output");
     let clip_dir = clip_dir_name(shorts_root);
@@ -93,12 +102,11 @@ pub fn list_jobs(shorts_root: &Path) -> Option<Vec<JobSummary>> {
     let mut dirs: Vec<PathBuf> = entries
         .filter_map(Result::ok)
         .map(|e| e.path())
-        .filter(|p| p.join("scenario.json").is_file())
+        .filter(|p| is_video_folder(p))
         .collect();
     // Folder names start with a sortable timestamp, so name order is creation order.
     dirs.sort_unstable_by(|a, b| b.file_name().cmp(&a.file_name()));
-    // Cap after skipping unreadable scenarios, so broken folders never push real jobs out of
-    // the list. `take` stops reading folders once the cap is reached.
+    // `take` stops reading folders once the cap is reached.
     Some(
         dirs.iter()
             .filter_map(|d| summarize(d, &clip_dir))
@@ -107,10 +115,48 @@ pub fn list_jobs(shorts_root: &Path) -> Option<Vec<JobSummary>> {
     )
 }
 
-/// Summarize one job folder; `None` if its scenario cannot be read.
+/// Whether `dir` holds a video: its scenario, or at least the copy kept of an earlier one.
+fn is_video_folder(dir: &Path) -> bool {
+    dir.join("scenario.json").is_file() || dir.join(PREVIOUS).is_file()
+}
+
+/// The JSON object in `file`; `Ok(None)` when the file is missing or holds something else. An
+/// error is a file that could not be read at all, which says nothing about what is in it.
+fn read_object(file: &Path) -> std::io::Result<Option<Value>> {
+    match std::fs::read(file) {
+        Ok(bytes) => Ok(serde_json::from_slice(&bytes).ok().filter(Value::is_object)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// The topic as the folder name still tells it: `20261229-1010_how-to-peel-garlic` gives
+/// `How to peel garlic`.
+fn topic_from_folder(dir: &Path) -> String {
+    let name = dir.file_name().unwrap_or_default().to_string_lossy();
+    let words = name.split_once('_').map_or(&*name, |(_, slug)| slug);
+    let words = words.replace(['-', '_'], " ");
+    let mut chars = words.trim().chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
+}
+
+/// Summarize one job folder; `None` if its scenario file cannot be opened.
 pub fn summarize(dir: &Path, clip_dir: &str) -> Option<JobSummary> {
-    let text = std::fs::read_to_string(dir.join("scenario.json")).ok()?;
-    let scenario: Value = serde_json::from_str(&text).ok()?;
+    let Some(scenario) = read_object(&dir.join("scenario.json")).ok()? else {
+        return Some(JobSummary {
+            id: dir.file_name()?.to_string_lossy().into_owned(),
+            path: dir.to_path_buf(),
+            title: topic_from_folder(dir),
+            step: Step::Damaged,
+            clips_done: 0,
+            clips_total: 0,
+            thumbnail: thumbnail_of(dir),
+            video: None,
+            published: false,
+        });
+    };
     let scenes = scenario
         .get("scenes")
         .and_then(Value::as_array)
@@ -159,10 +205,7 @@ pub fn summarize(dir: &Path, clip_dir: &str) -> Option<JobSummary> {
         t if t.is_empty() || t == PLACEHOLDER_TITLE => text_of(&scenario, "topic"),
         t => t,
     };
-    let thumbnail = THUMBNAILS
-        .iter()
-        .map(|name| dir.join(name))
-        .find(|p| p.is_file());
+    let thumbnail = thumbnail_of(dir);
     let video = (step == Step::Done).then(|| dir.join("video.mp4"));
     Some(JobSummary {
         id: dir.file_name()?.to_string_lossy().into_owned(),
@@ -271,7 +314,7 @@ fn replace_with_copy(video: &Path, folder: &Path, target: &Path) -> std::io::Res
 }
 
 /// The folder a delete may remove: `job` must be a real folder (not a link) directly inside
-/// `<shorts_root>/output` that holds a `scenario.json`, after resolving `..`, so the UI can never
+/// `<shorts_root>/output` that holds a video (`is_video_folder`), after resolving `..`, so the UI can never
 /// make the app remove anything else. Returns the resolved path.
 pub fn delete_target(shorts_root: &Path, job: &Path) -> Option<PathBuf> {
     let output = shorts_root.join("output").canonicalize().ok()?;
@@ -283,8 +326,7 @@ pub fn delete_target(shorts_root: &Path, job: &Path) -> Option<PathBuf> {
         return None;
     }
     let job = job.canonicalize().ok()?;
-    (job.is_dir() && job.parent() == Some(output.as_path()) && job.join("scenario.json").is_file())
-        .then_some(job)
+    (job.is_dir() && job.parent() == Some(output.as_path()) && is_video_folder(&job)).then_some(job)
 }
 
 /// Bytes in a folder, links not followed. Unreadable entries count as 0 (it is only shown).
@@ -412,7 +454,14 @@ pub fn create_job(
         })
         .ok_or("Too many videos with this name were made this minute. Try again in a minute.")??;
     let file = job.join("scenario.json");
-    let template = serde_json::json!({
+    let body = serde_json::to_string_pretty(&template(topic)).map_err(|e| e.to_string())?;
+    std::fs::write(&file, body).map_err(|e| format!("Could not write the scenario: {e}"))?;
+    Ok(job)
+}
+
+/// The scenario of a video that is not written yet.
+fn template(topic: &str) -> Value {
+    serde_json::json!({
         "topic": topic,
         "title": "How to ...",
         "title_hashtags": ["#shorts", "#howto"],
@@ -423,10 +472,7 @@ pub fn create_job(
         "review_changes": [],
         "scenes": [{"narration": "", "veo_prompt": ""}],
         "outro": {"narration": "", "veo_prompt": ""},
-    });
-    let body = serde_json::to_string_pretty(&template).map_err(|e| e.to_string())?;
-    std::fs::write(&file, body).map_err(|e| format!("Could not write the scenario: {e}"))?;
-    Ok(job)
+    })
 }
 
 /// `job` as a folder directly inside `<shorts_root>/output` (after resolving `..`), so the screen
@@ -454,7 +500,7 @@ pub(crate) fn read_scenario_file(job: &Path) -> Result<Value, String> {
         Ok(v @ Value::Object(_)) => Ok(v),
         Ok(_) => Err(format!("{} is damaged: it must hold one JSON object.", path.display())),
         Err(e) => Err(format!(
-            "{} is damaged and cannot be read (near line {}). Restore scenario.prev.json or paste the scenario again.",
+            "{} is damaged and cannot be read (near line {}). Press Repair on this video in the Library.",
             path.display(),
             e.line()
         )),
@@ -486,11 +532,21 @@ fn findings(pack: &takeforge_packs::Pack, scenario: &Value) -> (Value, Value) {
     (Value::Array(slop), Value::Array(realism))
 }
 
+/// The scenario before the last change, kept next to `scenario.json`.
+const PREVIOUS: &str = "scenario.prev.json";
+/// Where [`repair_scenario`] keeps the damaged file.
+const DAMAGED: &str = "scenario.damaged.json";
+
 /// Replace the job's `scenario.json` atomically, keeping the old file as `scenario.prev.json`.
 fn write_scenario(job: &Path, scenario: &Value) -> Result<(), String> {
-    let file = job.join("scenario.json");
-    std::fs::copy(&file, job.join("scenario.prev.json"))
+    std::fs::copy(job.join("scenario.json"), job.join(PREVIOUS))
         .map_err(|e| format!("Could not keep the previous scenario: {e}"))?;
+    replace_scenario(job, scenario)
+}
+
+/// Write the job's `scenario.json` atomically.
+fn replace_scenario(job: &Path, scenario: &Value) -> Result<(), String> {
+    let file = job.join("scenario.json");
     let tmp = job.join("scenario.json.tmp");
     let body = serde_json::to_string_pretty(scenario).map_err(|e| e.to_string())?;
     let written = std::fs::write(&tmp, body).and_then(|()| std::fs::rename(&tmp, &file));
@@ -499,6 +555,34 @@ fn write_scenario(job: &Path, scenario: &Value) -> Result<(), String> {
         return Err(format!("Could not save the scenario: {e}"));
     }
     Ok(())
+}
+
+/// Give a video with a damaged `scenario.json` a readable one: the previous copy, else an empty
+/// scenario with the topic of the folder's name. The damaged file is kept as
+/// `scenario.damaged.json`, and a scenario that can be read is never touched. Returns whether the
+/// previous copy was used.
+pub fn repair_scenario(shorts_root: &Path, job: &Path) -> Result<bool, String> {
+    let job = job_dir(shorts_root, job)?;
+    if !is_video_folder(&job) {
+        return Err("That video folder was not found.".into());
+    }
+    let file = job.join("scenario.json");
+    let unread = |e: std::io::Error| format!("Could not read the scenario: {e}");
+    if read_object(&file).map_err(unread)?.is_some() {
+        return Err("This scenario is not damaged. Press Refresh.".into());
+    }
+    // Before anything is replaced: an unreadable copy must not cost the user a good one.
+    let previous = read_object(&job.join(PREVIOUS))
+        .map_err(unread)?
+        .filter(|s| s["scenes"].is_array());
+    if file.exists() {
+        std::fs::copy(&file, job.join(DAMAGED))
+            .map_err(|e| format!("Could not keep the damaged file: {e}"))?;
+    }
+    let found = previous.is_some();
+    let scenario = previous.unwrap_or_else(|| template(&topic_from_folder(&job)));
+    replace_scenario(&job, &scenario)?;
+    Ok(found)
 }
 
 /// The job's scenario, checked and normalised; a plain-words error when it is not valid yet.
@@ -1017,6 +1101,47 @@ mod tests {
     }
 
     #[test]
+    fn a_damaged_scenario_stays_listed_and_is_repaired_from_the_previous_copy() {
+        let root = temp("repair");
+        let d = job(&root, "20261229-1010_how-to-peel-garlic", APPROVED);
+        assert!(repair_scenario(&root, &d).is_err(), "nothing to repair");
+        std::fs::write(d.join(PREVIOUS), APPROVED).expect("write");
+        std::fs::write(d.join("scenario.json"), &APPROVED[..60]).expect("write");
+
+        let listed = list_jobs(&root).expect("readable");
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].step, Step::Damaged);
+        assert_eq!(listed[0].title, "How to peel garlic");
+
+        assert_eq!(repair_scenario(&root, &d), Ok(true));
+        assert_eq!(step(&d), Step::Narration);
+        assert_eq!(
+            std::fs::read_to_string(d.join(DAMAGED)).expect("kept"),
+            &APPROVED[..60]
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_damaged_scenario_without_a_good_copy_starts_again_with_its_topic() {
+        let root = temp("repair-empty");
+        let d = job(&root, "20261229-1010_how-to-peel-garlic", "[]");
+        std::fs::write(d.join(PREVIOUS), "{").expect("write");
+        assert_eq!(repair_scenario(&root, &d), Ok(false));
+        assert_eq!(topic_of(&d).as_deref(), Some("How to peel garlic"));
+        assert_eq!(step(&d), Step::Scenario);
+
+        // Only the copy is left: still a video, and still repaired and deletable.
+        std::fs::remove_file(d.join("scenario.json")).expect("remove");
+        std::fs::write(d.join(PREVIOUS), WRITTEN).expect("write");
+        assert_eq!(list_jobs(&root).expect("readable")[0].step, Step::Damaged);
+        assert!(delete_target(&root, &d).is_some());
+        assert_eq!(repair_scenario(&root, &d), Ok(true));
+        assert_eq!(step(&d), Step::Quality);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn template_shows_topic_and_scenario_step() {
         let root = temp("template");
         let d = job(
@@ -1118,19 +1243,14 @@ mod tests {
     }
 
     #[test]
-    fn cap_applies_after_skipping_broken_jobs() {
+    fn the_list_is_capped_and_keeps_the_newest() {
         let root = temp("cap");
-        // MAX_JOBS broken folders newer than one real job: the real job must still be listed.
-        for i in 0..MAX_JOBS {
-            job(&root, &format!("20261231-{i:04}_broken"), "{not json");
+        for i in 0..=MAX_JOBS {
+            job(&root, &format!("20261231-{i:04}_video"), WRITTEN);
         }
-        job(&root, "20261201-0000_real", WRITTEN);
-        let ids: Vec<String> = list_jobs(&root)
-            .unwrap()
-            .into_iter()
-            .map(|j| j.id)
-            .collect();
-        assert_eq!(ids, ["20261201-0000_real"]);
+        let listed = list_jobs(&root).unwrap();
+        assert_eq!(listed.len(), MAX_JOBS);
+        assert_eq!(listed[0].id, format!("20261231-{MAX_JOBS:04}_video"));
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -1139,7 +1259,6 @@ mod tests {
         let root = temp("list");
         job(&root, "20261201-0000_old", WRITTEN);
         job(&root, "20261205-0000_new", WRITTEN);
-        job(&root, "20261203-0000_broken", "{not json");
         std::fs::create_dir_all(root.join("output/not-a-job")).expect("mkdir");
         let ids: Vec<String> = list_jobs(&root)
             .unwrap()

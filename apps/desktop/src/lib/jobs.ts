@@ -6,10 +6,11 @@
 import { dateLocale } from "@/i18n";
 import type { JobStep } from "@/lib/ipc";
 
-export type StepVariant = "secondary" | "warning" | "info" | "success";
+export type StepVariant = "secondary" | "warning" | "info" | "success" | "destructive";
 
 /** Badge label and colour role for each step. */
 export const STEP_BADGE: Record<JobStep, { label: string; variant: StepVariant }> = {
+  damaged: { label: "Damaged", variant: "destructive" },
   scenario: { label: "Scenario", variant: "secondary" },
   quality: { label: "Review", variant: "warning" },
   narration: { label: "Narration", variant: "info" },
@@ -24,6 +25,8 @@ export const STAGE_STEPS = ["Topic", "Scenario", "Review", "Cast", "Voice", "Cli
 /** Index into `STAGE_STEPS` for a job's step; `STAGE_STEPS.length` means every stop is done. */
 export function stageIndex(step: JobStep): number {
   switch (step) {
+    case "damaged":
+      return 0;
     case "scenario":
       return 1;
     case "quality":

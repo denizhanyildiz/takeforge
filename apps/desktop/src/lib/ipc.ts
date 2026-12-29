@@ -162,7 +162,7 @@ export const saveStyle = (change: Partial<VideoStyle>) => invoke<VideoStyle>("sa
 export const engineCreate = () => invoke<string>("engine_create");
 
 /** Mirrors `Step` in `src-tauri/src/jobs.rs`, in flow order. */
-export type JobStep = "scenario" | "quality" | "narration" | "clips" | "assemble" | "done";
+export type JobStep = "damaged" | "scenario" | "quality" | "narration" | "clips" | "assemble" | "done";
 
 /** Mirrors `JobSummary` in `src-tauri/src/jobs.rs`. */
 export interface JobSummary {
@@ -193,6 +193,9 @@ export interface JobsList {
 export const openPrivacySettings = () => invoke<void>("open_privacy_settings");
 /** True on a Mac, where the system asks before an app may read the Documents folder. */
 export const IS_MAC = navigator.userAgent.includes("Mac");
+
+/** Bring back a video whose scenario is damaged; true when its previous copy was used. */
+export const repairScenario = (job: string) => invoke<boolean>("repair_scenario", { job });
 
 /** Jobs in the pipeline's output folder, newest first. Never starts the worker. */
 export const listJobs = async () => {
