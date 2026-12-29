@@ -14,7 +14,8 @@ pub struct RunRecord {
     pub project: String,
     /// Topic being written.
     pub topic: String,
-    /// `running`, `done`, `failed` or `stopped`.
+    /// `running` (also when it was stopped or cut off), `done`, `failed` (may go on) or `rejected`
+    /// (ended for good: its scenario stayed wrong).
     pub status: String,
 }
 
@@ -81,6 +82,34 @@ impl Store {
                 },
             )
             .optional()?)
+        })
+        .await
+    }
+
+    /// The newest run of `job` when it can go on: it did not end, and `step` is stored. Run ids are
+    /// `<job>-<unix seconds>`; an older run is never offered once a newer one ended.
+    pub async fn run_to_resume(&self, job: &str, step: &str) -> Result<Option<String>, StoreError> {
+        let (prefix, step) = (format!("{job}-"), step.to_owned());
+        self.run(move |c| {
+            let mut stmt = c.prepare(
+                "SELECT run_id, status, EXISTS (SELECT 1 FROM run_steps s
+                    WHERE s.run_id = r.run_id AND s.step_id = ?2 AND s.status = 'done')
+                 FROM runs r WHERE substr(run_id, 1, length(?1)) = ?1
+                 ORDER BY started_at DESC, rowid DESC",
+            )?;
+            let mut rows = stmt.query(params![prefix, step])?;
+            while let Some(r) = rows.next()? {
+                let id: String = r.get(0)?;
+                // `<job>-2` is another video, not a run of this one.
+                let stamp = &id[prefix.len()..];
+                if stamp.is_empty() || !stamp.bytes().all(|b| b.is_ascii_digit()) {
+                    continue;
+                }
+                let (status, stored): (String, bool) = (r.get(1)?, r.get(2)?);
+                let open = matches!(status.as_str(), "running" | "failed");
+                return Ok((open && stored).then_some(id));
+            }
+            Ok(None)
         })
         .await
     }

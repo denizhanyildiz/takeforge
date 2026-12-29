@@ -128,6 +128,7 @@ fn main() {
             models::models_test,
             usage::usage_get,
             write::write_scenario,
+            write::write_unfinished,
             write::write_stop,
             commands::get_pipeline_settings,
             commands::save_pipeline_settings,

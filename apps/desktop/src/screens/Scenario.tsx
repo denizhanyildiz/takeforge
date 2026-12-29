@@ -7,7 +7,7 @@
 import { dateLocale } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { ArrowRightIcon, CheckIcon, CopyIcon, SparklesIcon } from "lucide-react";
+import { ArrowRightIcon, CheckIcon, CopyIcon, PlayIcon, SparklesIcon } from "lucide-react";
 import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
@@ -25,6 +25,7 @@ import {
   scenarioPrompt,
   writeScenario,
   writeStop,
+  writeUnfinished,
   type ModelsView,
   type ReviewEdit,
   type RouteChoice,
@@ -118,6 +119,20 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
     }
   }
 
+  // A write that was stopped, failed or cut off by closing the app can go on; read again after each.
+  const [unfinished, setUnfinished] = useState(false);
+  useEffect(() => {
+    if (writing !== null) return;
+    let live = true;
+    writeUnfinished(job).then(
+      (yes) => live && setUnfinished(yes),
+      () => live && setUnfinished(false),
+    );
+    return () => {
+      live = false;
+    };
+  }, [writing === null, job]);
+
   // Which step the write is on; only this job's events count, and nothing listens when idle.
   useEffect(() => {
     if (writing === null) return;
@@ -132,7 +147,7 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
     };
   }, [writing === null, job]);
 
-  async function write() {
+  async function write(resume: boolean) {
     setWriting("topic_check");
     setWriteError(null);
     setWritten(null);
@@ -140,7 +155,7 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
     setDropped(new Set());
     setDropError(null);
     try {
-      const result = await writeScenario(job);
+      const result = await writeScenario(job, resume);
       setSaved(result);
       setEarlier(false);
       setWritten({ tokens: result.tokens });
@@ -317,9 +332,19 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
         </Card.Header>
         <Card.Content className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3" aria-live="polite">
-            <Button onClick={write} disabled={writing !== null || changing}>
+            {unfinished && (
+              <Button onClick={() => void write(true)} disabled={writing !== null || changing}>
+                <PlayIcon />
+                Continue writing
+              </Button>
+            )}
+            <Button
+              variant={unfinished ? "outline" : undefined}
+              onClick={() => void write(false)}
+              disabled={writing !== null || changing}
+            >
               <SparklesIcon />
-              {saved ? "Write it again" : "Write the scenario"}
+              {unfinished ? "Start over" : saved ? "Write it again" : "Write the scenario"}
             </Button>
             {writing !== null && (
               <>
@@ -337,6 +362,11 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
               </span>
             )}
           </div>
+          {unfinished && writing === null && (
+            <p className="text-sm text-muted-foreground">
+              The last write did not finish. Its finished steps are kept, so going on costs less than starting over.
+            </p>
+          )}
           <Writer locked={writing !== null} onChanging={setChanging} />
           {writeError && <ErrorText>{writeError}</ErrorText>}
         </Card.Content>

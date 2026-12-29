@@ -196,3 +196,48 @@ async fn ledger_meter_per_provider_and_recent_runs() {
     assert_eq!((r[1].tokens, r[1].cache_hits), (106, 1));
     assert_eq!(s.ledger_recent_runs(1).await.expect("one").len(), 1);
 }
+
+#[tokio::test]
+async fn only_the_newest_unfinished_run_with_the_step_is_resumed() {
+    let store = Store::open_in_memory().await.expect("open");
+    let start = |id: &str| {
+        store.run_start(RunRecord {
+            run_id: id.into(),
+            project: "p".into(),
+            topic: "t".into(),
+            status: "running".into(),
+        })
+    };
+    let step = |id: &str| StepRecord {
+        step_id: id.into(),
+        input_hash: "h".into(),
+        output: Some("{}".into()),
+        status: "done".into(),
+        error: None,
+    };
+    let resume = || store.run_to_resume("a_b", "draft");
+
+    start("a_b-100").await.expect("start");
+    assert_eq!(resume().await.expect("read"), None, "no draft yet");
+    store
+        .step_save("a_b-100", step("draft"))
+        .await
+        .expect("save");
+    assert_eq!(resume().await.expect("read").as_deref(), Some("a_b-100"));
+    store.run_finish("a_b-100", "failed").await.expect("finish");
+    assert_eq!(resume().await.expect("read").as_deref(), Some("a_b-100"));
+
+    // A run of the video `a_b-2` is not a run of `a_b`.
+    start("a_b-2-200").await.expect("start");
+    assert_eq!(resume().await.expect("read").as_deref(), Some("a_b-100"));
+
+    start("a_b-300").await.expect("start");
+    store
+        .step_save("a_b-300", step("draft"))
+        .await
+        .expect("save");
+    for (status, open) in [("rejected", false), ("done", false), ("failed", true)] {
+        store.run_finish("a_b-300", status).await.expect("finish");
+        assert_eq!(resume().await.expect("read").is_some(), open, "{status}");
+    }
+}

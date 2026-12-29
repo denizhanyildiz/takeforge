@@ -661,7 +661,6 @@
  "Still to describe: {}": "Aún por describir: {}",
  "Stop": "Detener",
  "Stopped": "Detenido",
- "Stopped. Nothing was saved.": "Detenido. No se guardó nada.",
  "Stopping…": "Deteniendo…",
  "Studio": "Estudio",
  "Stylized realism": "Realismo estilizado",
@@ -1104,5 +1103,9 @@
  "This scenario is not damaged. Press Refresh.": "Este guion no está dañado. Pulsa Actualizar.",
  "The copy from before the last change is back. Check the script before you go on.": "Ha vuelto la copia anterior al último cambio. Revisa el guion antes de seguir.",
  "There was no usable copy, so the script is empty again. Write it or paste it.": "No había ninguna copia utilizable, así que el guion vuelve a estar vacío. Escríbelo o pégalo.",
- "Takeforge cannot read the script of “{}”. It puts back the copy it kept before the last change; without one, the video starts again from its topic. The damaged file, the recording and the clips stay in the video's folder.": "Takeforge no puede leer el guion de “{}”. Recupera la copia que guardó antes del último cambio; si no la hay, el vídeo empieza de nuevo desde su tema. El archivo dañado, la grabación y los clips se quedan en la carpeta del vídeo."
+ "Takeforge cannot read the script of “{}”. It puts back the copy it kept before the last change; without one, the video starts again from its topic. The damaged file, the recording and the clips stay in the video's folder.": "Takeforge no puede leer el guion de “{}”. Recupera la copia que guardó antes del último cambio; si no la hay, el vídeo empieza de nuevo desde su tema. El archivo dañado, la grabación y los clips se quedan en la carpeta del vídeo.",
+ "Continue writing": "Seguir escribiendo",
+ "Start over": "Empezar de nuevo",
+ "The last write did not finish. Its finished steps are kept, so going on costs less than starting over.": "La última escritura no terminó. Los pasos completados se conservan, así que seguir cuesta menos que empezar de nuevo.",
+ "Stopped. The saved scenario was not changed.": "Detenido. El guion guardado no ha cambiado."
 }

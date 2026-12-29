@@ -194,7 +194,12 @@ impl TextEngine {
             })
             .await?;
         let result = self.steps(req).await;
-        let status = if result.is_ok() { "done" } else { "failed" };
+        let status = match &result {
+            Ok(_) => "done",
+            // Its stored draft is the wrong one: going on with it would only fail again.
+            Err(EngineError::Verification(_)) => "rejected",
+            Err(_) => "failed",
+        };
         self.store.run_finish(&req.run_id, status).await?;
         result
     }
@@ -920,6 +925,10 @@ mod tests {
         let err = r.engine.run(&request("t")).await.unwrap_err();
         assert!(matches!(&err, EngineError::Verification(p) if p == &["Scene 2 skips the tap."]));
         assert!(err.to_string().contains("nothing was saved"));
+        assert_eq!(
+            r.store.run_get("r1").await.unwrap().unwrap().status,
+            "rejected"
+        );
         // The app gives every press of the button its own run id.
         r.drafter.push(scenario(true));
         r.verifier.push(ok());
