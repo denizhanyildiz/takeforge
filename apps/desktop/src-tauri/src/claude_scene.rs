@@ -8,7 +8,7 @@
 //! it, through the normal import).
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -22,28 +22,19 @@ const TEXT_MAX: usize = 1500;
 /// The longest earlier drawing sent back; a longer one is left out.
 const DRAWING_MAX: usize = 60_000;
 
-/// Scenes a CLI is drawing now.
-static DRAWING: AtomicUsize = AtomicUsize::new(0);
+/// The window draws or paints scenes now (`src/lib/sceneMaker.ts` says so).
+static WORKING: AtomicBool = AtomicBool::new(false);
 
-/// Counts one scene in [`DRAWING`] until it is dropped, also when the call fails.
-struct Drawing;
-
-impl Drawing {
-    fn start() -> Self {
-        DRAWING.fetch_add(1, Ordering::SeqCst);
-        Self
-    }
-}
-
-impl Drop for Drawing {
-    fn drop(&mut self) {
-        DRAWING.fetch_sub(1, Ordering::SeqCst);
-    }
-}
-
-/// Whether a scene is being drawn, so quitting asks first.
+/// Whether scenes are being drawn: quitting asks first and an update waits.
 pub fn is_busy() -> bool {
-    DRAWING.load(Ordering::SeqCst) > 0
+    WORKING.load(Ordering::SeqCst)
+}
+
+/// The window began (or ended) drawing scenes. It knows best: it paints between the CLI's answer
+/// and the encoding, and goes from scene to scene.
+#[tauri::command]
+pub fn claude_scene_working(on: bool) {
+    WORKING.store(on, Ordering::SeqCst);
 }
 
 /// What the screen asks for.
@@ -152,7 +143,6 @@ pub async fn claude_scene_draw(
     let rules = std::fs::read_to_string(models::pack_dir().join("rules/claude_scene.md"))
         .map_err(|e| format!("The pack could not be read (rules/claude_scene.md): {e}"))?;
     let provider = write::cli_provider(&app, route)?;
-    let _drawing = Drawing::start();
     // shortcut: not metered in the token ledger (one call per click); add it when the
     // usage card should count scene requests too.
     let reply = provider
@@ -208,7 +198,6 @@ pub async fn claude_scene_clip(
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));
-    let _drawing = Drawing::start();
     let made = async {
         tokio::fs::write(&file, frames)
             .await
@@ -270,16 +259,6 @@ mod tests {
         w.previous = Some("x".repeat(DRAWING_MAX + 1));
         let long = request_text(&w, &Value::Null, "").expect("valid");
         assert!(long.contains("The user also asks: bigger drop") && !long.contains("xxx"));
-    }
-
-    #[test]
-    fn a_scene_counts_as_work_until_it_ends() {
-        let one = Drawing::start();
-        let two = Drawing::start();
-        drop(one);
-        assert!(is_busy());
-        drop(two);
-        assert!(!is_busy());
     }
 
     #[test]

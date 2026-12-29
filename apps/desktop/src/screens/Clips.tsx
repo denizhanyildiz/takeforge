@@ -65,6 +65,7 @@ import {
   type Artist,
   drawMissing,
   drawScene,
+  kept,
   makerOf,
   setMaker,
   stopDrawing,
@@ -277,7 +278,10 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
       setNotice(null);
       importScene = card.index;
       runHeavy(job, IMPORT, () => addClip(job, src, card.index, segment), CANCELLED)
-        .then((result) => finish(result, `${card.index} · ${card.label}`, card.clip !== null))
+        .then((result) => {
+          kept(job, card, src);
+          finish(result, `${card.index} · ${card.label}`, card.clip !== null);
+        })
         .catch((e) => {
           if (String(e) !== CANCELLED) {
             if (open.current) setError(takeFailure(job, IMPORT) ?? String(e));
@@ -333,7 +337,7 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
     [busy, job, importShot, say],
   );
 
-  const startBatch = (items: BatchItem[]) => {
+  const startBatch = (items: BatchItem[], previews = false) => {
     if (busyRef.current) return; // the dialog says why its button waits
     setBatch(null);
     setError(null);
@@ -344,12 +348,12 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
       if (live?.job === job) live.setData((now) => last ?? (now && { ...now })); // shows which card is worked on
     };
     void runHeavy(job, IMPORT, () => importBatch(job, items, onItem, () => stopBatch)).then((result) => {
-      // A drawn preview that is on its scene now is not offered again.
       for (const { imported } of result.done) {
         const card = cards.current.find((c) => c.index === imported);
-        if (card && items.some((i) => i.src === makerOf(job, card).made?.path)) setMaker(job, card, { made: null });
+        const item = items.find((i) => i.scene === imported);
+        if (card && item) kept(job, card, item.src);
       }
-      say(batchNotice(result, items.length));
+      say(batchNotice(result, items.length, previews));
       load(true);
     });
   };
@@ -631,16 +635,13 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
         </Button>
       </div>
 
-      {cli && (
-        <DrawAll
-          job={job}
-          cards={data.cards}
-          artist={{ cli: cli.id, model: cliModel(cli) }}
-          name={cli.name}
-          busy={busy}
-          onKeep={startBatch}
-        />
-      )}
+      <DrawAll
+        job={job}
+        cards={data.cards}
+        artist={cli && { cli: cli.id, model: cliModel(cli), name: cli.name }}
+        busy={busy}
+        onKeep={(items) => startBatch(items, true)}
+      />
 
       {/* The room the stage has, not the window: the conversation beside it can be any width. */}
       <div className="@container">
@@ -796,7 +797,7 @@ function importNotice(result: ClipImported, label: string, replaced: boolean): N
 }
 
 /** What an import of several clips did: how many are in, and every one that needs a look. */
-function batchNotice({ done, several, failed, cancelled }: BatchResult, asked: number): Notice {
+function batchNotice({ done, several, failed, cancelled }: BatchResult, asked: number, previews: boolean): Notice {
   const lines = done
     .map((r) => {
       const card = r.cards[r.imported - 1];
@@ -805,7 +806,11 @@ function batchNotice({ done, several, failed, cancelled }: BatchResult, asked: n
     .filter((n) => n.tone === "warning")
     .map((n) => `${n.title}. ${n.text}`);
   for (const i of several)
-    lines.push(`${fileName(i.src)} holds several shots: drop it alone onto scene ${i.scene} and pick the shot.`);
+    lines.push(
+      previews
+        ? `The preview of scene ${i.scene} holds several shots: press Keep it on that scene and pick the shot.`
+        : `${fileName(i.src)} holds several shots: drop it alone onto scene ${i.scene} and pick the shot.`,
+    );
   for (const { item, why } of failed) lines.push(`${fileName(item.src)}: ${why}`);
   if (cancelled) lines.push("You cancelled the rest.");
   return {
@@ -1022,14 +1027,13 @@ function DrawAll({
   job,
   cards,
   artist,
-  name,
   busy,
   onKeep,
 }: {
   job: string;
   cards: ClipCard[];
-  artist: Artist;
-  name: string;
+  /** Null while a web page is the video model: only a run that goes on is shown then. */
+  artist: Artist | null;
   busy: boolean;
   onKeep: (items: BatchItem[]) => void;
 }) {
@@ -1043,7 +1047,7 @@ function DrawAll({
     const { made, percent } = makerOf(job, c);
     return made && percent === null && !c.clip ? [{ src: made.path, scene: c.index }] : [];
   });
-  if (!run && missing < 2 && ready.length < 2) return null;
+  if (run?.job !== job && (!artist || (missing < 2 && ready.length < 2))) return null;
   return (
     <Card>
       <Card.Content className="flex flex-wrap items-center gap-3">
@@ -1055,7 +1059,7 @@ function DrawAll({
             : run
               ? "The scenes of another video are being drawn. Wait for them to finish."
               : missing > 1
-                ? `Uses about ${missing} messages of your ${name} plan and takes a minute or two for each scene. You see every scene before you keep it.`
+                ? `Uses about ${missing} messages of your ${artist?.name} plan and takes a minute or two for each scene. You see every scene before you keep it.`
                 : "Look at the previews on the scenes, then keep them all or one by one."}
         </p>
         {run?.job === job && (
@@ -1069,7 +1073,7 @@ function DrawAll({
             Keep all {ready.length} previews
           </Button>
         )}
-        {!run && missing > 1 && (
+        {!run && artist && missing > 1 && (
           <Button disabled={busy} onClick={() => void drawMissing(job, cards, artist)}>
             Draw the {missing} missing scenes
           </Button>
@@ -1105,7 +1109,7 @@ function ClaudeMaker({
   busy: boolean;
   onKeep: (path: string) => void;
 }) {
-  const { show, kind, change, percent, waiting, made, error } = useMaker(job, card);
+  const { show, kind, change, percent, waiting, by, made, error } = useMaker(job, card);
   const set = (patch: Parameters<typeof setMaker>[2]) => setMaker(job, card, patch);
   const working = percent !== null || waiting;
 
@@ -1157,7 +1161,6 @@ function ClaudeMaker({
               disabled={busy || working}
               onClick={() => {
                 onKeep(made.path);
-                set({ made: null });
               }}
             >
               <CheckIcon />
@@ -1186,7 +1189,7 @@ function ClaudeMaker({
           variant={made ? "outline" : "default"}
           loading={percent !== null}
           disabled={busy || waiting || !show.trim()}
-          onClick={() => void drawScene(job, card, scenes, { cli, model })}
+          onClick={() => void drawScene(job, card, scenes, { cli, model, name })}
         >
           {made ? (change.trim() ? "Change it" : "Try again") : `Make with ${name}`}
         </Button>
@@ -1196,7 +1199,7 @@ function ClaudeMaker({
             : percent === null
             ? `Uses your ${name} plan, about one message.`
             : percent < 0
-              ? `${name} is drawing the scene. This takes about a minute.`
+              ? `${by} is drawing the scene. This takes about a minute.`
               : `Making the clip: ${percent}%`}
         </span>
       </div>

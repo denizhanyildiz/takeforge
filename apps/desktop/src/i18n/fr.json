@@ -1091,5 +1091,7 @@
  "The scenes of another video are being drawn. Wait for them to finish.": "Les scènes d'une autre vidéo sont en cours de dessin. Attends qu'elles soient terminées.",
  "Uses about {} messages of your {} plan and takes a minute or two for each scene. You see every scene before you keep it.": "Utilise environ {} messages de ton forfait {} et prend une à deux minutes par scène. Tu vois chaque scène avant de la garder.",
  "Waiting for its turn.": "En attente de son tour.",
- "A scene is being drawn. Install the update when it is finished.": "Une scène est en cours de dessin. Installe la mise à jour quand elle sera terminée."
+ "A scene is being drawn. Install the update when it is finished.": "Une scène est en cours de dessin. Installe la mise à jour quand elle sera terminée.",
+ "The script or the narration changed while the scenes were drawn. Start again for the new one.": "Le script ou la narration a changé pendant le dessin des scènes. Recommence pour la nouvelle version.",
+ "The preview of scene {} holds several shots: press Keep it on that scene and pick the shot.": "L'aperçu de la scène {} contient plusieurs plans : appuie sur Garder dans cette scène et choisis le plan."
 }

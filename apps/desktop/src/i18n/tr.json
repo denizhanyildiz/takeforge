@@ -1091,5 +1091,7 @@
  "The scenes of another video are being drawn. Wait for them to finish.": "Başka bir videonun sahneleri çiziliyor. Bitmesini bekle.",
  "Uses about {} messages of your {} plan and takes a minute or two for each scene. You see every scene before you keep it.": "Yaklaşık {} mesaj kullanır ({} planından) ve her sahne bir iki dakika sürer. Her sahneyi korumadan önce görürsün.",
  "Waiting for its turn.": "Sırasını bekliyor.",
- "A scene is being drawn. Install the update when it is finished.": "Bir sahne çiziliyor. Bitince güncellemeyi kur."
+ "A scene is being drawn. Install the update when it is finished.": "Bir sahne çiziliyor. Bitince güncellemeyi kur.",
+ "The script or the narration changed while the scenes were drawn. Start again for the new one.": "Sahneler çizilirken senaryo ya da seslendirme değişti. Yenisi için tekrar başlat.",
+ "The preview of scene {} holds several shots: press Keep it on that scene and pick the shot.": "{}. sahnenin önizlemesinde birden fazla çekim var: o sahnede Koru düğmesine bas ve çekimi seç."
 }

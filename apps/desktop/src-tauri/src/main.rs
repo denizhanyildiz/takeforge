@@ -199,6 +199,7 @@ fn main() {
             gemini::video_services,
             claude_scene::claude_scene_draw,
             claude_scene::claude_scene_clip,
+            claude_scene::claude_scene_working,
             ideas::topic_ideas,
             media_env::media_env_status,
             media_env::media_env_install,

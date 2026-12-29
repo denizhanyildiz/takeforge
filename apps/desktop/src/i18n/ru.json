@@ -1091,5 +1091,7 @@
  "The scenes of another video are being drawn. Wait for them to finish.": "Сейчас рисуются сцены другого видео. Дождитесь окончания.",
  "Uses about {} messages of your {} plan and takes a minute or two for each scene. You see every scene before you keep it.": "Потребуется около {} сообщений вашего тарифа {}, по одной-две минуты на сцену. Вы увидите каждую сцену, прежде чем оставить её.",
  "Waiting for its turn.": "Ждёт своей очереди.",
- "A scene is being drawn. Install the update when it is finished.": "Рисуется сцена. Установите обновление, когда она будет готова."
+ "A scene is being drawn. Install the update when it is finished.": "Рисуется сцена. Установите обновление, когда она будет готова.",
+ "The script or the narration changed while the scenes were drawn. Start again for the new one.": "Сценарий или озвучка изменились, пока рисовались сцены. Начните заново для новой версии.",
+ "The preview of scene {} holds several shots: press Keep it on that scene and pick the shot.": "В превью сцены {} несколько планов: нажмите «Оставить» в этой сцене и выберите план."
 }

@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from "react";
 import { workEnded } from "@/lib/attention";
 import { FPS, paintDrawing, readDrawing } from "@/lib/drawScene";
-import { claudeSceneClip, claudeSceneDraw, type ClipCard, type SceneCli, type SceneWish } from "@/lib/ipc";
+import { claudeSceneClip, claudeSceneDraw, claudeSceneWorking, clips, type ClipCard, type SceneCli, type SceneWish } from "@/lib/ipc";
 
 export interface Maker {
   /** What the scene should show, and how. */
@@ -18,12 +18,15 @@ export interface Maker {
   percent: number | null;
   /** Its turn comes in the run of all missing scenes. */
   waiting: boolean;
+  /** Who draws it now; the user may have chosen another tool meanwhile. */
+  by: string;
   made: { path: string; at: number; drawing: string } | null;
   error: string | null;
 }
 
-/** Who draws: the user's CLI and its model. */
+/** Who draws: the user's CLI, its model, and its name on the screen. */
 export interface Artist {
+  name: string;
   cli: SceneCli;
   model: string;
 }
@@ -37,7 +40,11 @@ export interface DrawRun {
   stopping: boolean;
 }
 
+const CHANGED = "The script or the narration changed while the scenes were drawn. Start again for the new one.";
+
 const makers = new Map<string, Maker>();
+/** The oldest idle scenes are forgotten above this; each may hold a drawing. */
+const MAX_MAKERS = 200;
 let run: DrawRun | null = null;
 /** Why the last run ended early, and for which video. */
 let broke: { job: string; why: string } | null = null;
@@ -48,8 +55,15 @@ const subscribe = (onChange: () => void) => {
   listeners.add(onChange);
   return () => listeners.delete(onChange);
 };
+/** What the Rust side was told last: it asks before quitting while scenes are drawn or painted. */
+let working = false;
 const tell = () => {
   version++;
+  const now = run !== null || [...makers.values()].some((m) => m.percent !== null);
+  if (now !== working) {
+    working = now;
+    claudeSceneWorking(now).catch(() => {}); // only the question before quitting would be missing
+  }
   listeners.forEach((l) => l());
 };
 
@@ -67,10 +81,17 @@ export function makerOf(job: string, card: ClipCard): Maker {
       change: "",
       percent: null,
       waiting: false,
+      by: "",
       made: null,
       error: null,
     };
     makers.set(key, maker);
+    if (makers.size > MAX_MAKERS)
+      for (const [old, m] of makers)
+        if (old !== key && m.percent === null && !m.waiting) {
+          makers.delete(old);
+          break;
+        }
   }
   return maker;
 }
@@ -91,13 +112,26 @@ export function useDrawRun() {
 const drawnSeconds = (card: ClipCard) =>
   Math.min(20, Math.max(2, card.seconds !== null ? card.seconds + 0.6 : (card.target ?? 5)));
 
-/** Draw one scene into its preview. False = the CLI itself gave no answer (signed out, plan used
- * up), so asking it for another scene is no use. What went wrong is kept on the scene. */
+/** The preview `src` is on its scene now: do not offer it again. */
+export function kept(job: string, card: ClipCard, src: string) {
+  if (makerOf(job, card).made?.path === src) setMaker(job, card, { made: null });
+}
+
+/** The scene as it is on disk now, or null when its script or narration is another one by now. */
+async function fresh(job: string, card: ClipCard): Promise<ClipCard | null> {
+  const now = (await clips(job)).cards.find((c) => c.index === card.index);
+  return now && keyOf(job, now) === keyOf(job, card) ? now : null;
+}
+
+/** Draw one scene into its preview. False = another scene would fail too: the CLI gave no answer
+ * (signed out, plan used up) or the clip could not be made. A drawing that cannot be shown is only
+ * bad luck. What went wrong is kept on the scene. */
 export async function drawScene(job: string, card: ClipCard, scenes: number, artist: Artist): Promise<boolean> {
   const { show, kind, change, made } = makerOf(job, card);
-  setMaker(job, card, { percent: -1, waiting: false, error: null });
+  setMaker(job, card, { percent: -1, waiting: false, error: null, by: artist.name });
+  broke = null;
   const seconds = drawnSeconds(card);
-  let answered = false;
+  let goOn = false;
   try {
     const reply = await claudeSceneDraw({
       job,
@@ -107,25 +141,30 @@ export async function drawScene(job: string, card: ClipCard, scenes: number, art
       narration: card.narration,
       show,
       kind,
-      ...artist,
+      cli: artist.cli,
+      model: artist.model,
       previous: made?.drawing,
       change: made ? change : "",
     });
-    answered = true;
+    goOn = true;
     const drawing = readDrawing(reply);
     const frames: Blob[] = [];
     await paintDrawing(drawing, seconds, async (jpeg, n, total) => {
       frames.push(jpeg);
       setMaker(job, card, { percent: Math.round(((n + 1) * 100) / total) });
     });
+    goOn = false;
+    // Previews of a scene share one file: a drawing for the old script must not replace a newer one.
+    if (!(await fresh(job, card))) throw new Error(CHANGED);
     const clip = await claudeSceneClip(job, card.index, FPS, await new Blob(frames).arrayBuffer());
     setMaker(job, card, { made: { path: clip.path, at: Date.now(), drawing }, change: "" });
+    goOn = true;
   } catch (e) {
     setMaker(job, card, { error: e instanceof Error ? e.message : String(e) });
   } finally {
     setMaker(job, card, { percent: null });
   }
-  return answered;
+  return goOn;
 }
 
 /** The scenes a run of all missing ones would draw: no clip, no preview, and not being drawn. */
@@ -147,13 +186,19 @@ export async function drawMissing(job: string, cards: ClipCard[], artist: Artist
     for (const card of todo) {
       if (run.stopping) break;
       run = { ...run, at: run.at + 1 };
-      const { waiting, show } = makerOf(job, card);
-      if (!waiting || !show.trim()) continue; // got a clip meanwhile, or the user emptied its text
+      const now = await fresh(job, card);
+      if (!now) throw new Error(CHANGED);
+      if (now.clip || !makerOf(job, card).show.trim()) {
+        setMaker(job, card, { waiting: false }); // got a clip meanwhile, or the user emptied its text
+        continue;
+      }
       if (!(await drawScene(job, card, cards.length, artist))) {
         broke = { job, why: makerOf(job, card).error ?? "" };
         break;
       }
     }
+  } catch (e) {
+    broke = { job, why: e instanceof Error ? e.message : String(e) };
   } finally {
     run = null;
     for (const card of todo) setMaker(job, card, { waiting: false });
