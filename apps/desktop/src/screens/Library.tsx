@@ -67,7 +67,7 @@ interface Props {
   error: string | null;
   /** Why the channels cannot be read; the videos are listed all the same. */
   channelError: string | null;
-  onResetChannels: () => void;
+  onRepairChannels: () => void;
   loading: boolean;
   onRefresh: () => Promise<void>;
   onNewVideo: () => void;
@@ -91,7 +91,7 @@ export function Library({
   denied,
   error,
   channelError,
-  onResetChannels,
+  onRepairChannels,
   loading,
   onRefresh,
   onNewVideo,
@@ -174,8 +174,12 @@ export function Library({
         {channelError && (
           <div className="flex flex-col items-start gap-2">
             <ErrorText>{channelError}</ErrorText>
-            <Button size="sm" variant="outline" onClick={onResetChannels}>
-              Describe the channels again
+            <p className="text-sm text-muted-foreground">
+              Repair brings back your channels as they were before the last change. Without such a copy you describe them
+              again. Your videos stay as they are.
+            </p>
+            <Button size="sm" variant="outline" onClick={onRepairChannels}>
+              Repair the channels
             </Button>
           </div>
         )}

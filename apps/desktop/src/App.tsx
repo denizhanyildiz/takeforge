@@ -29,7 +29,7 @@ import {
 import {
   appInfo,
   getChannels,
-  resetChannels,
+  repairChannels,
   getPipelineSettings,
   jobLibrary,
   listJobs,
@@ -234,7 +234,7 @@ export default function App() {
         denied={denied}
         error={error}
         channelError={channelError}
-        onResetChannels={() => resetChannels().then(loadJobs, (e) => setChannelError(String(e)))}
+        onRepairChannels={() => repairChannels().then(loadJobs, (e) => setChannelError(String(e)))}
         loading={loading}
         onRefresh={loadJobs}
         onNewVideo={() => setView({ kind: "studio", screen: "topic", job: null })}

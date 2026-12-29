@@ -143,7 +143,7 @@ fn main() {
             commands::pipeline_health,
             commands::list_jobs,
             channels::channels,
-            channels::channels_reset,
+            channels::channels_repair,
             channels::channel_save,
             channels::channel_delete,
             channels::job_library,
