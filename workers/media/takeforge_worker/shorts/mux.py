@@ -8,7 +8,8 @@ from .ffmpeg_utils import dur, ffmpeg, filter_path
 def mux(job):
     """Write video.mp4. False when the subtitles could not be burned in (the video has none)."""
     log("Muxing video (FFmpeg)...")
-    lufs = CFG.get("target_lufs", -14)
+    # loudnorm works at 192 kHz; without the resample the AAC track would be 96 kHz and overshoot the peak.
+    norm = f"loudnorm=I={CFG.get('target_lufs', -14)}:TP=-1.5:LRA=11,aresample=48000"
     sub = f"ass=subtitles.ass:fontsdir={filter_path(FONTS)}"
     music = CFG.get("music_file")
     music_path = (ROOT / music) if music else None
@@ -24,7 +25,7 @@ def mux(job):
             f"afade=t=in:st=0:d=0.6,afade=t=out:st={fo:.2f}:d=1.2[mus];"
             f"[mus][voc1]sidechaincompress=threshold=0.03:ratio=8:attack=5:release=250[duck];"
             f"[voc2][duck]amix=inputs=2:duration=first:normalize=0[mx];"
-            f"[mx]loudnorm=I={lufs}:TP=-1.5:LRA=11[aout]"
+            f"[mx]{norm}[aout]"
         )
 
         def run(vfilter):
@@ -56,7 +57,7 @@ def mux(job):
                 cwd=job,
             )
     else:
-        af = ["-af", f"loudnorm=I={lufs}:TP=-1.5:LRA=11"]
+        af = ["-af", norm]
 
         def run(vfilter):
             vf = ["-vf", vfilter] if vfilter else []

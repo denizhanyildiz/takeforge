@@ -100,10 +100,7 @@ def make_thumbnails(job, data, scene_clips):
     obj = words[-1] if words else "VIDEO"
     d, y = [], 135
     for line in _title_lines(font, [upper(w, lang) for w in words[:-1]], 64):
-        d.append(
-            f"drawtext=expansion=none:fontfile={ff}:text='{esc(line)}':"
-            f"fontsize={_fit(font, line, 64)}:fontcolor={oc}:x=(w-tw)/2:y={y}"
-        )
+        d.append(dt(line, 64, fill, "(w-tw)/2", y))
         y += 75
     d.append(dt(obj, 104, accent, "(w-tw)/2", y if d else 150))
     vf1 = f"crop=648:1152:(in_w-648)/2:(in_h-1152)/2,scale={W}:{H}," + ",".join(d)
@@ -114,9 +111,7 @@ def make_thumbnails(job, data, scene_clips):
     if isinstance(hook, str):
         hook = hook.split()
     hook = [w for w in hook if w][:3] or [obj]
-    d2 = [
-        f"drawtext=expansion=none:fontfile={ff}:text='{esc(obj)}':fontsize={_fit(font, upper(obj, lang), 56)}:fontcolor={oc}:x=70:y=80"
-    ]
+    d2 = [dt(obj, 56, fill, "70", 80)]
     y = 150
     for i, w in enumerate(hook):
         d2.append(dt(w, 122, accent if (i == 1 and len(hook) > 1) else fill, "66", y, W - 126))
