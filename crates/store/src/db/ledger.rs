@@ -5,10 +5,12 @@ use rusqlite::{params, Connection};
 use super::{now_secs, Store, StoreError};
 
 /// One ledger row to record.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LedgerRow {
-    /// Run the call belongs to.
+    /// Run the call belongs to; a call outside a run of the text steps starts with `call:`.
     pub run_id: String,
+    /// Folder name of the video it was for; empty when there is none (yet).
+    pub job: String,
     /// Step that made it.
     pub step_id: String,
     /// Provider id (`anthropic`, `local:ollama`, ...).
@@ -25,6 +27,21 @@ pub struct LedgerRow {
     pub cost_micro_usd: Option<u64>,
     /// Whether the reply came from the response cache (then all token fields are 0).
     pub cache_hit: bool,
+    /// How long the call took; `None` when nothing was asked.
+    pub duration_ms: Option<u32>,
+}
+
+/// What one step used for one video, over all its runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StepUse {
+    /// Step id.
+    pub step_id: String,
+    /// All tokens (input, cached input, output).
+    pub tokens: u64,
+    /// Calls that reached a provider.
+    pub calls: u64,
+    /// Measured time of those calls, in milliseconds.
+    pub duration_ms: u64,
 }
 
 /// Sums for one run.
@@ -103,7 +120,8 @@ impl Store {
             let mut st = c.prepare(
                 "SELECT run_id, SUM(input_tokens + cached_input_tokens + output_tokens),
                         COALESCE(SUM(cost_micro_usd),0), SUM(cache_hit), MAX(at) AS last
-                 FROM ledger GROUP BY run_id ORDER BY last DESC, MAX(id) DESC LIMIT ?1",
+                 FROM ledger WHERE run_id NOT LIKE 'call:%'
+                 GROUP BY run_id ORDER BY last DESC, MAX(id) DESC LIMIT ?1",
             )?;
             let rows = st.query_map([limit], |r| {
                 let n = |i| r.get::<_, i64>(i).map(|v| u64::try_from(v).unwrap_or(0));
@@ -127,8 +145,8 @@ impl Store {
             c.execute(
                 "INSERT INTO ledger
                  (run_id, step_id, provider, model, input_tokens, cached_input_tokens,
-                  output_tokens, cost_micro_usd, cache_hit, at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                  output_tokens, cost_micro_usd, cache_hit, at, job, duration_ms)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
                 params![
                     row.run_id,
                     row.step_id,
@@ -141,7 +159,45 @@ impl Store {
                         .map(|n| i64::try_from(n).unwrap_or(i64::MAX)),
                     row.cache_hit,
                     now,
+                    row.job,
+                    row.duration_ms,
                 ],
+            )?;
+            Ok(())
+        })
+        .await
+    }
+
+    /// What was used for the video `job`, per step.
+    pub async fn ledger_by_step(&self, job: &str) -> Result<Vec<StepUse>, StoreError> {
+        let job = job.to_owned();
+        self.run(move |c| {
+            let mut st = c.prepare(
+                "SELECT step_id, SUM(input_tokens + cached_input_tokens + output_tokens),
+                        SUM(1 - cache_hit), COALESCE(SUM(duration_ms),0)
+                 FROM ledger WHERE job = ?1 GROUP BY step_id",
+            )?;
+            let rows = st.query_map([job], |r| {
+                let n = |i| r.get::<_, i64>(i).map(|v| u64::try_from(v).unwrap_or(0));
+                Ok(StepUse {
+                    step_id: r.get(0)?,
+                    tokens: n(1)?,
+                    calls: n(2)?,
+                    duration_ms: n(3)?,
+                })
+            })?;
+            Ok(rows.collect::<Result<Vec<_>, _>>()?)
+        })
+        .await
+    }
+
+    /// Give the calls of `run_id` that were for no video yet to `job`, the video they led to.
+    pub async fn ledger_claim(&self, run_id: &str, job: &str) -> Result<(), StoreError> {
+        let (run_id, job) = (run_id.to_owned(), job.to_owned());
+        self.run(move |c| {
+            c.execute(
+                "UPDATE ledger SET job = ?2 WHERE run_id = ?1 AND job = ''",
+                [run_id, job],
             )?;
             Ok(())
         })

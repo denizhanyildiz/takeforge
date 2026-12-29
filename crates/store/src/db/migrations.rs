@@ -53,6 +53,13 @@ const MIGRATIONS: &[&str] = &[
         error TEXT,
         PRIMARY KEY (run_id, step_id)
     );",
+    // 2: which video a call was for, and how long it took (NULL = not measured). A run id is the
+    // video's folder name, `-`, and a time, so the rows there are already can be told apart.
+    "ALTER TABLE ledger ADD COLUMN job TEXT NOT NULL DEFAULT '';
+    ALTER TABLE ledger ADD COLUMN duration_ms INTEGER;
+    UPDATE ledger SET job = substr(rtrim(run_id, '0123456789'), 1,
+        max(length(rtrim(run_id, '0123456789')) - 1, 0));
+    CREATE INDEX ledger_job ON ledger(job);",
 ];
 
 /// Highest schema version this build understands.
@@ -75,4 +82,29 @@ pub fn migrate(conn: &mut Connection) -> Result<(), StoreError> {
         tx.commit()?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)] // tests: a panic is the failure report
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rows_from_before_version_2_find_their_video_by_the_run_id() {
+        let mut c = Connection::open_in_memory().unwrap();
+        c.execute_batch(MIGRATIONS[0]).unwrap();
+        c.pragma_update(None, "user_version", 1).unwrap();
+        c.execute(
+            "INSERT INTO ledger (run_id, step_id, provider, model, input_tokens,
+                cached_input_tokens, output_tokens, cache_hit, at)
+             VALUES ('20261224-1000_top-10-1782000000', 'draft', 'p', 'm', 1, 0, 1, 0, 5)",
+            [],
+        )
+        .unwrap();
+        migrate(&mut c).unwrap();
+        let job: String = c
+            .query_row("SELECT job FROM ledger", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(job, "20261224-1000_top-10");
+    }
 }

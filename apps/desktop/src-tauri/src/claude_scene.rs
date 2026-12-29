@@ -9,13 +9,14 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::time::Instant;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
 use takeforge_providers::{ChatRequest, Message, Role, SystemBlock};
 use tauri::{ipc, AppHandle, State};
 
-use crate::{commands, jobs, models, write, AppState};
+use crate::{commands, jobs, models, usage, write, AppState};
 
 /// The longest text the user can send in one field.
 const TEXT_MAX: usize = 1500;
@@ -143,8 +144,14 @@ pub async fn claude_scene_draw(
     let rules = std::fs::read_to_string(models::pack_dir().join("rules/claude_scene.md"))
         .map_err(|e| format!("The pack could not be read (rules/claude_scene.md): {e}"))?;
     let provider = write::cli_provider(&app, route)?;
-    // shortcut: not metered in the token ledger (one call per click); add it when the
-    // usage card should count scene requests too.
+    let call = usage::Call {
+        run: format!("call:{}", usage::job_name(&job)),
+        job: Some(&job),
+        step: "drawing",
+        provider: route,
+        model: &wish.model.clone(),
+        started: Instant::now(),
+    };
     let reply = provider
         .complete(ChatRequest {
             // Checked against the tool's own list when its arguments are built (`turn_args`).
@@ -163,6 +170,7 @@ pub async fn claude_scene_draw(
         })
         .await
         .map_err(|e| e.to_string())?;
+    usage::record(&app, call, reply.usage).await;
     Ok(reply.text)
 }
 

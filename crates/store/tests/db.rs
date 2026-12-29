@@ -23,6 +23,8 @@ fn row(run: &str, input: u32, hit: bool) -> LedgerRow {
         output_tokens: 3,
         cost_micro_usd: Some(100),
         cache_hit: hit,
+        job: "v1".into(),
+        duration_ms: (!hit).then_some(40),
     }
 }
 
@@ -174,6 +176,30 @@ fn tempdir(name: &str) -> std::path::PathBuf {
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).expect("mkdir");
     p
+}
+
+#[tokio::test]
+async fn ledger_counts_per_video_and_calls_before_it_can_be_claimed() {
+    let s = Store::open_in_memory().await.expect("open");
+    s.ledger_record(row("v1-1", 100, false)).await.expect("1");
+    s.ledger_record(row("v1-2", 0, true)).await.expect("2");
+    let idea = LedgerRow {
+        job: String::new(),
+        step_id: "ideas".into(),
+        ..row("call:ideas", 7, false)
+    };
+    s.ledger_record(idea.clone()).await.expect("3");
+    let steps = s.ledger_by_step("v1").await.expect("v1");
+    assert_eq!(steps.len(), 1);
+    let draft = &steps[0];
+    assert_eq!((draft.tokens, draft.calls, draft.duration_ms), (106, 1, 40));
+    s.ledger_claim("call:ideas", "v1").await.expect("claim");
+    // The next video does not get them again.
+    s.ledger_claim("call:ideas", "v2").await.expect("claim");
+    assert_eq!(s.ledger_by_step("v1").await.expect("v1").len(), 2);
+    assert!(s.ledger_by_step("v2").await.expect("v2").is_empty());
+    // Single calls are not runs.
+    assert_eq!(s.ledger_recent_runs(5).await.expect("runs").len(), 2);
 }
 
 #[tokio::test]

@@ -6,13 +6,14 @@
 //! **Never:** creates a video; the user picks an idea, and the normal topic check still runs.
 
 use std::path::Path;
+use std::time::Instant;
 
 use serde_json::{json, Value};
 use takeforge_packs::{lint::Lint, topics, Pack};
 use takeforge_providers::{ChatRequest, Message, Role, SystemBlock};
 use tauri::{AppHandle, State};
 
-use crate::{jobs, models, write, AppState};
+use crate::{jobs, models, usage, write, AppState};
 
 /// The longest "what is your channel about" the user can send.
 const ABOUT_MAX: usize = 300;
@@ -97,7 +98,14 @@ pub async fn topic_ideas(
     let schema: Value = serde_json::from_str(&read("ideas.schema.json")?)
         .map_err(|e| format!("The pack's ideas schema is damaged: {e}"))?;
     let provider = write::provider_for(&app, &route.provider, "writer").await?;
-    // shortcut: not metered in the token ledger (one small call per click), like claude_scene.
+    let call = usage::Call {
+        run: usage::IDEAS_RUN.into(),
+        job: None,
+        step: "ideas",
+        provider: &route.provider,
+        model: &route.model,
+        started: Instant::now(),
+    };
     let reply = provider
         .complete(ChatRequest {
             model: route.model.clone(),
@@ -115,6 +123,7 @@ pub async fn topic_ideas(
         })
         .await
         .map_err(|e| e.to_string())?;
+    usage::record(&app, call, reply.usage).await;
     let reply = takeforge_packs::scenario::extract_json(&reply.text)
         .ok()
         .filter(|r| r["ideas"].as_array().is_some_and(|a| !a.is_empty()))

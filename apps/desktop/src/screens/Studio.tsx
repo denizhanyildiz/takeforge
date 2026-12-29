@@ -7,6 +7,7 @@ import { Badge } from "@/components/panelui/badge";
 import { Conversation } from "@/components/Conversation";
 import { Spinner } from "@/components/panelui/spinner";
 import { Steps } from "@/components/panelui/steps";
+import { TokensUsed } from "@/components/TokensUsed";
 import { STAGE_STEPS, type StepVariant } from "@/lib/jobs";
 import type { StepScreen } from "@/lib/steps";
 
@@ -49,6 +50,7 @@ export function Studio({ job, title, badge, stage, reached = 0, onOpenStep, chil
       />
 
       <section aria-label="Stage" className="flex min-w-0 flex-1 flex-col">
+        {job && <TokensUsed key={job} job={job} />}
         <header className="flex h-20 shrink-0 items-center border-b px-6">
           <Steps
             value={stage}

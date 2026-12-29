@@ -25,6 +25,7 @@ use takeforge_providers::{
 use tokio::sync::Notify;
 
 use crate::chat::{command, run_turn};
+use crate::usage::estimate;
 
 /// How long one step may run before it is given up (a slow account can take minutes).
 const STEP_LIMIT: Duration = Duration::from_secs(600);
@@ -79,10 +80,6 @@ fn prompt_of(tool: CliTool, req: &ChatRequest) -> String {
         ));
     }
     parts.join("\n\n")
-}
-
-fn estimate(text: &str) -> u32 {
-    u32::try_from(text.chars().count() / 4 + 1).unwrap_or(u32::MAX)
 }
 
 /// The tool's own error text as a provider error: a sign-in problem is `Auth`.

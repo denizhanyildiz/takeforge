@@ -77,6 +77,8 @@ impl ProviderSet {
 pub struct RunRequest {
     /// Run id; the same id resumes the same run.
     pub run_id: String,
+    /// Folder name of the video the run is for (the ledger counts per video).
+    pub job: String,
     /// The topic.
     pub topic: String,
     /// The log of topics already made (see `takeforge_packs::topics`).
@@ -464,7 +466,8 @@ impl TextEngine {
             self.project.tokens_per_run(),
             self.project.pricing(),
         )
-        .await?;
+        .await?
+        .for_job(req.job.as_str());
         let result = self.text_steps(req, &metered).await;
         match &result {
             // The run has its answer: writing again must ask the models again.
@@ -800,6 +803,7 @@ mod tests {
     fn request(topic: &str) -> RunRequest {
         RunRequest {
             run_id: "r1".into(),
+            job: "v1".into(),
             topic: topic.into(),
             topics: vec![],
         }

@@ -1107,5 +1107,18 @@
  "Continue writing": "Yazmaya devam et",
  "Start over": "Baştan başla",
  "The last write did not finish. Its finished steps are kept, so going on costs less than starting over.": "Son yazma işi tamamlanmadı. Biten adımlar saklandı, bu yüzden devam etmek baştan başlamaktan daha az harcar.",
- "Stopped. The saved scenario was not changed.": "Durduruldu. Kayıtlı senaryo değişmedi."
+ "Stopped. The saved scenario was not changed.": "Durduruldu. Kayıtlı senaryo değişmedi.",
+ "Writing the scenario": "Senaryo yazma",
+ "Checking the scenario": "Senaryo kontrolü",
+ "Drawing clips": "Klip çizimi",
+ "Topic ideas": "Konu fikirleri",
+ "Text fixes": "Metin düzeltme",
+ "{} min {} s": "{} dk {} sn",
+ "Tokens used by this video": "Bu videonun kullandığı token",
+ "{} tokens (approximate)": "{} token (yaklaşık)",
+ "Approximate: Claude, Codex and Antigravity do not tell their counts, so they are estimated from the length of the text. Chat, drawings, ideas and text fixes count from version 0.1.10 on.": "Yaklaşıktır: Claude, Codex ve Antigravity token sayılarını bildirmediği için sayılar metnin uzunluğundan tahmin edilir. Sohbet, çizim, fikir ve metin düzeltme 0.1.10 sürümünden itibaren sayılır.",
+ "Nothing used yet.": "Henüz kullanım yok.",
+ "{} calls · {}": "{} istek · {}",
+ "{} calls": "{} istek",
+ "Total": "Toplam"
 }

@@ -20,6 +20,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
+use crate::usage::estimate;
 use crate::{commands, jobs, AppState};
 
 const SERVER: &str = "takeforge";
@@ -261,6 +262,8 @@ pub struct Log {
     pub actions: Vec<String>,
     /// Job folder of a video the turn created.
     pub created: Option<String>,
+    /// Estimated tokens of the tool calls and their results.
+    pub tokens: u32,
 }
 
 /// Runs the calls of one protocol session.
@@ -510,7 +513,12 @@ impl Host for AppHost<'_> {
                 );
             }
         }
-        ran.map(result_text)
+        let result = ran.map(result_text);
+        // The model writes the call and reads the result: both are tokens of the turn.
+        if let (Ok(text), Ok(mut log)) = (&result, self.log.lock()) {
+            log.tokens += estimate(&args.to_string()) + estimate(text);
+        }
+        result
     }
 }
 
@@ -567,7 +575,7 @@ async fn run(
         }
         "check_topic" => commands::check_topic(state, text(args, "topic")?.into()).await,
         "create_video" => {
-            commands::create_job(state, text(args, "topic")?.into(), None, None).await
+            commands::create_job(handle, state, text(args, "topic")?.into(), None, None).await
         }
         "writing_rules" => commands::scenario_prompt(job()?).await,
         "save_scenario" => {

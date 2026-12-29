@@ -118,7 +118,7 @@ function Column({ job, title, badge, onOpenStep, currentStep }: Props) {
     setMenu(null);
     setFix({ start, end, before, after: null });
     const helper = savedHelper();
-    chatPolish({ text: before, mode, ...helper }).then(
+    chatPolish({ id: chat.id, job, text: before, mode, ...helper }).then(
       (after) => setFix((f) => (f && f.before === before ? { ...f, after } : f)),
       (e) => setFix((f) => (f && f.before === before ? { ...f, error: String(e) } : f)),
     );
