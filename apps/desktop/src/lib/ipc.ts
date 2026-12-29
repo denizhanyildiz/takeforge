@@ -213,9 +213,9 @@ export interface Channel {
   language: string;
   libraries: LibraryName[];
 }
-/** Every channel, the first one first; empty before the first is described. */
 /** Bring a damaged list of channels back from its last copy, or start a new one. */
 export const repairChannels = () => invoke<void>("channels_repair");
+/** Every channel, the first one first; empty before the first is described. */
 export const getChannels = async () => {
   const channels = await invoke<Channel[]>("channels");
   keepText(...channels.flatMap((c) => [c.name, ...c.libraries.map((l) => l.name)]));
