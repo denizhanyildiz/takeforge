@@ -164,13 +164,6 @@ GOOD_SCENARIO = {
 
 FAKE_LEGACY = {
     "__init__.py": "",
-    "prompts.py": (
-        'ACCURACY_RULES = "ACCURACY"\n'
-        'VOICE_RULES = "VOICE"\n'
-        'SCENARIO_GUIDE = f"GUIDE {ACCURACY_RULES} {VOICE_RULES}"\n'
-        'REALISM_RULES = "REALISM"\n'
-        'VEO_PROMPT_GUIDE = f"VEO {REALISM_RULES}"\n'
-    ),
     "script.py": (
         "def validate_scenario(data):\n"
         "    if len(data.get('scenes') or []) < 3:\n"
@@ -310,17 +303,6 @@ FAKE_LEGACY = {
         "                continue\n"
         "            miss.setdefault(w, {'category': c, 'scenes': []})['scenes'].append(label)\n"
         "    return miss\n"
-        "def cast_list(data, hands_default=''):\n"
-        "    rows = [{'entity': k, 'category': 'setting' if k == 'setting' else\n"
-        "             next(iter(entities_in(k).values()), 'other'), 'description': v,\n"
-        "             'ask_always': k == 'woman'} for k, v in data['visual_bible'].items()]\n"
-        "    if any('hands' in entities_in(p).values() for _, p in _prompts(data)):\n"
-        "        rows.insert(0, {'entity': 'hands (channel default)', 'category': 'hands',\n"
-        "                        'description': hands_default, 'ask_always': True})\n"
-        "    for w, i in uncovered(data, hands_default).items():\n"
-        "        rows.append({'entity': w, 'category': i['category'], 'description': None,\n"
-        "                     'scenes': i['scenes'], 'ask_always': LEX[w][1]})\n"
-        "    return rows\n"
         "def casting_status(data, hands_default=''):\n"
         "    problems = (['missing'] if uncovered(data, hands_default) else []) + (\n"
         "        [] if data.get('casting_confirmed') else ['not approved'])\n"
@@ -1623,7 +1605,9 @@ def test_the_pipeline_code_is_takeforges_own_and_reads_data_from_the_folder(tmp_
     bridge = ShortsBridge(Server(), tmp_path)
     utils = bridge._module("ffmpeg_utils")
     assert utils.__name__ == "takeforge_worker.shorts.ffmpeg_utils"
-    assert utils.slugify("How to Poach an Egg!") == "how-to-poach-an-egg"
+    # Settings shows the pack's default place, the prompts use the worker's: they are one text.
+    pack = Path(__file__).parents[3] / "packs/youtube-short-howto/casting.toml"
+    assert f'default_set = "{bridge._module("config").VEO_SET}"' in pack.read_text("utf-8")
 
 
 def test_carousel_replaces_slides_only_when_every_slide_drew(fake_bridge, monkeypatch):

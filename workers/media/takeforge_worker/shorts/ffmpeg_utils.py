@@ -46,11 +46,6 @@ def has_sound(p):
     return r.returncode == 0 and dur(p) > 0
 
 
-def slugify(s):
-    s = re.sub(r"[^a-zA-Z0-9]+", "-", s.lower()).strip("-")
-    return s[:50] or "video"
-
-
 def scene_cuts(p, threshold=0.08):
     """Times (s) of hard cuts inside a video (ffprobe scene-change detection)."""
     r = subprocess.run(

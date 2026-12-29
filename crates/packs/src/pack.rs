@@ -17,8 +17,6 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 use crate::casting::{Casting, CastingError};
-use crate::expand::{ExpandError, Expander};
-use crate::guards::{GuardCatalog, GuardError};
 use crate::lint::{Lint, LintError};
 
 /// Errors loading or using a pack.
@@ -43,18 +41,12 @@ pub enum PackError {
         /// Why.
         source: serde_json::Error,
     },
-    /// `risk_guards.toml` is invalid.
-    #[error(transparent)]
-    Guards(#[from] GuardError),
     /// `slop.toml` or `veo_lint.toml` is invalid.
     #[error(transparent)]
     Lint(#[from] LintError),
     /// `casting.toml` is invalid.
     #[error(transparent)]
     Casting(#[from] CastingError),
-    /// `expand.toml` is invalid.
-    #[error(transparent)]
-    Expand(#[from] ExpandError),
     /// The call-to-action pattern is not a regex.
     #[error("invalid cta_pattern: {0}")]
     Pattern(#[from] regex::Error),
@@ -67,11 +59,9 @@ struct Manifest {
     scenario_schema: String,
     review_schema: String,
     verify_schema: String,
-    risk_guards: String,
     slop: String,
     veo_lint: String,
     casting: String,
-    expand: String,
     looks: String,
     languages: String,
     language_rules: String,
@@ -173,14 +163,10 @@ pub struct Pack {
     pub verify_schema: Value,
     /// Output caps per model step.
     pub limits: Limits,
-    /// Risk guards for video prompts.
-    pub guards: GuardCatalog,
     /// Anti-slop and video-prompt lint rules.
     pub lint: Lint,
     /// Casting rules: what must be decided about every visible thing.
     pub casting: Casting,
-    /// Expanders: the text code adds around a compact scene, and the brief.
-    pub expand: Expander,
     /// Visual styles a video can have; the first is the usual one.
     pub looks: Vec<Look>,
     /// Languages a video can be made in; the first is the pack's own.
@@ -222,10 +208,8 @@ impl Pack {
         let scenario_schema = json(&m.scenario_schema, read(&m.scenario_schema)?)?;
         let review_schema = json(&m.review_schema, read(&m.review_schema)?)?;
         let verify_schema = json(&m.verify_schema, read(&m.verify_schema)?)?;
-        let guards = GuardCatalog::from_toml(&read(&m.risk_guards)?)?;
         let lint = Lint::from_toml(&read(&m.slop)?, &read(&m.veo_lint)?)?;
         let casting = Casting::from_toml(&read(&m.casting)?)?;
-        let expand = Expander::from_toml(&read(&m.expand)?)?;
         let looks = toml::from_str::<Looks>(&read(&m.looks)?)?.look;
         let languages = toml::from_str::<Languages>(&read(&m.languages)?)?.language;
         let language_rules = read(&m.language_rules)?;
@@ -249,10 +233,8 @@ impl Pack {
             review_schema,
             verify_schema,
             limits: m.limits,
-            guards,
             lint,
             casting,
-            expand,
             looks,
             languages,
             language_rules,
@@ -511,7 +493,7 @@ mod tests {
         let after = Pack::load(&tmp).unwrap().cache_version();
         std::fs::remove_dir_all(&tmp).unwrap();
         assert_ne!(before, after);
-        assert!(before.starts_with("youtube-short-howto@0.6.7:"));
+        assert!(before.starts_with("youtube-short-howto@0.6.8:"));
     }
 
     fn walk(dir: &Path) -> Vec<PathBuf> {
@@ -529,21 +511,6 @@ mod tests {
 
     fn scenario(narrations: &[&str]) -> Value {
         json!({"scenes": narrations.iter().map(|n| json!({"narration": n})).collect::<Vec<_>>()})
-    }
-
-    #[test]
-    fn risk_guards_equal_the_legacy_sentences() {
-        let g: Value = serde_json::from_str(include_str!("../tests/golden/lint.json")).unwrap();
-        let pack = real_pack();
-        for pair in g["guards"].as_array().unwrap() {
-            let prompt = pair[0].as_str().unwrap();
-            let shows_hands = !prompt.to_lowercase().contains("no hands");
-            assert_eq!(
-                json!(pack.guards.sentences_for(prompt, shows_hands)),
-                pair[1],
-                "{prompt}"
-            );
-        }
     }
 
     #[test]

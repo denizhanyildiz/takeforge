@@ -22,6 +22,6 @@ out = {"hands": H, "entities": [[t, c.entities_in(t)] for t in texts], "cases": 
 for d in scen:
     for h in ("", H):
         out["cases"].append({"data": d, "hands": h, "uncovered": c.uncovered(d, h), "cast_list": c.cast_list(d, h),
-                             "status": [c.casting_status(d, h)[0], c.casting_status(d, h)[1]], "markdown": c.questions_markdown(d, h)})
+                             "status": [c.casting_status(d, h)[0], c.casting_status(d, h)[1]]})
 write_json("casting.json", out)
 print(len(out["cases"]))

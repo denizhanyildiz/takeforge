@@ -3,7 +3,7 @@
 The manager (Claude) writes the scenario; this module lists, for each scene, the full prompt
 handed to Veo (visual/motion + brand style + 9:16 + duration + the 'no text, no speech' rule)
 and the exact filename to save it under. The user runs this brief in Flow with Gemini/Veo,
-drops the resulting clips as `veo_clips/NN.mp4`, then `shorts assemble` assembles them."""
+drops the resulting clips as `veo_clips/NN.mp4`, and the bridge assembles them."""
 
 import json
 import re
@@ -106,7 +106,7 @@ def veo_full_prompt(
     bible=None,
     look="",
 ):
-    """The full text handed to Veo, following prompts.SHOT_SPEC: clip header (length,
+    """The full text handed to Veo, following the pack's `rules/shot_spec.md`: clip header (length,
     standalone) + scene prompt (objects, start, action, end) + presenter hands + setting +
     camera + framing + risk guards (realism.py) + style + physics + no speech/text.
     `hands` / `setting` = the scenario's visual_bible overrides. `look` = the video's own style
@@ -227,61 +227,3 @@ def write_brief(job, data, scenes, durations):
         encoding="utf-8",
     )
     return clips
-
-
-def write_prompt_book(jobs, out, heading="Prompt book"):
-    """One copy-paste file with every scene prompt of several jobs (reads each job's
-    scenario.json + veo_brief.json, so run `shorts brief`/`prepare` first)."""
-    from pathlib import Path
-
-    from .render import build_outro
-    from .script import load_scenario
-
-    L = [
-        f"# {heading}",
-        "",
-        "Generate each scene in **Gemini** (`+` → Create video → Portrait 9:16, format Video) or **Flow**.",
-        "**Paste ONE code block per generation** (never several at once) so every scene comes back as its",
-        "own separate clip. Each prompt already states its scene number and its length in seconds.",
-        "**In Gemini, open a NEW chat for EVERY scene** - in the same chat it extends the previous",
-        "video instead of making a new one.",
-        "",
-        "Regenerate a clip if you see: a second person / extra hands, a second copy of a tool, an object",
-        "passing through another, exaggerated bubbles/steam/smoke, objects changing shape or count, liquid",
-        "flowing the wrong way, or any text/logo.",
-        "",
-        "Downloads can keep their names; tell Claude which video they belong to.",
-        "",
-    ]
-    for n, j in enumerate(jobs, 1):
-        job = Path(j)
-        data = load_scenario(job)
-        scenes = list(data["scenes"]) + [build_outro(data, data.get("topic") or data["title"])]
-        clips = json.loads((job / "veo_brief.json").read_text(encoding="utf-8"))["clips"]
-        L += [
-            f"## {n}. {data['title']}  ({len(scenes)} clips)",
-            "",
-            f"Folder: `{job}/{VEO_DIR}/`",
-            "",
-        ]
-        for c, s in zip(clips, scenes):
-            lab = "outro" if c["outro"] else ("hook" if c["index"] == 1 else f"scene {c['index']}")
-            L += [
-                f"**{c['file']} — {lab}, {c['target_veo_s']} s:** _{s['narration']}_",
-                "",
-                "```text",
-                veo_full_prompt(
-                    s.get("veo_prompt"),
-                    c["target_veo_s"],
-                    c["index"],
-                    len(scenes),
-                    (data.get("visual_bible") or {}).get("hands"),
-                    (data.get("visual_bible") or {}).get("setting"),
-                    data.get("visual_bible") or {},
-                    job_look(job),
-                ),
-                "```",
-                "",
-            ]
-    Path(out).write_text("\n".join(L) + "\n", encoding="utf-8")
-    return out

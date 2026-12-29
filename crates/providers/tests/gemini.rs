@@ -9,9 +9,7 @@ use std::time::Duration;
 use common::{serve, Reply};
 use serde_json::{json, Value};
 use takeforge_providers::gemini::{Config, Gemini};
-use takeforge_providers::{
-    ChatRequest, Delta, LlmProvider, Message, ProviderError, Role, SystemBlock,
-};
+use takeforge_providers::{ChatRequest, LlmProvider, Message, ProviderError, Role, SystemBlock};
 
 fn adapter(base_url: String) -> Gemini {
     Gemini::new(Config {
@@ -190,65 +188,6 @@ async fn retries_stop_after_two_and_a_bad_request_is_not_retried() {
         Err(ProviderError::ContextTooLong)
     ));
     assert_eq!(fake.seen().len(), 1);
-}
-
-const STREAM: &str = concat!(
-    "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Hel\"}]}}],\"usageMetadata\":{\"promptTokenCount\":25,\"candidatesTokenCount\":1}}\r\n\r\n",
-    "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"lo\"},{\"functionCall\":{\"name\":\"list\",\"args\":{}}}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":25,\"cachedContentTokenCount\":10,\"candidatesTokenCount\":15}}\r\n\r\n"
-);
-
-#[tokio::test]
-async fn streaming_delivers_text_tool_calls_and_final_usage() {
-    let fake = serve(vec![Reply::sse(STREAM)]).await;
-    let (tx, mut rx) = tokio::sync::mpsc::channel(16);
-    let usage = adapter(fake.base_url())
-        .stream(request(), tx)
-        .await
-        .expect("stream");
-    let (mut text, mut calls) = (String::new(), 0);
-    while let Some(d) = rx.recv().await {
-        match d {
-            Delta::Text(t) => text.push_str(&t),
-            Delta::ToolCall(_) => calls += 1,
-        }
-    }
-    assert_eq!((text.as_str(), calls), ("Hello", 1));
-    assert_eq!(
-        (
-            usage.input_tokens,
-            usage.cached_input_tokens,
-            usage.output_tokens
-        ),
-        (15, 10, 15)
-    );
-    assert!(fake.seen()[0]
-        .starts_with("POST /v1/models/gemini-2.5-flash:streamGenerateContent?alt=sse "));
-}
-
-#[tokio::test]
-async fn a_mid_stream_error_and_an_empty_stream_are_errors() {
-    let failing = "data: {\"error\":{\"code\":503,\"message\":\"overloaded\",\"status\":\"UNAVAILABLE\"}}\r\n\r\n";
-    let fake = serve(vec![Reply::sse(failing), Reply::sse("")]).await;
-    let a = adapter(fake.base_url());
-    let (tx, _rx) = tokio::sync::mpsc::channel(4);
-    assert!(
-        matches!(a.stream(request(), tx).await, Err(ProviderError::Transport(t)) if t.contains("overloaded"))
-    );
-    let (tx, _rx) = tokio::sync::mpsc::channel(4);
-    assert!(
-        matches!(a.stream(request(), tx).await, Err(ProviderError::Transport(t)) if t.contains("ended early"))
-    );
-}
-
-#[tokio::test]
-async fn closing_the_receiver_cancels_the_stream() {
-    let fake = serve(vec![Reply::sse(STREAM)]).await;
-    let (tx, rx) = tokio::sync::mpsc::channel(1);
-    drop(rx);
-    assert!(matches!(
-        adapter(fake.base_url()).stream(request(), tx).await,
-        Err(ProviderError::Cancelled)
-    ));
 }
 
 #[tokio::test]

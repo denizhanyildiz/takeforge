@@ -40,7 +40,6 @@ prompts = [
 ]
 out = {"clean": [[t, slop._clean(t)] for t in cases["clean"]],
        "sanitize": [], "slop": [], "veo": [[p, script.lint_veo_prompt(p)] for p in prompts],
-       "guards": [[p, realism.scene_guards(p)] for p in prompts],
        "prompts": []}
 for d in scen:
     a = copy.deepcopy(d)

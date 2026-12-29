@@ -513,7 +513,7 @@ pub async fn models_get(app: tauri::AppHandle) -> Result<ModelsView, String> {
         project: view_of(&project),
         options: route_options(&app).await,
         default_hands: pack.casting.default_hands.clone(),
-        default_set: pack.expand.channel.set.clone(),
+        default_set: pack.casting.default_set.clone(),
     })
 }
 

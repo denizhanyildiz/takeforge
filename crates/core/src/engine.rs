@@ -4,8 +4,8 @@
 //!
 //! **Owns:** step order, role routing to providers, what each step stores, and resuming a failed
 //! run.
-//! **Never:** knows a provider's wire format, writes a rule's wording (rules, schemas, lint and
-//! expanders come from the [`Pack`]), calls a model outside [`Metered`] (so every call is cached,
+//! **Never:** knows a provider's wire format, writes a rule's wording (rules, schemas and lint
+//! come from the [`Pack`]), calls a model outside [`Metered`] (so every call is cached,
 //! budgeted and ledgered), or approves a cast: only the user does that, so a
 //! `casting_confirmed` the model wrote is dropped.
 //! **Invariant:** a run resumes at the first step without a stored output for the same inputs.
@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use takeforge_packs::{topics, Pack, Severity};
 use takeforge_providers::{
-    manual::validate_schema, ChatRequest, LlmProvider, Message, Role as ChatRole, SystemBlock,
+    schema::validate_schema, ChatRequest, LlmProvider, Message, Role as ChatRole, SystemBlock,
 };
 use takeforge_store::{CacheCaps, RunRecord, StepRecord, Store, StoreError};
 use thiserror::Error;

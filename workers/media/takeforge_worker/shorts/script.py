@@ -14,7 +14,7 @@ from .realism import lint_risks
 from .slop import cliche_opener, sanitize_hype, slop_findings  # noqa: F401 (re-exported)
 
 # ---- Veo prompt realism lint ----------------------------------------------
-# Machine check of prompts.REALISM_RULES. Video models break physics when a prompt is
+# Machine check of the pack's `rules/realism.md`. Video models break physics when a prompt is
 # overloaded or vague (e.g. "a spoon holding back the foam then sliding it on top" produced a
 # spoon passing through a glass jar). These warnings do not block; the writer (Claude or a
 # future local LLM) rewrites the flagged prompt before the clips are generated.

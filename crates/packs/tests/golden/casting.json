@@ -268,8 +268,7 @@
      "not described in visual_bible: pomegranate (produce, scene 1), hand (hands, scene 1), bowl (vessel, scene 1), cutting board (tool, scene 2), paper towel (tool, scene 2), knife (tool, scene 2), fridge (appliance, scene 3), woman (person, scene 3), dog (animal, scene 3)",
      "cast not approved by the user yet (casting_confirmed is not true)"
     ]
-   ],
-   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## pomegranate (produce)\n- appears in: scene 1\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## hand (hands) — **ASK**\n- appears in: scene 1\n- current: **MISSING**\n- decide: whose hands (age, gender), skin tone, nails (length, polish), rings / watch / jewellery, sleeves (garment and colour)\n\n## bowl (vessel)\n- appears in: scene 1\n- current: **MISSING**\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## cutting board (tool)\n- appears in: scene 2\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## paper towel (tool)\n- appears in: scene 2\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## knife (tool)\n- appears in: scene 2\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## fridge (appliance)\n- appears in: scene 3\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n## woman (person) — **ASK**\n- appears in: scene 3\n- current: **MISSING**\n- decide: age, gender, skin tone, hair colour / length / style, build, clothing (type and colour), jewellery / accessories, expression and mood, is the face shown or kept out of frame\n\n## dog (animal) — **ASK**\n- appears in: scene 3\n- current: **MISSING**\n- decide: species and breed, size, coat / feather colour and pattern, coat length and texture, age (young / adult / old), collar, harness or accessories, behaviour and mood\n\n"
+   ]
   },
   {
    "data": {
@@ -493,8 +492,7 @@
      "not described in visual_bible: pomegranate (produce, scene 1), bowl (vessel, scene 1), cutting board (tool, scene 2), paper towel (tool, scene 2), knife (tool, scene 2), fridge (appliance, scene 3), woman (person, scene 3), dog (animal, scene 3)",
      "cast not approved by the user yet (casting_confirmed is not true)"
     ]
-   ],
-   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## hands (channel default) (hands) — **ASK**\n- current: the hands of one young adult woman, cream sleeves\n- decide: whose hands (age, gender), skin tone, nails (length, polish), rings / watch / jewellery, sleeves (garment and colour)\n\n## pomegranate (produce)\n- appears in: scene 1\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## bowl (vessel)\n- appears in: scene 1\n- current: **MISSING**\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## cutting board (tool)\n- appears in: scene 2\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## paper towel (tool)\n- appears in: scene 2\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## knife (tool)\n- appears in: scene 2\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## fridge (appliance)\n- appears in: scene 3\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n## woman (person) — **ASK**\n- appears in: scene 3\n- current: **MISSING**\n- decide: age, gender, skin tone, hair colour / length / style, build, clothing (type and colour), jewellery / accessories, expression and mood, is the face shown or kept out of frame\n\n## dog (animal) — **ASK**\n- appears in: scene 3\n- current: **MISSING**\n- decide: species and breed, size, coat / feather colour and pattern, coat length and texture, age (young / adult / old), collar, harness or accessories, behaviour and mood\n\n"
+   ]
   },
   {
    "data": {
@@ -606,8 +604,7 @@
      "not described in visual_bible: seeds (food, scene 2)",
      "cast not approved by the user yet (casting_confirmed is not true)"
     ]
-   ],
-   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## setting (setting)\n- current: a bright kitchen\n- decide: room, surfaces and materials, backdrop, light direction and time of day\n\n## pomegranate (produce)\n- current: one ripe red pomegranate\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## bowl (vessel)\n- current: a plain glass bowl\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## hands (hands) — **ASK**\n- current: a man's hands\n- decide: whose hands (age, gender), skin tone, nails (length, polish), rings / watch / jewellery, sleeves (garment and colour)\n\n## seeds (food)\n- appears in: scene 2\n- current: **MISSING**\n- decide: type / variety, colour, texture, amount or count, state (raw / cooked / melted...)\n\n"
+   ]
   },
   {
    "data": {
@@ -732,8 +729,7 @@
      "not described in visual_bible: seeds (food, scene 2)",
      "cast not approved by the user yet (casting_confirmed is not true)"
     ]
-   ],
-   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## hands (channel default) (hands) — **ASK**\n- current: the hands of one young adult woman, cream sleeves\n- decide: whose hands (age, gender), skin tone, nails (length, polish), rings / watch / jewellery, sleeves (garment and colour)\n\n## setting (setting)\n- current: a bright kitchen\n- decide: room, surfaces and materials, backdrop, light direction and time of day\n\n## pomegranate (produce)\n- current: one ripe red pomegranate\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## bowl (vessel)\n- current: a plain glass bowl\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## hands (hands) — **ASK**\n- current: a man's hands\n- decide: whose hands (age, gender), skin tone, nails (length, polish), rings / watch / jewellery, sleeves (garment and colour)\n\n## seeds (food)\n- appears in: scene 2\n- current: **MISSING**\n- decide: type / variety, colour, texture, amount or count, state (raw / cooked / melted...)\n\n"
+   ]
   },
   {
    "data": {
@@ -922,8 +918,7 @@
     [
      "not described in visual_bible: stove (appliance, scene 1), cat (animal, scene 1), kitten (animal, scene 2), coffee (food, scene 2), mug (vessel, scene 2)"
     ]
-   ],
-   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## egg (food)\n- current: two brown eggs\n- decide: type / variety, colour, texture, amount or count, state (raw / cooked / melted...)\n\n## skillet (vessel)\n- current: black cast iron\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## Chef (person) — **ASK**\n- current: a tall chef in white\n- decide: age, gender, skin tone, hair colour / length / style, build, clothing (type and colour), jewellery / accessories, expression and mood, is the face shown or kept out of frame\n\n## stove (appliance)\n- appears in: scene 1\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n## cat (animal) — **ASK**\n- appears in: scene 1\n- current: **MISSING**\n- decide: species and breed, size, coat / feather colour and pattern, coat length and texture, age (young / adult / old), collar, harness or accessories, behaviour and mood\n\n## kitten (animal) — **ASK**\n- appears in: scene 2\n- current: **MISSING**\n- decide: species and breed, size, coat / feather colour and pattern, coat length and texture, age (young / adult / old), collar, harness or accessories, behaviour and mood\n\n## coffee (food)\n- appears in: scene 2\n- current: **MISSING**\n- decide: type / variety, colour, texture, amount or count, state (raw / cooked / melted...)\n\n## mug (vessel)\n- appears in: scene 2\n- current: **MISSING**\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n"
+   ]
   },
   {
    "data": {
@@ -1112,8 +1107,7 @@
     [
      "not described in visual_bible: stove (appliance, scene 1), cat (animal, scene 1), kitten (animal, scene 2), coffee (food, scene 2), mug (vessel, scene 2)"
     ]
-   ],
-   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## egg (food)\n- current: two brown eggs\n- decide: type / variety, colour, texture, amount or count, state (raw / cooked / melted...)\n\n## skillet (vessel)\n- current: black cast iron\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## Chef (person) — **ASK**\n- current: a tall chef in white\n- decide: age, gender, skin tone, hair colour / length / style, build, clothing (type and colour), jewellery / accessories, expression and mood, is the face shown or kept out of frame\n\n## stove (appliance)\n- appears in: scene 1\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n## cat (animal) — **ASK**\n- appears in: scene 1\n- current: **MISSING**\n- decide: species and breed, size, coat / feather colour and pattern, coat length and texture, age (young / adult / old), collar, harness or accessories, behaviour and mood\n\n## kitten (animal) — **ASK**\n- appears in: scene 2\n- current: **MISSING**\n- decide: species and breed, size, coat / feather colour and pattern, coat length and texture, age (young / adult / old), collar, harness or accessories, behaviour and mood\n\n## coffee (food)\n- appears in: scene 2\n- current: **MISSING**\n- decide: type / variety, colour, texture, amount or count, state (raw / cooked / melted...)\n\n## mug (vessel)\n- appears in: scene 2\n- current: **MISSING**\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n"
+   ]
   },
   {
    "data": {
@@ -1334,8 +1328,7 @@
      "not described in visual_bible: honing rod (tool, scene 1), parsley (produce, scene 1), basil (produce, scene 1), tongs (tool, scene 1), board (tool, scene 1), berries (produce, scene 2), banana (produce, scene 2), lemon (produce, scene 2)",
      "cast not approved by the user yet (casting_confirmed is not true)"
     ]
-   ],
-   "markdown": "# Cast questions — Herbs\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## setting (setting)\n- current: x\n- decide: room, surfaces and materials, backdrop, light direction and time of day\n\n## honing rod (tool)\n- appears in: scene 1\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## parsley (produce)\n- appears in: scene 1\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## basil (produce)\n- appears in: scene 1\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## tongs (tool)\n- appears in: scene 1\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## board (tool)\n- appears in: scene 1\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## berries (produce)\n- appears in: scene 2\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## banana (produce)\n- appears in: scene 2\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## lemon (produce)\n- appears in: scene 2\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n"
+   ]
   },
   {
    "data": {
@@ -1556,8 +1549,7 @@
      "not described in visual_bible: honing rod (tool, scene 1), parsley (produce, scene 1), basil (produce, scene 1), tongs (tool, scene 1), board (tool, scene 1), berries (produce, scene 2), banana (produce, scene 2), lemon (produce, scene 2)",
      "cast not approved by the user yet (casting_confirmed is not true)"
     ]
-   ],
-   "markdown": "# Cast questions — Herbs\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## setting (setting)\n- current: x\n- decide: room, surfaces and materials, backdrop, light direction and time of day\n\n## honing rod (tool)\n- appears in: scene 1\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## parsley (produce)\n- appears in: scene 1\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## basil (produce)\n- appears in: scene 1\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## tongs (tool)\n- appears in: scene 1\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## board (tool)\n- appears in: scene 1\n- current: **MISSING**\n- decide: material, colour, size, handle colour / finish\n\n## berries (produce)\n- appears in: scene 2\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## banana (produce)\n- appears in: scene 2\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n## lemon (produce)\n- appears in: scene 2\n- current: **MISSING**\n- decide: variety, colour, ripeness, size, count, state (whole / cut / peeled)\n\n"
+   ]
   },
   {
    "data": {
@@ -1573,8 +1565,7 @@
     [
      "cast not approved by the user yet (casting_confirmed is not true)"
     ]
-   ],
-   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n"
+   ]
   },
   {
    "data": {
@@ -1590,8 +1581,7 @@
     [
      "cast not approved by the user yet (casting_confirmed is not true)"
     ]
-   ],
-   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n"
+   ]
   },
   {
    "data": {
@@ -1642,8 +1632,7 @@
     [
      "cast not approved by the user yet (casting_confirmed is not true)"
     ]
-   ],
-   "markdown": "# Cast questions — \n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## jar (vessel)\n- current: a clear jar with a lid\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## mug (vessel)\n- current: **MISSING**\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n"
+   ]
   },
   {
    "data": {
@@ -1694,8 +1683,7 @@
     [
      "cast not approved by the user yet (casting_confirmed is not true)"
     ]
-   ],
-   "markdown": "# Cast questions — \n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## jar (vessel)\n- current: a clear jar with a lid\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## mug (vessel)\n- current: **MISSING**\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n"
+   ]
   },
   {
    "data": {
@@ -1842,8 +1830,7 @@
     [
      "not described in visual_bible: hand (hands, scene 1, outro), microwave (appliance, scene 2), toaster (appliance, scene 2), blender (appliance, scene 2)"
     ]
-   ],
-   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## jar (vessel)\n- current: clear glass jar\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## mug (vessel)\n- current: black mug\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## hand (hands) — **ASK**\n- appears in: scene 1, outro\n- current: **MISSING**\n- decide: whose hands (age, gender), skin tone, nails (length, polish), rings / watch / jewellery, sleeves (garment and colour)\n\n## microwave (appliance)\n- appears in: scene 2\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n## toaster (appliance)\n- appears in: scene 2\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n## blender (appliance)\n- appears in: scene 2\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n"
+   ]
   },
   {
    "data": {
@@ -1979,8 +1966,7 @@
     [
      "not described in visual_bible: microwave (appliance, scene 2), toaster (appliance, scene 2), blender (appliance, scene 2)"
     ]
-   ],
-   "markdown": "# Cast questions — How to peel a pomegranate\n\nEvery visible thing must have a fixed look the user approved. Answer / correct each\nitem; the manager writes the answers into `visual_bible` and sets\n`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.\n\n## hands (channel default) (hands) — **ASK**\n- current: the hands of one young adult woman, cream sleeves\n- decide: whose hands (age, gender), skin tone, nails (length, polish), rings / watch / jewellery, sleeves (garment and colour)\n\n## jar (vessel)\n- current: clear glass jar\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## mug (vessel)\n- current: black mug\n- decide: material, colour, shape, size, plain / unlabeled, state (empty / full / open / closed)\n\n## microwave (appliance)\n- appears in: scene 2\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n## toaster (appliance)\n- appears in: scene 2\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n## blender (appliance)\n- appears in: scene 2\n- current: **MISSING**\n- decide: colour / finish, style, no visible brand\n\n"
+   ]
   }
  ]
 }
