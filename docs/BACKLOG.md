@@ -1,9 +1,9 @@
 # Backlog
 
-**Next free TF number: TF-00194** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00206** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
-**Resume here (2026-12-29):** M1, M2, M3, M5 (free parts) and M6 are done; M4 was removed (ADR-0013). v0.1.5 (TF-00175–00177: the crash while clips play, and scenarios the accuracy check refused) is published on the user's OK and `main` points at it. v0.1.6 (TF-00178–00185) is published and `main` points at it. v0.1.7 (TF-00186–00189) is published on the user's OK and `main` points at it. v0.1.8 (TF-00190–00191) is published on the user's OK and `main` points at it. v0.1.9 (TF-00192–00193) is a draft; publishing it and moving `main` need the user's OK. Open, needs the user: Google sign-in and a clip download in the Gemini window; live runs of the Codex CLI route (not installed here). Only open feature item: TF-00093 (local video models, user undecided); TF-00074 (live API-key checks) is parked. Known limit: narration stops the worker when the media tools' path is too long for espeak (about 160 characters for `espeak-ng-data`; on a Mac a home folder path of about 40 characters or more).
+**Resume here (2026-12-29):** M1, M2, M3, M5 (free parts) and M6 are done; M4 was removed (ADR-0013). v0.1.5 (TF-00175–00177: the crash while clips play, and scenarios the accuracy check refused) is published on the user's OK and `main` points at it. v0.1.6 (TF-00178–00185) is published and `main` points at it. v0.1.7 (TF-00186–00189) is published on the user's OK and `main` points at it. v0.1.8 (TF-00190–00191) is published on the user's OK and `main` points at it. v0.1.9 (TF-00192–00193) is published on the user's OK and `main` points at it. **Next: the user's list of 2026-12-29 below (TF-00194–00203), in order.** Open, needs the user: Google sign-in and a clip download in the Gemini window; live runs of the Codex CLI route (not installed here). TF-00093 (local video models): user undecided; TF-00074 (live API-key checks) is parked. Known limit: narration stops the worker when the media tools' path is too long for espeak (about 160 characters for `espeak-ng-data`; on a Mac a home folder path of about 40 characters or more).
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
 Steps refer to [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md); product shape and model routes to [ADR-0008](adr/0008-chat-first-studio-and-cli-sessions.md).
@@ -329,6 +329,22 @@ Open questions for the user are listed with the ADR (TF-00052): which cloud mode
 | TF-00191 | `chore`: version 0.1.8 for a draft release. | CI green; the draft's files checked. |
 | TF-00192 | `worker`: the small lines on both thumbnails can be read on a dark picture; the video's sound is 48 kHz and stays under the peak limit. | Tester passes; merged. |
 | TF-00193 | `chore`: version 0.1.9 for a draft release. | CI green; the draft's files checked. |
+
+### The user's list of 2026-12-29 (order agreed with the user)
+| TF | Scope | Acceptance |
+|---|---|---|
+| TF-00194 | `ci`: every GitHub Action is pinned to a commit, because the release job holds the updater's signing key. | CI green with the pinned actions. |
+| TF-00195 | `desktop`: a damaged `scenario.json` is repaired from the previous copy with a button; the video no longer disappears from the library. | Tester passes; merged. |
+| TF-00196 | `core` + `desktop`: writing a scenario that was stopped, failed or cut off by closing the app goes on where it was. | Tester passes; merged. |
+| TF-00197 | `desktop`: the downloads folder of the video window (`gemini-downloads`) is cleaned. | Tester passes; merged. |
+| TF-00198 | `packs` + `providers` + `workers`: the prompt code that exists twice and code nothing calls are removed. | Every prompt stays the same; tester passes; merged. |
+| TF-00199 | `desktop`: tests of the screens, run by `npm run check`. | They run in CI; merged. |
+| TF-00200 | `store` + `desktop`: tokens used per video, split by the steps 1–7 and by the job done (writing, checking, clip drawings, chat, translation). Calls that are not in the ledger yet (ideas, clip drawings, chat, text fixes) are recorded. | Each step shows its tokens; the sum matches the ledger; tester passes; merged. |
+| TF-00201 | `desktop`: the AI in the chat can work on every step of the open video: script, style, cast, voice, clips, video, upload texts. Changes keep asking for permission. | One change per step made from the chat; tester passes; merged. |
+| TF-00202 | `desktop` + `packs`: everything sent to an AI is English, whatever the language of the app or the video. A Translate button in the chat turns the draft into correct English; a message sent without it is translated on sending and the original can be looked at. The small model of Settings translates (Claude Haiku unless changed). Answers come in the app's language. (User's decisions, 2026-12-29.) | Tester passes; merged. |
+| TF-00203 | `desktop` + `store` + `packs`: channels. A channel says what it is for, who watches and how it speaks; videos belong to a channel, the library shows one channel, and every writing prompt is given the channel, so a how-to and a science channel make different videos of one topic. Existing videos move to the first channel; their files stay where they are. (User's decision, 2026-12-29.) | The same topic gives a clearly different script in two channels; tester passes; merged. |
+| TF-00204 | Later: reports of time and tokens per step, video and channel. TF-00200 records what they need. | Not planned yet. |
+| TF-00205 | Later: a channel can have several libraries for different purposes, also pictures or GIFs only, each with its own steps. | Not planned yet. |
 
 See [ARCHITECTURE.md §10](ARCHITECTURE.md): media port + first-run setup wizard (M3), MCP host for third-party servers (M4), Windows parity + signed installers (M5), extras (M6).
 
