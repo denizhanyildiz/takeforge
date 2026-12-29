@@ -10,7 +10,9 @@ import {
   DownloadIcon,
   FilmIcon,
   FolderIcon,
+  FolderInputIcon,
   MoreVerticalIcon,
+  PencilIcon,
   PlayIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -29,16 +31,19 @@ import { ErrorText } from "@/components/ScreenHeader";
 import { ChannelBar } from "@/components/ChannelBar";
 import { Player } from "@/components/Player";
 import {
+  channelSave,
   deleteJob,
   fileUrl,
   IS_MAC,
   jobDeleteInfo,
+  jobLibrary,
   openPrivacySettings,
   revealJob,
   SHOW_IN_FILES,
   type Channel,
   type DeleteInfo,
   type JobSummary,
+  type LibraryName,
   type PipelineSettings,
 } from "@/lib/ipc";
 import { saveVideoCopy } from "@/lib/saveCopy";
@@ -51,7 +56,9 @@ interface Props {
   channels: Channel[];
   /** The open channel, once known. */
   channel: Channel | undefined;
-  onChannel: (id: string) => void;
+  /** The open library of the channel; null = its first one. */
+  library: LibraryName | null;
+  onRenameLibrary: () => void;
   /** A channel was added or changed. */
   onChannelSaved: (channel: Channel) => void;
   hint: string | null;
@@ -74,7 +81,8 @@ export function Library({
   jobs,
   channels,
   channel,
-  onChannel,
+  library,
+  onRenameLibrary,
   onChannelSaved,
   hint,
   denied,
@@ -91,6 +99,7 @@ export function Library({
   const [playing, setPlaying] = useState<JobSummary | null>(null);
   const [deleting, setDeleting] = useState<JobSummary | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
@@ -113,6 +122,12 @@ export function Library({
     });
   }, [jobs, filter, query]);
 
+  /** The other libraries of the channel, where a video can go. */
+  const moveTo: { id: string | null; name: string }[] = [
+    ...(library ? [{ id: null, name: "Videos" }] : []),
+    ...(channel?.libraries ?? []).filter((l) => l.id !== library?.id),
+  ];
+
   const open = (job: JobSummary) => (job.video ? setPlaying(job) : onOpenJob(job));
 
   return (
@@ -120,12 +135,22 @@ export function Library({
       <section className="mx-auto flex max-w-6xl flex-col gap-5">
         <header className="flex flex-wrap items-end gap-4">
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-semibold tracking-tight">Library</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{!channel ? "Library" : library ? library.name : "Videos"}</h1>
             <p className="text-muted-foreground">
-              Every Short of this channel, newest first. Finished ones play here; the rest open where you left off.
+              Every Short of this library, newest first. Finished ones play here; the rest open where you left off.
             </p>
           </div>
           <div className="flex gap-2">
+            {library && (
+              <>
+                <Button size="icon" variant="ghost" aria-label="Rename library" onClick={onRenameLibrary}>
+                  <PencilIcon />
+                </Button>
+                <Button size="icon" variant="ghost" aria-label="Delete library" onClick={() => setRemoving(true)}>
+                  <Trash2Icon />
+                </Button>
+              </>
+            )}
             <Button variant="outline" onClick={onRefresh} loading={loading}>
               <RefreshCwIcon />
               Refresh
@@ -138,7 +163,7 @@ export function Library({
         </header>
 
         {channel && (
-          <ChannelBar channels={channels} channel={channel} onPick={onChannel} onSaved={onChannelSaved} onDeleted={onRefresh} />
+          <ChannelBar channels={channels} channel={channel} onSaved={onChannelSaved} onDeleted={onRefresh} />
         )}
 
         {notice && <ErrorText>{notice}</ErrorText>}
@@ -201,6 +226,8 @@ export function Library({
                   <li key={job.id} className="[content-visibility:auto] [contain-intrinsic-size:auto_22rem]">
                     <JobCard
                       job={job}
+                      libraries={moveTo}
+                      onMove={(to) => jobLibrary(job.path, to).then(onRefresh, (e) => setNotice(String(e)))}
                       onOpen={() => open(job)}
                       onStages={() => onOpenJob(job)}
                       onError={setNotice}
@@ -214,6 +241,29 @@ export function Library({
         )}
       </section>
       <Player job={playing} onClose={() => setPlaying(null)} />
+      {channel && library && (
+        <AlertDialog open={removing} onOpenChange={setRemoving}>
+          <AlertDialog.Content tone="warning">
+            <AlertDialog.Title>Delete this library?</AlertDialog.Title>
+            <AlertDialog.Description>
+              Only the library “{library.name}” goes. Its videos move to the channel's first library, Videos.
+            </AlertDialog.Description>
+            <AlertDialog.Footer>
+              <AlertDialog.Cancel />
+              <AlertDialog.Action
+                onClick={() =>
+                  channelSave({ ...channel, libraries: channel.libraries.filter((l) => l.id !== library.id) }).then(
+                    onChannelSaved,
+                    (e) => setNotice(String(e)),
+                  )
+                }
+              >
+                Delete library
+              </AlertDialog.Action>
+            </AlertDialog.Footer>
+          </AlertDialog.Content>
+        </AlertDialog>
+      )}
       <DeleteDialog
         job={deleting}
         onClose={() => setDeleting(null)}
@@ -302,12 +352,16 @@ function formatSize(bytes: number): string {
 /** A card: the open button plus a "…" menu laid over its corner (a button cannot hold a button). */
 function JobCard({
   job,
+  libraries,
+  onMove,
   onOpen,
   onStages,
   onError,
   onDelete,
 }: {
   job: JobSummary;
+  libraries: { id: string | null; name: string }[];
+  onMove: (library: string | null) => void;
   onOpen: () => void;
   /** Open its stages, also when it is finished (the card itself plays it then). */
   onStages: () => void;
@@ -345,6 +399,12 @@ function JobCard({
             <FolderIcon />
             {SHOW_IN_FILES}
           </Menu.Item>
+          {libraries.map((l) => (
+            <Menu.Item key={l.id} onClick={() => onMove(l.id)}>
+              <FolderInputIcon />
+              Move to {l.name}
+            </Menu.Item>
+          ))}
           <Menu.Separator />
           <Menu.Item onClick={onDelete}>
             <Trash2Icon />

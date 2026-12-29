@@ -25,6 +25,7 @@ const fresh = (purpose = ""): Channel => ({
   audience: "",
   style: "",
   language: appLanguage(),
+  libraries: [],
 });
 
 /** The fields and saving them; the button that submits is the caller's (`form={id}`). */

@@ -2,7 +2,7 @@
 //! script and its checks are asked for in the words of that channel.
 //!
 //! **Owns:** `channels.json` in the engine folder (next to the videos, so both move together) and
-//! `channel.json` in a video's folder, which names its channel.
+//! `channel.json` in a video's folder, which names its channel and its library in it (TF-00205).
 //! **Never:** moves or changes a video: one without a `channel.json` (made before there were
 //! channels) belongs to the first channel. The looks and voices are other settings.
 //! **Invariants:** a `channels.json` that cannot be read is an error, never "no channels yet"; a
@@ -16,13 +16,23 @@ use serde_json::{json, Value};
 use takeforge_packs::pack::Channel as Brief;
 use tauri::{AppHandle, State};
 
-use crate::{commands, english, AppState};
+use crate::{commands, english, jobs, AppState};
 
 const FILE: &str = "channels.json";
-/// In a video's folder: `{ "id": ... }`.
+/// In a video's folder: `{ "id": ..., "library": ... }`.
 const OF_JOB: &str = "channel.json";
 const NAME_MAX: usize = 60;
 const TEXT_MAX: usize = 500;
+
+/// A library of a channel besides its first, which has no entry and holds every video that names no
+/// library, or one that is gone. So taking a library away never loses a video.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Library {
+    /// Empty for a new one.
+    #[serde(default)]
+    id: String,
+    name: String,
+}
 
 /// One channel, in the user's words.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -36,6 +46,8 @@ pub struct Channel {
     pub style: String,
     /// Language id of the pack a new video gets.
     pub language: String,
+    #[serde(default)]
+    libraries: Vec<Library>,
     /// Purpose, audience and style in English, once translated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     english: Option<[String; 3]>,
@@ -74,6 +86,14 @@ impl Channel {
         if self.name.is_empty() || self.purpose.is_empty() {
             return Err("Give the channel a name and say what it is for.".into());
         }
+        for library in &mut self.libraries {
+            library.name = library.name.trim().to_owned();
+            if library.name.is_empty() || library.name.chars().count() > NAME_MAX {
+                return Err(format!(
+                    "Give the library a name of up to {NAME_MAX} characters."
+                ));
+            }
+        }
         if self.name.chars().count() > NAME_MAX
             || self.texts().iter().any(|t| t.chars().count() > TEXT_MAX)
         {
@@ -105,11 +125,20 @@ fn save(root: &Path, channels: &[Channel]) -> Result<(), String> {
         .map_err(failed)
 }
 
-/// The channel id written in the folder of a video, if any.
-pub(crate) fn written_id(job: &Path) -> Option<String> {
+fn written(job: &Path, key: &str) -> Option<String> {
     let text = std::fs::read_to_string(job.join(OF_JOB)).ok()?;
     let value: Value = serde_json::from_str(&text).ok()?;
-    Some(value["id"].as_str()?.to_owned())
+    Some(value[key].as_str()?.to_owned())
+}
+
+/// The channel id written in the folder of a video, if any.
+pub(crate) fn written_id(job: &Path) -> Option<String> {
+    written(job, "id")
+}
+
+/// The id of the library a video is in; `None` = the first of its channel.
+pub(crate) fn library_of(job: &Path) -> Option<String> {
+    written(job, "library")
 }
 
 /// Note which channel the new video in `job` is for.
@@ -201,11 +230,21 @@ pub async fn channel_save(
 ) -> Result<Channel, String> {
     let root = commands::pipeline_root(&state).await?;
     let mut channel = channel.checked()?;
-    // Without a model now the first use translates it (`brief`).
-    channel.english = in_english(&app, &channel).await.ok();
+    let now = chrono::Local::now().timestamp_millis();
+    for (i, library) in channel.libraries.iter_mut().enumerate() {
+        if library.id.is_empty() {
+            library.id = format!("l{now}-{i}");
+        }
+    }
+    let before = load(&root)?.into_iter().find(|c| c.id == channel.id);
+    channel.english = match before.filter(|b| b.texts() == channel.texts()) {
+        Some(same) => same.english,
+        // Without a model now the first use translates it (`brief`).
+        None => in_english(&app, &channel).await.ok(),
+    };
     let mut all = load(&root)?;
     if channel.id.is_empty() {
-        channel.id = format!("c{}", chrono::Local::now().timestamp_millis());
+        channel.id = format!("c{now}");
         all.push(channel.clone());
     } else {
         let slot = all.iter_mut().find(|c| c.id == channel.id);
@@ -213,6 +252,29 @@ pub async fn channel_save(
     }
     save(&root, &all)?;
     Ok(channel)
+}
+
+/// Put a video into another library of its channel; `None` = the first one.
+#[tauri::command]
+pub async fn job_library(
+    state: State<'_, AppState>,
+    job: PathBuf,
+    library: Option<String>,
+) -> Result<(), String> {
+    let root = commands::pipeline_root(&state).await?;
+    let job = jobs::job_dir(&root, &job)?;
+    move_to(&root, &job, library.as_deref())
+}
+
+fn move_to(root: &Path, job: &Path, library: Option<&str>) -> Result<(), String> {
+    let channels = load(root)?;
+    let channel =
+        pick(&channels, written_id(job).as_deref()).ok_or("Describe your channel first.")?;
+    if library.is_some_and(|id| channel.libraries.iter().all(|l| l.id != id)) {
+        return Err("This library does not exist any more.".into());
+    }
+    let text = json!({ "id": channel.id, "library": library }).to_string();
+    std::fs::write(job.join(OF_JOB), text).map_err(|e| format!("Could not save the choice: {e}"))
 }
 
 /// Take a channel without videos away.
@@ -243,7 +305,7 @@ fn delete(root: &Path, id: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{brief_of, delete, join, load, save, Channel, FILE};
+    use super::{brief_of, delete, join, library_of, load, move_to, save, Channel, Library, FILE};
 
     fn channel(id: &str, purpose: &str) -> Channel {
         Channel {
@@ -253,6 +315,7 @@ mod tests {
             audience: String::new(),
             style: String::new(),
             language: "en".into(),
+            libraries: vec![],
             english: None,
         }
     }
@@ -272,6 +335,10 @@ mod tests {
         assert!(brief_of(&old).is_none());
 
         let mut science = channel("b", "bilim");
+        science.libraries = vec![Library {
+            id: "l1".into(),
+            name: "Physics".into(),
+        }];
         science.english = Some(["science".into(), String::new(), String::new()]);
         save(
             &root,
@@ -281,6 +348,17 @@ mod tests {
         join(&new, "b").expect("join");
         assert_eq!(brief_of(&old).expect("brief").purpose, "cooking");
         assert_eq!(brief_of(&new).expect("brief").purpose, "science");
+
+        assert_eq!(library_of(&new), None);
+        assert!(move_to(&root, &new, Some("l1")).is_ok());
+        assert_eq!(library_of(&new).as_deref(), Some("l1"));
+        assert_eq!(brief_of(&new).expect("brief").purpose, "science");
+        assert!(
+            move_to(&root, &old, Some("l1")).is_err(),
+            "another channel's"
+        );
+        assert!(move_to(&root, &new, None).is_ok());
+        assert_eq!(library_of(&new), None);
 
         assert!(delete(&root, "a").is_err(), "it has the old video");
         assert!(delete(&root, "b").is_err());

@@ -144,6 +144,7 @@ fn main() {
             channels::channels,
             channels::channel_save,
             channels::channel_delete,
+            channels::job_library,
             commands::check_topic,
             commands::create_job,
             looks::looks,

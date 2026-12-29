@@ -190,6 +190,15 @@ export interface JobSummary {
   published: boolean;
   /** Id of its channel; null = the first one. */
   channel: string | null;
+  /** Id of its library in the channel; null = the first one. */
+  library: string | null;
+}
+
+/** A library of a channel besides its first, which has no entry. */
+export interface LibraryName {
+  /** Empty for a new one. */
+  id: string;
+  name: string;
 }
 
 /** What videos are made for. Mirrors `Channel` in `src-tauri/src/channels.rs`. */
@@ -202,15 +211,18 @@ export interface Channel {
   style: string;
   /** Language id a new video gets. */
   language: string;
+  libraries: LibraryName[];
 }
 /** Every channel, the first one first; empty before the first is described. */
 export const getChannels = async () => {
   const channels = await invoke<Channel[]>("channels");
-  keepText(...channels.map((c) => c.name));
+  keepText(...channels.flatMap((c) => [c.name, ...c.libraries.map((l) => l.name)]));
   return channels;
 };
 /** Add a channel (empty id) or change one; gives it back as saved. */
 export const channelSave = (channel: Channel) => invoke<Channel>("channel_save", { channel });
+/** Put a video into another library of its channel; null = the first one. */
+export const jobLibrary = (job: string, library: string | null) => invoke<void>("job_library", { job, library });
 /** Refused for a channel with videos and for the last one. */
 export const channelDelete = (id: string) => invoke<void>("channel_delete", { id });
 

@@ -21,6 +21,11 @@ a different video on a channel that explains science than on one that teaches co
   in New video (where another channel can be chosen) and on the Topic step of a video.
 - Voice, hands, place and the models stay settings of the app, the same for every channel.
 
+- A channel can have several libraries (TF-00205). The first always exists and is shown as "Videos";
+  the others are listed in `channels.json` and a video names its own in `channel.json`. A video that
+  names none, or one that was deleted, is in the first, so deleting a library never loses a video.
+  The menu on the left shows every channel with its libraries.
+
 ## Consequences
 - A changed channel changes the prompts, so cached answers are not reused.
 - Purpose, audience and style are translated once and kept in `channels.json` (ADR-0016).

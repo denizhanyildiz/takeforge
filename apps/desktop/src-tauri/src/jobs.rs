@@ -70,6 +70,8 @@ pub struct JobSummary {
     pub published: bool,
     /// Id of its channel; `None` = the first one (`channels.rs`).
     pub channel: Option<String>,
+    /// Id of its library in the channel; `None` = the first one.
+    pub library: Option<String>,
 }
 
 /// Cover pictures the legacy pipeline may write, in order of preference.
@@ -158,6 +160,7 @@ pub fn summarize(dir: &Path, clip_dir: &str) -> Option<JobSummary> {
             video: None,
             published: false,
             channel: crate::channels::written_id(dir),
+            library: crate::channels::library_of(dir),
         });
     };
     let scenes = scenario
@@ -219,6 +222,7 @@ pub fn summarize(dir: &Path, clip_dir: &str) -> Option<JobSummary> {
         clips_total,
         thumbnail,
         channel: crate::channels::written_id(dir),
+        library: crate::channels::library_of(dir),
         published: video.is_some() && dir.join("published.json").is_file(),
         video,
     })
