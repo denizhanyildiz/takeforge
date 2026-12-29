@@ -4,9 +4,9 @@
  * behind Details for when detection is wrong (ADR-0006: never a terminal, never a path on first
  * run). The health check runs when the page opens or on request — never on a timer.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { AlertTriangleIcon, CheckIcon, RefreshCwIcon } from "lucide-react";
+import { AlertTriangleIcon, CheckIcon, RefreshCwIcon, SearchIcon } from "lucide-react";
 import { AlertDialog } from "@/components/panelui/alert-dialog";
 import { Button } from "@/components/panelui/button";
 import { Frame } from "@/components/panelui/frame";
@@ -297,6 +297,49 @@ const PAGES: { id: Page; label: string }[] = [
   { id: "updates", label: "Updates" },
 ];
 
+/** For comparing: small letters without accents, so "gorunus" finds "Görünüş". */
+const plain = (text: string) =>
+  text.toLocaleLowerCase(appLanguage()).normalize("NFD").replace(/\p{M}/gu, "").replaceAll("ı", "i");
+
+/**
+ * Leaves only the settings that have every word of `query` on screen. It reads the drawn text, so it
+ * searches in the app's language and knows every setting without a list to keep up to date. Pages
+ * fill in while they load, so it looks again on each change. Returns whether nothing matches.
+ */
+function useFilter(query: string) {
+  const box = useRef<HTMLElement>(null);
+  const [none, setNone] = useState(false);
+  const words = plain(query).split(/\s+/).filter(Boolean).join(" ");
+  useLayoutEffect(() => {
+    const root = box.current;
+    if (!root || !words) return setNone(false);
+    const has = (text: string | null) => words.split(" ").every((w) => plain(text ?? "").includes(w));
+    const apply = () => {
+      let any = false;
+      for (const page of root.querySelectorAll<HTMLElement>("[data-page]")) {
+        const whole = has(page.dataset.page ?? "");
+        let shown = false;
+        for (const frame of page.querySelectorAll<HTMLElement>("[data-slot=frame]")) {
+          const match = whole || has(frame.textContent);
+          frame.hidden = !match;
+          shown ||= match;
+        }
+        page.hidden = !shown;
+        any ||= shown;
+      }
+      setNone(!any);
+    };
+    apply();
+    const watch = new MutationObserver(apply);
+    watch.observe(root, { childList: true, subtree: true, characterData: true });
+    return () => {
+      watch.disconnect();
+      root.querySelectorAll<HTMLElement>("[data-page], [data-slot=frame]").forEach((el) => (el.hidden = false));
+    };
+  }, [words]);
+  return { box, none, searching: words !== "" };
+}
+
 export function Settings({ start = "engine", onPathsChanged }: Props) {
   const [page, setPage] = useState<Page>(start);
   const [paths, setPaths] = useState<Paths | null>(null);
@@ -304,6 +347,8 @@ export function Settings({ start = "engine", onPathsChanged }: Props) {
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [details, setDetails] = useState(false);
+  const [query, setQuery] = useState("");
+  const { box, none, searching } = useFilter(query);
 
   const runHealth = useCallback(async () => {
     setChecking(true);
@@ -408,56 +453,15 @@ export function Settings({ start = "engine", onPathsChanged }: Props) {
     };
   }
 
-  return (
-    <div className="flex min-h-0 flex-1">
-      <nav aria-label="Settings" className="flex w-52 shrink-0 flex-col gap-1 border-r px-3 py-6">
-        <p className="mb-3 px-2 text-sm font-semibold">Settings</p>
-        {PAGES.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            aria-current={page === p.id ? "page" : undefined}
-            onClick={() => setPage(p.id)}
-            className={`rounded-lg px-2 py-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              page === p.id ? "bg-accent font-semibold text-accent-foreground" : "text-muted-foreground hover:bg-accent/60"
-            }`}
-          >
-            {p.label}
-          </button>
-        ))}
-        <AppLanguage />
-      </nav>
-      <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
-      <section className="mx-auto flex max-w-3xl flex-col gap-5">
-        {page === "style" && (
-          <>
-            <h1 className="text-2xl font-semibold tracking-tight">Look & sound</h1>
-            <Style />
-          </>
-        )}
-        {page === "roles" && <Models onOpenKeys={() => setPage("keys")} />}
-        {page === "models" && <ConnectedModels onOpenKeys={() => setPage("keys")} />}
-        {page === "keys" && (
-          <>
-            <h1 className="text-2xl font-semibold tracking-tight">API keys</h1>
-            <ApiKeys />
-          </>
-        )}
-        {page === "templates" && (
-          <>
-            <h1 className="text-2xl font-semibold tracking-tight">Prompt templates</h1>
-            <WritingHelper />
-            <Templates />
-          </>
-        )}
-        {page === "updates" && (
-          <>
-            <h1 className="text-2xl font-semibold tracking-tight">Updates</h1>
-            <Updates />
-          </>
-        )}
-        {page === "engine" && (
-        <>
+  /** Go to a page, leaving the search. */
+  const show = (id: Page) => {
+    setQuery("");
+    setPage(id);
+  };
+
+  const contents: Record<Page, () => React.ReactNode> = {
+    engine: () => (
+      <>
         <h1 className="text-2xl font-semibold tracking-tight">Video engine</h1>
         <Frame>
           <Frame.Header>
@@ -477,9 +481,11 @@ export function Settings({ start = "engine", onPathsChanged }: Props) {
                 <Frame.Description>{status.text}</Frame.Description>
               </Frame.Content>
               <Frame.Actions>
-                <Button size="sm" variant="ghost" onClick={() => setDetails((d) => !d)} aria-expanded={details}>
-                  {details ? "Hide details" : "Details"}
-                </Button>
+                {!searching && (
+                  <Button size="sm" variant="ghost" onClick={() => setDetails((d) => !d)} aria-expanded={details}>
+                    {details ? "Hide details" : "Details"}
+                  </Button>
+                )}
               </Frame.Actions>
             </Frame.Row>
             {error && (
@@ -497,7 +503,7 @@ export function Settings({ start = "engine", onPathsChanged }: Props) {
                 </Frame.Content>
               </Frame.Row>
             ))}
-            {details && (
+            {(details || searching) && (
               <>
                 <Frame.Row>
                   <Frame.Content>
@@ -542,8 +548,77 @@ export function Settings({ start = "engine", onPathsChanged }: Props) {
             await runHealth();
           }}
         />
-        </>
-        )}
+      </>
+    ),
+    style: () => (
+      <>
+        <h1 className="text-2xl font-semibold tracking-tight">Look & sound</h1>
+        <Style />
+      </>
+    ),
+    roles: () => <Models onOpenKeys={() => show("keys")} />,
+    models: () => <ConnectedModels onOpenKeys={() => show("keys")} />,
+    keys: () => (
+      <>
+        <h1 className="text-2xl font-semibold tracking-tight">API keys</h1>
+        <ApiKeys />
+      </>
+    ),
+    templates: () => (
+      <>
+        <h1 className="text-2xl font-semibold tracking-tight">Prompt templates</h1>
+        <WritingHelper />
+        <Templates />
+      </>
+    ),
+    updates: () => (
+      <>
+        <h1 className="text-2xl font-semibold tracking-tight">Updates</h1>
+        <Updates />
+      </>
+    ),
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1">
+      <nav aria-label="Settings" className="flex w-52 shrink-0 flex-col gap-1 border-r px-3 py-6">
+        <p className="mb-3 px-2 text-sm font-semibold">Settings</p>
+        <Input.Group className="mb-2">
+          <Input.Addon>
+            <SearchIcon />
+          </Input.Addon>
+          <Input
+            type="search"
+            placeholder="Search settings"
+            aria-label="Search settings"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </Input.Group>
+        {PAGES.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            aria-current={!searching && page === p.id ? "page" : undefined}
+            onClick={() => show(p.id)}
+            className={`rounded-lg px-2 py-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              !searching && page === p.id ? "bg-accent font-semibold text-accent-foreground" : "text-muted-foreground hover:bg-accent/60"
+            }`}
+          >
+            {p.label}
+          </button>
+        ))}
+        <AppLanguage />
+      </nav>
+      <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
+      <section ref={box} className="mx-auto flex max-w-3xl flex-col gap-5">
+        {none && <p role="status" className="text-muted-foreground">No setting matches.</p>}
+        {PAGES.filter((p) => searching || page === p.id).map((p) => (
+          // Used while searching: its page stays open, with what was changed there, when the search is cleared.
+          <div key={p.id} data-page={t(p.label)} className="flex flex-col gap-5" onFocusCapture={() => setPage(p.id)}>
+            {contents[p.id]()}
+          </div>
+        ))}
       </section>
       </div>
     </div>
