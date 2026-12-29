@@ -300,3 +300,5 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-29 | TF-00192 | back in review | #217 | The separate tester passed 014182b and noted that a line's outline could cut the tail of Ş or Ç in the line above. Every outline is drawn before the letters now.
 - 2026-12-29 | TF-00192 | tested: pass, merged | #217 at 30bb143 | The separate tester passed both rounds; every GitHub check green, also the Windows media check.
 - 2026-12-29 | TF-00193 | in review | (this PR) | Version 0.1.9 for a draft release the user asked for. Publishing waits for the user's explicit OK.
+- 2026-12-29 | TF-00193 | released | v0.1.9 at 7f7fe77 | Published on the user's OK; `main` moved to the tag.
+- 2026-12-29 | TF-00194 | in review | (this PR) | All GitHub Actions pinned to commits (the release job holds the updater's signing key); dependabot still proposes updates. The user's new list is in BACKLOG (TF-00195–00205).
