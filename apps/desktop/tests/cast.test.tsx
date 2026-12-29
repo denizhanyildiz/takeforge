@@ -63,3 +63,38 @@ test("words nothing can translate are saved only when the user says so", async (
   await waitFor(() => expect(onApproved).toHaveBeenCalled());
   expect(called(calls, "save_cast")[0]!.answers).toEqual({ egg: "a brown egg", woman: "uzun boylu" });
 });
+
+test("a look translated before the cast's words arrive keeps the user's words and is translated once", async () => {
+  let arrive: (words: Record<string, string>) => void = () => {};
+  const { calls, onApproved } = open({
+    cast_words: () => new Promise<Record<string, string>>((done) => (arrive = done)),
+  });
+  const egg = await box("egg");
+  fireEvent.change(egg, { target: { value: "beyaz" } });
+  fireEvent.change(await box("woman"), { target: { value: "" } });
+  fireEvent.click(screen.getAllByRole("button", { name: "Translate" })[0]!);
+  await waitFor(() => expect(egg.value).toBe("EN beyaz"));
+  arrive({ egg: "yumurta", woman: "kadın", "a brown egg": "kahverengi bir yumurta" });
+  await box("yumurta");
+  fireEvent.click(screen.getByRole("button", { name: "Show mine" }));
+  await waitFor(() => expect(egg.value).toBe("beyaz"));
+  fireEvent.change(await box("kadın"), { target: { value: "uzun" } });
+  fireEvent.click(screen.getByRole("button", { name: "Approve cast" }));
+  await waitFor(() => expect(onApproved).toHaveBeenCalled());
+  expect(called(calls, "save_cast")[0]!.answers).toEqual({ egg: "EN beyaz", woman: "EN uzun" });
+  expect(called(calls, "cast_look")).toHaveLength(2);
+});
+
+test("a look put back as it was keeps its own English", async () => {
+  const { calls, onApproved } = open();
+  const egg = await box("yumurta");
+  const text = egg.value;
+  fireEvent.change(egg, { target: { value: "beyaz" } });
+  fireEvent.click(screen.getAllByRole("button", { name: "Translate" })[0]!);
+  await waitFor(() => expect(egg.value).toBe("EN beyaz"));
+  fireEvent.change(egg, { target: { value: text } });
+  fireEvent.change(await box("kadın"), { target: { value: "uzun" } });
+  fireEvent.click(screen.getByRole("button", { name: "Approve cast" }));
+  await waitFor(() => expect(onApproved).toHaveBeenCalled());
+  expect((called(calls, "save_cast")[0]!.answers as Record<string, string>).egg).toBe("a brown egg");
+});

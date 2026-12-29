@@ -65,6 +65,9 @@ interface Props {
   /** The system refused access to the videos folder: the hint links to the privacy settings. */
   denied: boolean;
   error: string | null;
+  /** Why the channels cannot be read; the videos are listed all the same. */
+  channelError: string | null;
+  onResetChannels: () => void;
   loading: boolean;
   onRefresh: () => Promise<void>;
   onNewVideo: () => void;
@@ -87,6 +90,8 @@ export function Library({
   hint,
   denied,
   error,
+  channelError,
+  onResetChannels,
   loading,
   onRefresh,
   onNewVideo,
@@ -166,6 +171,14 @@ export function Library({
           <ChannelBar channels={channels} channel={channel} onSaved={onChannelSaved} onDeleted={onRefresh} />
         )}
 
+        {channelError && (
+          <div className="flex flex-col items-start gap-2">
+            <ErrorText>{channelError}</ErrorText>
+            <Button size="sm" variant="outline" onClick={onResetChannels}>
+              Describe the channels again
+            </Button>
+          </div>
+        )}
         {notice && <ErrorText>{notice}</ErrorText>}
         {paths && !denied && (!paths.shortsRoot || !paths.python) && (
           <Setup paths={paths} onChanged={onRefresh} onOpenSettings={onOpenSettings} />

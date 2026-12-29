@@ -89,6 +89,26 @@ impl Store {
     /// The newest run of `job` when it can go on: it did not end, and `step` is stored. Run ids are
     /// `<job>-<unix seconds>`; an older run is never offered once a newer one ended.
     pub async fn run_to_resume(&self, job: &str, step: &str) -> Result<Option<String>, StoreError> {
+        let newest = self.runs_of(job, step).await?.into_iter().next();
+        Ok(newest.and_then(|(id, status, stored)| {
+            (stored && matches!(status.as_str(), "running" | "failed")).then_some(id)
+        }))
+    }
+
+    /// Whether the newest run of `job` that got as far as `step` ended without an answer, so its
+    /// replies are still kept and a new run would be given them.
+    pub async fn left_replies(&self, job: &str, step: &str) -> Result<bool, StoreError> {
+        let mut runs = self.runs_of(job, step).await?.into_iter();
+        let last = runs.find(|(_, _, stored)| *stored);
+        Ok(last.is_some_and(|(_, status, _)| !matches!(status.as_str(), "done" | "rejected")))
+    }
+
+    /// The runs of `job`, newest first: id, status, and whether `step` is stored.
+    async fn runs_of(
+        &self,
+        job: &str,
+        step: &str,
+    ) -> Result<Vec<(String, String, bool)>, StoreError> {
         let (prefix, step) = (format!("{job}-"), step.to_owned());
         self.run(move |c| {
             let mut stmt = c.prepare(
@@ -98,6 +118,7 @@ impl Store {
                  ORDER BY started_at DESC, rowid DESC",
             )?;
             let mut rows = stmt.query(params![prefix, step])?;
+            let mut out = Vec::new();
             while let Some(r) = rows.next()? {
                 let id: String = r.get(0)?;
                 // `<job>-2` is another video, not a run of this one.
@@ -105,11 +126,9 @@ impl Store {
                 if stamp.is_empty() || !stamp.bytes().all(|b| b.is_ascii_digit()) {
                     continue;
                 }
-                let (status, stored): (String, bool) = (r.get(1)?, r.get(2)?);
-                let open = matches!(status.as_str(), "running" | "failed");
-                return Ok((open && stored).then_some(id));
+                out.push((id, r.get(1)?, r.get(2)?));
             }
-            Ok(None)
+            Ok(out)
         })
         .await
     }

@@ -29,6 +29,7 @@ import {
 import {
   appInfo,
   getChannels,
+  resetChannels,
   getPipelineSettings,
   jobLibrary,
   listJobs,
@@ -87,6 +88,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   /** null until they are read, or when they cannot be. */
   const [channels, setChannels] = useState<Channel[] | null>(null);
+  const [channelError, setChannelError] = useState<string | null>(null);
   const [openId, setOpenId] = useState(openChannelId);
   const [libraryId, setLibraryId] = useState(openLibraryId);
   /** The channel being made, and the library being named, in their dialogs. */
@@ -107,7 +109,16 @@ export default function App() {
       setHint(list.hint);
       setDenied(list.denied);
       // Without a folder, or without access to it, the list says so itself.
-      setChannels(list.hint ? null : await getChannels());
+      setChannelError(null);
+      setChannels(
+        list.hint
+          ? null
+          : await getChannels().catch((e) => {
+              // The videos are still there without them.
+              setChannelError(String(e));
+              return null;
+            }),
+      );
     } catch (e) {
       setJobs([]);
       setError(String(e));
@@ -222,6 +233,8 @@ export default function App() {
         hint={hint}
         denied={denied}
         error={error}
+        channelError={channelError}
+        onResetChannels={() => resetChannels().then(loadJobs, (e) => setChannelError(String(e)))}
         loading={loading}
         onRefresh={loadJobs}
         onNewVideo={() => setView({ kind: "studio", screen: "topic", job: null })}

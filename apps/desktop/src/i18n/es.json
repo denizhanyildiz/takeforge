@@ -1145,7 +1145,6 @@
  "Your writer model (Settings → Models) suggests topics that fit this channel and that it does not have yet.": "Tu modelo redactor (Ajustes → Modelos) sugiere temas que encajan en este canal y que aún no tiene.",
  "Give the channel a name and say what it is for.": "Pon un nombre al canal y di para qué es.",
  "Keep the name under {} characters and each text under {}.": "El nombre no puede pasar de {} caracteres ni cada texto de {}.",
- "Your channels cannot be read ({} in the engine folder is damaged; without that file you can describe them again): {}": "No se pueden leer tus canales ({} en la carpeta del motor está dañado; sin ese archivo puedes describirlos de nuevo): {}",
  "Your channels cannot be read: {}": "No se pueden leer tus canales: {}",
  "Could not save the channel: {}": "No se pudo guardar el canal: {}",
  "Describe your channel first.": "Describe primero tu canal.",
@@ -1229,5 +1228,10 @@
  "No setting matches.": "Ningún ajuste coincide.",
  "Search settings": "Buscar en los ajustes",
  "The last write did not finish. Continue writing uses the steps already done, unless the topic or a model has changed.": "La última escritura no terminó. Si continúas, se usan los pasos ya hechos, salvo que hayan cambiado el tema o un modelo.",
- "There are too many damaged copies in this video's folder.": "Hay demasiadas copias dañadas en la carpeta de este vídeo."
+ "Your channels cannot be read, their file is damaged: {}": "No se pueden leer tus canales, su archivo está dañado: {}",
+ "Describe the channels again": "Describir los canales de nuevo",
+ "Your channels are not damaged. Press Refresh.": "Tus canales no están dañados. Pulsa Actualizar.",
+ "Could not put the damaged file aside: {}": "No se pudo apartar el archivo dañado: {}",
+ "There are too many damaged copies in this folder.": "Hay demasiadas copias dañadas en esta carpeta.",
+ "The look was saved, but not the language: {}": "Se guardó el estilo, pero no el idioma: {}"
 }

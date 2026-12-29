@@ -120,7 +120,7 @@ pub fn list_jobs(shorts_root: &Path) -> Option<Vec<JobSummary>> {
 }
 
 /// Whether `dir` holds a video: its scenario, or at least the copy kept of an earlier one.
-fn is_video_folder(dir: &Path) -> bool {
+pub(crate) fn is_video_folder(dir: &Path) -> bool {
     dir.join("scenario.json").is_file() || dir.join(PREVIOUS).is_file()
 }
 
@@ -573,8 +573,15 @@ fn findings(pack: &takeforge_packs::Pack, scenario: &Value) -> (Value, Value) {
 
 /// The scenario before the last change, kept next to `scenario.json`.
 const PREVIOUS: &str = "scenario.prev.json";
-/// Where [`repair_scenario`] keeps the damaged file.
-const DAMAGED: &str = "scenario.damaged.json";
+
+/// Where a damaged `<name>.json` of `dir` is kept: `<name>.damaged.json`, or the next free number.
+pub(crate) fn free_copy(dir: &Path, name: &str) -> Result<PathBuf, String> {
+    let more = (2..100).map(|n| dir.join(format!("{name}.damaged-{n}.json")));
+    std::iter::once(dir.join(format!("{name}.damaged.json")))
+        .chain(more)
+        .find(|f| !f.exists())
+        .ok_or_else(|| "There are too many damaged copies in this folder.".into())
+}
 
 /// Replace the job's `scenario.json` atomically, keeping the old file as `scenario.prev.json`.
 fn write_scenario(job: &Path, scenario: &Value) -> Result<(), String> {
@@ -614,12 +621,8 @@ pub fn repair_scenario(shorts_root: &Path, job: &Path) -> Result<bool, String> {
     let previous = read_object(&job.join(PREVIOUS)).map_err(unread)?;
     if file.exists() {
         // An earlier damaged file stays too: one of them may be all that is left of the text.
-        let free = (2..100).map(|n| job.join(format!("scenario.damaged-{n}.json")));
-        let kept = std::iter::once(job.join(DAMAGED))
-            .chain(free)
-            .find(|f| !f.exists())
-            .ok_or("There are too many damaged copies in this video's folder.")?;
-        std::fs::copy(&file, kept).map_err(|e| format!("Could not keep the damaged file: {e}"))?;
+        std::fs::copy(&file, free_copy(&job, "scenario")?)
+            .map_err(|e| format!("Could not keep the damaged file: {e}"))?;
     }
     let found = previous.is_some();
     let scenario = previous.unwrap_or_else(|| template(&topic_from_folder(&job)));
@@ -1176,7 +1179,7 @@ mod tests {
         assert_eq!(repair_scenario(&root, &d), Ok(true));
         assert_eq!(step(&d), Step::Narration);
         assert_eq!(
-            std::fs::read_to_string(d.join(DAMAGED)).expect("kept"),
+            std::fs::read_to_string(d.join("scenario.damaged.json")).expect("kept"),
             &APPROVED[..60]
         );
         let _ = std::fs::remove_dir_all(root);
@@ -1214,7 +1217,7 @@ mod tests {
             assert_eq!(step(&d), Step::Damaged, "{bad}");
             assert_eq!(repair_scenario(&root, &d), Ok(true), "{bad}");
             let kept = match n {
-                0 => d.join(DAMAGED),
+                0 => d.join("scenario.damaged.json"),
                 n => d.join(format!("scenario.damaged-{}.json", n + 1)),
             };
             assert_eq!(&std::fs::read_to_string(kept).expect("kept"), bad);

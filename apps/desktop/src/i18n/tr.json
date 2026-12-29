@@ -1145,7 +1145,6 @@
  "Your writer model (Settings → Models) suggests topics that fit this channel and that it does not have yet.": "Yazar modelin (Ayarlar → Modeller) bu kanala uyan ve henüz yapmadığın konular önerir.",
  "Give the channel a name and say what it is for.": "Kanala bir ad ver ve amacını yaz.",
  "Keep the name under {} characters and each text under {}.": "Ad {} karakteri, her metin {} karakteri geçmesin.",
- "Your channels cannot be read ({} in the engine folder is damaged; without that file you can describe them again): {}": "Kanalların okunamıyor (motor klasöründeki {} bozuk; o dosya olmazsa onları yeniden tanıtabilirsin): {}",
  "Your channels cannot be read: {}": "Kanalların okunamıyor: {}",
  "Could not save the channel: {}": "Kanal kaydedilemedi: {}",
  "Describe your channel first.": "Önce kanalını tanıt.",
@@ -1229,5 +1228,10 @@
  "No setting matches.": "Eşleşen ayar yok.",
  "Search settings": "Ayarlarda ara",
  "The last write did not finish. Continue writing uses the steps already done, unless the topic or a model has changed.": "Son yazma işi tamamlanmadı. Yazmaya devam edersen, konu veya model değişmediyse biten adımlar kullanılır.",
- "There are too many damaged copies in this video's folder.": "Bu videonun klasöründe çok fazla bozuk kopya var."
+ "Your channels cannot be read, their file is damaged: {}": "Kanalların okunamıyor, dosyaları bozulmuş: {}",
+ "Describe the channels again": "Kanalları yeniden tanımla",
+ "Your channels are not damaged. Press Refresh.": "Kanalların bozuk değil. Yenile'ye bas.",
+ "Could not put the damaged file aside: {}": "Bozuk dosya kenara alınamadı: {}",
+ "There are too many damaged copies in this folder.": "Bu klasörde çok fazla bozuk kopya var.",
+ "The look was saved, but not the language: {}": "Tarz kaydedildi ama dil kaydedilemedi: {}"
 }

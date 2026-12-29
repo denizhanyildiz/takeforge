@@ -49,6 +49,25 @@ test("the library shows every video and finds one by its title", async () => {
   expect(within(cards()[0]!).getByText("Froth milk")).toBeTruthy();
 });
 
+test("channels that cannot be read never hide the videos", async () => {
+  let damaged = true;
+  const calls = app([job("20261229-1000_a", "Peel garlic", "clips")], {
+    channels: () => {
+      if (damaged) throw "Your channels cannot be read, their file is damaged: x";
+      return [];
+    },
+    channels_reset: () => {
+      damaged = false;
+    },
+  });
+  render(<App />);
+  const again = await screen.findByRole("button", { name: "Describe the channels again" });
+  expect(cards()).toHaveLength(1);
+  fireEvent.click(again);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Describe the channels again" })).toBeNull());
+  expect(called(calls, "channels_reset")).toHaveLength(1);
+});
+
 test("without videos the library says how to start", async () => {
   app([]);
   render(<App />);

@@ -196,15 +196,25 @@ pub(crate) fn app_language(app: &AppHandle) -> &'static str {
     }
 }
 
-/// Words that English sentences are full of and the app's other languages do not have.
-const COMMON: [&str; 28] = [
+/// Words that English sentences are full of. Not one of them is a word of the app's other languages
+/// as people type them without accents: "at", "an", "not", "can", "be", "is" and "it" are Turkish or
+/// French words too.
+const COMMON: [&str; 24] = [
     "the", "of", "with", "and", "to", "are", "for", "how", "what", "this", "that", "my", "you",
-    "your", "please", "make", "from", "by", "an", "be", "not", "do", "can", "should", "want", "we",
-    "have", "at",
+    "your", "please", "make", "from", "by", "should", "want", "we", "have", "why", "when",
 ];
 
-/// Whether `text` is surely English: no letter outside A-Z and enough of the common words. A wrong
-/// "no" only costs a call that gives the same text back.
+/// Small words of the other languages, typed without accents: one of them is enough to ask.
+const FOREIGN: [&str; 57] = [
+    "bir", "bu", "ve", "ile", "icin", "da", "de", "mi", "ama", "cok", "daha", "sonra", "olsun",
+    "olarak", "gibi", "var", "yok", "yap", "ekle", "degil", "sahne", "sahneyi", "videoyu",
+    "videoya", "nasil", "neden", "ne", "el", "la", "los", "las", "que", "un", "una", "por", "para",
+    "del", "con", "como", "mas", "le", "les", "des", "du", "une", "et", "pour", "dans", "est",
+    "avec", "sur", "au", "ce", "sil", "na", "kak", "eto",
+];
+
+/// Whether `text` is surely English: no letter outside A-Z, no small word of another language and
+/// enough of the common words. A wrong "no" only costs a call that gives the same text back.
 pub(crate) fn looks_english(text: &str) -> bool {
     if text.chars().any(|c| c.is_alphabetic() && !c.is_ascii()) {
         return false;
@@ -214,11 +224,8 @@ pub(crate) fn looks_english(text: &str) -> bool {
         .filter(|w| !w.is_empty())
         .map(str::to_lowercase)
         .collect();
-    let common = words
-        .iter()
-        .filter(|w| COMMON.contains(&w.as_str()))
-        .count();
-    words.is_empty() || common * 8 >= words.len()
+    let has = |list: &[&str]| words.iter().filter(|w| list.contains(&w.as_str())).count();
+    words.is_empty() || (has(&FOREIGN) == 0 && has(&COMMON) * 8 >= words.len())
 }
 
 /// What a call to the small model counts for in the ledger.
@@ -417,6 +424,16 @@ mod tests {
             "rends le texte plus court",
             "Сделай видео",
             "the videoyu kısalt",
+            // Turkish and French words that look like English ones.
+            "son sahneyi at",
+            "videoya not ekle",
+            "bir an bekle sonra devam et",
+            "sahne 2 biraz uzun olmus kisalt ve sonunu at",
+            "can sesi olsun",
+            "is bitti",
+            "be adam",
+            "an de plus pour la video",
+            "fais un the vert",
         ] {
             assert!(!looks_english(text), "{text}");
         }

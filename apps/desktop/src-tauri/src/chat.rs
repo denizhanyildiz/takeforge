@@ -1228,9 +1228,11 @@ pub async fn chat_stop(
     chat: State<'_, ChatState>,
     id: String,
 ) -> Result<(), String> {
-    if chat.permissions.long_step(&id) {
-        commands::cancel_job(app.state());
-        crate::write::write_stop(app.state());
+    // Only this conversation's own step: another one may be running from a screen.
+    match chat.permissions.long_step(&id).as_deref() {
+        Some("write_scenario") => crate::write::write_stop(app.state()),
+        Some(_) => commands::cancel_job(app.state()),
+        None => {}
     }
     if let Some(stop) = chat.running.lock().await.get(&id) {
         stop.notify_one();

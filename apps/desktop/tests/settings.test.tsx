@@ -6,7 +6,7 @@ import { core } from "./setup";
 /** The headings of the settings on screen. */
 const shown = () =>
   [...document.querySelectorAll<HTMLElement>("[data-slot=frame]")]
-    .filter((f) => !f.closest("[hidden]"))
+    .filter((f) => !f.closest("[hidden], .hidden"))
     .map((f) => f.querySelector("[data-slot=frame-title]")?.textContent);
 
 const search = (value: string) => fireEvent.change(screen.getByLabelText("Search settings"), { target: { value } });
@@ -35,6 +35,22 @@ test("the page used while searching stays open with what was typed there", async
   name.focus();
   fireEvent.change(name, { target: { value: "ideas" } });
   search("");
-  await waitFor(() => expect(screen.queryByRole("heading", { name: "Video engine" })).toBeNull());
+  await waitFor(() => expect(shown()).not.toContain("Status"));
+  expect(shown()).toContain("Prompt templates");
+  expect(screen.getByLabelText<HTMLInputElement>("Template name").value).toBe("ideas");
+});
+
+test("changes on two pages made while searching both stay", async () => {
+  core({ app_info: { version: "1.2.3" }, get_pipeline_settings: { shortsRoot: null, python: null }, update_check: null });
+  render(<Settings onPathsChanged={() => {}} />);
+  search("e");
+  fireEvent.change(await screen.findByLabelText("Template name"), { target: { value: "ideas" } });
+  // A click that moves no focus, as in WebKit.
+  fireEvent.click(await screen.findByRole("button", { name: "Check for updates" }));
+  await screen.findByText("You have the newest version.");
+  search("");
+  await waitFor(() => expect(shown().length).toBeGreaterThan(0));
+  expect(screen.getByText("You have the newest version.").closest(".hidden")).toBeNull();
+  search("template");
   expect(screen.getByLabelText<HTMLInputElement>("Template name").value).toBe("ideas");
 });

@@ -349,6 +349,9 @@ export function Settings({ start = "engine", onPathsChanged }: Props) {
   const [details, setDetails] = useState(false);
   const [query, setQuery] = useState("");
   const { box, none, searching } = useFilter(query);
+  /** Every page stays in place after a search, with what was changed there, until another is chosen. */
+  const [all, setAll] = useState(false);
+  if (searching && !all) setAll(true);
 
   const runHealth = useCallback(async () => {
     setChecking(true);
@@ -456,6 +459,7 @@ export function Settings({ start = "engine", onPathsChanged }: Props) {
   /** Go to a page, leaving the search. */
   const show = (id: Page) => {
     setQuery("");
+    setAll(false);
     setPage(id);
   };
 
@@ -613,9 +617,15 @@ export function Settings({ start = "engine", onPathsChanged }: Props) {
       <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
       <section ref={box} className="mx-auto flex max-w-3xl flex-col gap-5">
         {none && <p role="status" className="text-muted-foreground">No setting matches.</p>}
-        {PAGES.filter((p) => searching || page === p.id).map((p) => (
-          // Used while searching: its page stays open, with what was changed there, when the search is cleared.
-          <div key={p.id} data-page={t(p.label)} className="flex flex-col gap-5" onFocusCapture={() => setPage(p.id)}>
+        {PAGES.filter((p) => all || page === p.id).map((p) => (
+          // The page used last while searching is the open one when the search is cleared.
+          <div
+            key={p.id}
+            data-page={t(p.label)}
+            className={searching || page === p.id ? "flex flex-col gap-5" : "hidden"}
+            onFocusCapture={() => setPage(p.id)}
+            onClickCapture={() => setPage(p.id)}
+          >
             {contents[p.id]()}
           </div>
         ))}

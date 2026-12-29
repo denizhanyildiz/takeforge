@@ -266,4 +266,15 @@ async fn only_the_newest_unfinished_run_with_the_step_is_resumed() {
         store.run_finish("a_b-300", status).await.expect("finish");
         assert_eq!(resume().await.expect("read").is_some(), open, "{status}");
     }
+
+    // What a run left stays known after a scenario took its place, and while a newer run has no
+    // draft yet; a run that ended with an answer left nothing.
+    let left = || store.left_replies("a_b", "draft");
+    for (status, kept) in [("done", false), ("rejected", false), ("replaced", true)] {
+        store.run_finish("a_b-300", status).await.expect("finish");
+        assert_eq!(left().await.expect("read"), kept, "{status}");
+    }
+    start("a_b-400").await.expect("start");
+    assert_eq!(resume().await.expect("read"), None);
+    assert!(left().await.expect("read"));
 }

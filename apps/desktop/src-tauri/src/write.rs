@@ -212,8 +212,12 @@ pub async fn write_scenario(
         .run_to_resume(&name, "draft")
         .await
         .map_err(|e| e.to_string())?;
-    // Starting over beside a run that could go on: the user wants another text.
-    let fresh = !resume && unfinished.is_some();
+    // Not going on with what a stopped run left: the user wants another text.
+    let fresh = !resume
+        && store
+            .left_replies(&name, "draft")
+            .await
+            .map_err(|e| e.to_string())?;
     let run_id = unfinished
         .filter(|_| resume)
         .unwrap_or_else(|| format!("{name}-{}", unix_now()));

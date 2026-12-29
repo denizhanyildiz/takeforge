@@ -47,6 +47,8 @@ export function Cast({ job, title, onBack, onApproved }: Props) {
   const [words, setWords] = useState<Record<string, string>>({});
   const [reading, setReading] = useState(false);
   const [looks, setLooks] = useState<Record<string, Look>>({});
+  /** The looks as they came, for a text that is put back. */
+  const [given, setGiven] = useState<Record<string, Look>>({});
   /** The entity whose look is being translated. */
   const [translating, setTranslating] = useState<string | null>(null);
   /** Nothing could translate, so the user may save their own words. */
@@ -72,9 +74,12 @@ export function Cast({ job, title, onBack, onApproved }: Props) {
             if (!live) return;
             setWords(known);
             const own = Object.fromEntries(described.map(([entity, look]) => [entity, known[look] ?? look]));
+            const came = Object.fromEntries(described.map(([entity, english]) => [entity, { own: own[entity]!, english }]));
+            setGiven(came);
+            // A box translated meanwhile keeps the user's words.
             setLooks((now) => ({
               ...now,
-              ...Object.fromEntries(described.map(([entity, english]) => [entity, { own: own[entity]!, english }])),
+              ...Object.fromEntries(described.filter(([e, look]) => now[e]?.own === look).map(([e]) => [e, came[e]!])),
             }));
             // Typed on meanwhile: keep that.
             setAnswers((now) => ({
@@ -98,9 +103,10 @@ export function Cast({ job, title, onBack, onApproved }: Props) {
   /** The English of the text in the box of `entity`, asked only when it is not known. */
   async function english(entity: string): Promise<string> {
     const text = answers[entity] ?? "";
-    const look = looks[entity];
-    if (!text.trim() || text === look?.english) return text;
-    if (text === look?.own) return look.english;
+    if (!text.trim()) return text;
+    for (const look of [looks[entity], given[entity]]) {
+      if (look && (text === look.english || text === look.own)) return look.english;
+    }
     setTranslating(entity);
     try {
       const made = await castLook(job, entity, entities.find((e) => e.entity === entity)?.attributes ?? [], text);
