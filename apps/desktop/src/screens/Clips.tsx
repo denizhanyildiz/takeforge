@@ -600,7 +600,12 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
         <Alert tone={notice.tone} open onOpenChange={(open) => !open && setNotice(null)}>
           <Alert.Icon />
           <Alert.Title>{notice.title}</Alert.Title>
-          <Alert.Description>{notice.text}</Alert.Description>
+          <Alert.Description>
+            {/* A line each: they are translated one by one. */}
+            {notice.text.split("\n").map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </Alert.Description>
           {/* Not `Alert.Actions`: those sit in a strip under the card, which left it empty. */}
           <Alert.Close />
         </Alert>
@@ -816,7 +821,7 @@ function batchNotice({ done, several, failed, cancelled }: BatchResult, asked: n
   return {
     tone: lines.length === 0 ? "success" : "warning",
     title: `${done.length} of ${asked} clips are in`,
-    text: lines.join(" ") || "Every scene you chose has its clip.",
+    text: lines.join("\n") || "Every scene you chose has its clip.",
   };
 }
 

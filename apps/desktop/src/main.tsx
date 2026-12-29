@@ -6,6 +6,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { loadLanguage } from "./i18n";
+import { claudeSceneWorking } from "./lib/ipc";
 import "./app.css";
 
 const root = document.getElementById("root");
@@ -17,5 +18,7 @@ const start = () =>
       <App />
     </StrictMode>,
   );
+// A window that loads again (after a language change) draws nothing: quitting need not ask.
+void claudeSceneWorking(false).catch(() => {});
 // A language that cannot be loaded leaves the app in English.
 void loadLanguage().then(start, start);

@@ -681,7 +681,6 @@
  "Takeforge builds the clip cards and target scene lengths after the narration is recorded.": "Takeforge создаёт карточки клипов и целевую длину сцен после записи озвучки.",
  "Takeforge can set up its own environment for voice, subtitles and video (about 1 GB, a few minutes). Your engine folder keeps its settings, music and videos.": "Takeforge может сам настроить окружение для голоса, субтитров и видео (около 1 ГБ, несколько минут). В папке движка останутся его настройки, музыка и видео.",
  "Takeforge cannot write in this video's folder ({}). Check the folder is not read-only and the disk is not full, then try again.": "Takeforge не может записать данные в папку этого видео ({}). Проверьте, что папка не только для чтения и на диске есть место, и попробуйте снова.",
- "Takeforge draws its window again. An answer or a scenario being written and changes you did not save are lost. Your videos stay as they are.": "Takeforge заново откроет окно. Ответ или сценарий, который сейчас пишется, и несохранённые изменения пропадут. Ваши видео останутся как есть.",
  "Takeforge fits every clip to its scene, joins them, adds subtitles, the narration and music, and makes the thumbnails and the upload text, on this Mac. It usually takes a few minutes.": "Takeforge подгоняет каждый клип под его сцену, склеивает их, добавляет субтитры, озвучку и музыку, а также делает превью и текст для загрузки — всё на вашем Mac. Обычно это занимает несколько минут.",
  "Takeforge in your Documents folder": "Takeforge в папке «Документы»",
  "Takeforge is not allowed to open your videos folder. Check the folder's permissions, then press Refresh.": "Takeforge не может открыть вашу папку с видео. Проверьте права доступа к папке и нажмите «Обновить».",
@@ -1093,5 +1092,6 @@
  "Waiting for its turn.": "Ждёт своей очереди.",
  "A scene is being drawn. Install the update when it is finished.": "Рисуется сцена. Установите обновление, когда она будет готова.",
  "The script or the narration changed while the scenes were drawn. Start again for the new one.": "Сценарий или озвучка изменились, пока рисовались сцены. Начните заново для новой версии.",
- "The preview of scene {} holds several shots: press Keep it on that scene and pick the shot.": "В превью сцены {} несколько планов: нажмите «Оставить» в этой сцене и выберите план."
+ "The preview of scene {} holds several shots: press Keep it on that scene and pick the shot.": "В превью сцены {} несколько планов: нажмите «Оставить» в этой сцене и выберите план.",
+ "Takeforge draws its window again. An answer or a scenario being written, scenes being drawn, previews you did not keep and changes you did not save are lost. Your videos stay as they are.": "Takeforge заново откроет своё окно. Ответ или сценарий, который пишется сейчас, рисуемые сцены, неоставленные превью и несохранённые изменения пропадут. Ваши видео останутся как есть."
 }

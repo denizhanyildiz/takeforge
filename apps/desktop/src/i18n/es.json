@@ -681,7 +681,6 @@
  "Takeforge builds the clip cards and target scene lengths after the narration is recorded.": "Takeforge crea las tarjetas de clip y la duración objetivo de cada escena después de grabar la narración.",
  "Takeforge can set up its own environment for voice, subtitles and video (about 1 GB, a few minutes). Your engine folder keeps its settings, music and videos.": "Takeforge puede configurar su propio entorno para voz, subtítulos y video (aprox. 1 GB, unos minutos). Tu carpeta del motor conserva sus ajustes, música y videos.",
  "Takeforge cannot write in this video's folder ({}). Check the folder is not read-only and the disk is not full, then try again.": "Takeforge no puede escribir en la carpeta de este video ({}). Comprueba que la carpeta no sea de solo lectura y que el disco no esté lleno, e inténtalo de nuevo.",
- "Takeforge draws its window again. An answer or a scenario being written and changes you did not save are lost. Your videos stay as they are.": "Takeforge vuelve a dibujar su ventana. Se pierden la respuesta o el guion que se esté escribiendo y los cambios sin guardar. Tus videos no cambian.",
  "Takeforge fits every clip to its scene, joins them, adds subtitles, the narration and music, and makes the thumbnails and the upload text, on this Mac. It usually takes a few minutes.": "Takeforge ajusta cada clip a su escena, los une, agrega los subtítulos, la narración y la música, y genera las miniaturas y el texto de subida, en este Mac. Suele tardar unos minutos.",
  "Takeforge in your Documents folder": "Takeforge en tu carpeta Documentos",
  "Takeforge is not allowed to open your videos folder. Check the folder's permissions, then press Refresh.": "Takeforge no tiene permiso para abrir tu carpeta de videos. Comprueba los permisos de la carpeta y pulsa Actualizar.",
@@ -1093,5 +1092,6 @@
  "Waiting for its turn.": "Esperando su turno.",
  "A scene is being drawn. Install the update when it is finished.": "Se está dibujando una escena. Instala la actualización cuando termine.",
  "The script or the narration changed while the scenes were drawn. Start again for the new one.": "El guion o la narración cambió mientras se dibujaban las escenas. Empieza de nuevo para la versión nueva.",
- "The preview of scene {} holds several shots: press Keep it on that scene and pick the shot.": "La vista previa de la escena {} tiene varias tomas: pulsa Conservar en esa escena y elige la toma."
+ "The preview of scene {} holds several shots: press Keep it on that scene and pick the shot.": "La vista previa de la escena {} tiene varias tomas: pulsa Conservar en esa escena y elige la toma.",
+ "Takeforge draws its window again. An answer or a scenario being written, scenes being drawn, previews you did not keep and changes you did not save are lost. Your videos stay as they are.": "Takeforge vuelve a dibujar su ventana. Se pierden la respuesta o el guion que se esté escribiendo, las escenas que se estén dibujando, las vistas previas que no conservaste y los cambios sin guardar. Tus videos se quedan como están."
 }

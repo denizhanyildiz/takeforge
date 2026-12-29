@@ -188,6 +188,7 @@ export async function drawMissing(job: string, cards: ClipCard[], artist: Artist
       run = { ...run, at: run.at + 1 };
       const now = await fresh(job, card);
       if (!now) throw new Error(CHANGED);
+      if (run.stopping) break; // Stop was pressed while the cards were read
       if (now.clip || !makerOf(job, card).show.trim()) {
         setMaker(job, card, { waiting: false }); // got a clip meanwhile, or the user emptied its text
         continue;
