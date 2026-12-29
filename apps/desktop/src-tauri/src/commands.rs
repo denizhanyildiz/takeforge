@@ -396,13 +396,15 @@ pub async fn add_clip(
         .try_acquire(HeavyJobKind::MediaAssembly)
         .ok_or_else(|| BUSY.to_owned())?;
     state.worker.begin_long_job();
-    call_worker(
+    let imported = call_worker(
         &app,
         &state,
         "shorts.add_clip",
         json!({ "job": job, "src": src, "scene": scene, "segment": segment }),
     )
-    .await
+    .await?;
+    crate::gemini::forget_download(&app, &src);
+    Ok(imported)
 }
 
 /// The Video stage (`shorts.video`): missing clips, and the built video if there is one (light).
