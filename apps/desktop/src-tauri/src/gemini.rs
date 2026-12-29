@@ -7,10 +7,12 @@
 //! **Never:** types into, clicks or reads Gemini's page (its terms; it would break on every UI
 //! change): the user drives it. The page gets no IPC: capabilities name only `main`.
 //! **Invariants:** a download lands in the app's cache folder under a plain file name and is then
-//! imported by the Clips stage exactly like a file the user chose (same checks, same worker).
+//! imported by the Clips stage exactly like a file the user chose (same checks, same worker). It is
+//! removed once a scene has it; one that never reached a scene is removed after [`KEEP`].
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::{Duration, SystemTime};
 
 use serde::Serialize;
 use tauri::webview::DownloadEvent;
@@ -58,6 +60,47 @@ pub fn video_services() -> Vec<Browser> {
 /// Google refuses sign-in from pages that look like an embedded web view; the system Safari's
 /// user agent is what this WebKit view really is.
 const SAFARI_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+
+/// How long a download that was not added to a scene stays, so it can still be added by hand.
+const KEEP: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+
+fn downloads_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
+    Ok(app.path().app_cache_dir()?.join("gemini-downloads"))
+}
+
+/// Remove `file` if it is a download of the video window; any other file is the user's own.
+pub fn forget_download(app: &AppHandle, file: &Path) {
+    if let Ok(dir) = downloads_dir(app) {
+        remove_from(&dir, file);
+    }
+}
+
+fn remove_from(dir: &Path, file: &Path) {
+    let inside = file.parent().and_then(|p| p.canonicalize().ok()) == dir.canonicalize().ok();
+    if inside && dir.is_dir() {
+        // Best effort: what stays is removed with the old ones.
+        let _ = std::fs::remove_file(file);
+    }
+}
+
+/// Remove the downloads no scene took, off the main thread. Called once, when the app starts.
+pub fn clean_downloads(app: &AppHandle) {
+    if let Ok(dir) = downloads_dir(app) {
+        std::thread::spawn(move || remove_old(&dir, SystemTime::now()));
+    }
+}
+
+fn remove_old(dir: &Path, now: SystemTime) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let old = entry.metadata().is_ok_and(|m| {
+            let age = m.modified().ok().and_then(|t| now.duration_since(t).ok());
+            m.is_file() && age.is_some_and(|a| a > KEEP)
+        });
+        if old {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
 
 /// The scene the next download belongs to, and the file a running download is written to.
 #[derive(Default)]
@@ -215,11 +258,7 @@ pub fn gemini_open(
         let _ = window.unminimize();
         return window.set_focus().map_err(|e| e.to_string());
     }
-    let dir = app
-        .path()
-        .app_cache_dir()
-        .map_err(|e| e.to_string())?
-        .join("gemini-downloads");
+    let dir = downloads_dir(&app).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&dir)
         .map_err(|e| format!("Could not prepare the downloads folder: {e}"))?;
     let events = app.clone();
@@ -287,8 +326,31 @@ pub fn gemini_open(
 
 #[cfg(test)]
 mod tests {
-    use super::{destination, gemini_browsers, service};
+    use super::{destination, gemini_browsers, remove_from, remove_old, service, KEEP};
     use std::path::Path;
+    use std::time::{Duration, SystemTime};
+
+    #[test]
+    fn only_old_downloads_and_the_ones_a_scene_took_are_removed() {
+        let root = std::env::temp_dir().join(format!("tf-downloads-{}", std::process::id()));
+        let dir = root.join("gemini-downloads");
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        let (taken, waiting, own) = (dir.join("a.mp4"), dir.join("b.mp4"), root.join("own.mp4"));
+        for file in [&taken, &waiting, &own] {
+            std::fs::write(file, "x").expect("write");
+        }
+        remove_from(&dir, &own);
+        assert!(own.exists(), "the user's own file is never removed");
+        remove_from(&dir, &taken);
+        assert!(!taken.exists());
+
+        remove_old(&dir, SystemTime::now());
+        assert!(waiting.exists());
+        remove_old(&dir, SystemTime::now() + KEEP + Duration::from_secs(60));
+        assert!(!waiting.exists());
+        remove_from(&root.join("missing"), &root.join("missing").join("x"));
+        let _ = std::fs::remove_dir_all(root);
+    }
 
     #[test]
     fn an_unknown_service_falls_back_to_gemini() {

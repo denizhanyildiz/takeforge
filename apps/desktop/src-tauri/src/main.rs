@@ -101,6 +101,7 @@ fn main() {
             ));
             let spec = settings.worker_spec(&package_dir);
             commands::allow_output(app.handle(), &settings);
+            gemini::clean_downloads(app.handle());
             tauri::async_runtime::block_on(worker.configure(spec));
             #[cfg(feature = "personal-cli")]
             app.manage(chat::ChatState::new(
