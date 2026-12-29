@@ -10,20 +10,21 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use takeforge_providers::cli::{
     agy_plugin, is_scrubbed_env, is_session_id, CliEvent, CliTool, SignIn, UsageMeter,
 };
-use takeforge_providers::local;
+use takeforge_providers::{local, Usage};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::{Mutex, Notify};
 
 use crate::tools::{self, AppHost, Host, Permissions, Reply};
+use crate::usage::{self, estimate};
 use crate::{bridge, commands};
 
 const INSTRUCTIONS: &str = "You are the assistant inside Takeforge, a desktop app that makes \
@@ -831,6 +832,56 @@ pub async fn chat_send(
     Ok(result?)
 }
 
+/// Ledger run of a conversation, so its calls can be given to the video it leads to.
+fn usage_run(id: &str) -> String {
+    format!("call:chat:{id}")
+}
+
+/// The ledger's name of the route behind a tool.
+fn route_name(tool: CliTool) -> String {
+    match tool {
+        CliTool::Local => "local".into(),
+        tool => format!("cli:{}", tool.program()),
+    }
+}
+
+/// Write the answer just added to `conversation` to the ledger. The model reads the instructions
+/// and the whole conversation each time; `tools` are the tokens of its tool calls.
+async fn count_turn(
+    app: &AppHandle,
+    conversation: &Conversation,
+    instructions: &str,
+    tools: u32,
+    started: Instant,
+) {
+    let Some((answer, asked)) = conversation.messages.split_last() else {
+        return;
+    };
+    if answer.error.is_some() && answer.text.is_empty() {
+        return;
+    }
+    let asked: u32 = asked.iter().map(|m| estimate(&m.text)).sum();
+    let job = conversation.job.as_deref().map(Path::new);
+    let run = usage_run(&conversation.id);
+    let call = usage::Call {
+        run: run.clone(),
+        job,
+        step: "chat",
+        provider: &route_name(answer.tool),
+        model: &answer.model,
+        started,
+    };
+    let used = Usage {
+        input_tokens: estimate(instructions) + asked + tools,
+        output_tokens: estimate(&answer.text),
+        ..Usage::default()
+    };
+    usage::record(app, call, used).await;
+    if let Some(job) = job {
+        usage::claim(app, &run, job).await;
+    }
+}
+
 async fn turn(
     chat: &ChatState,
     program: &Path,
@@ -859,6 +910,7 @@ async fn turn(
         actions: Vec::new(),
     };
     conversation.messages.push(message(Role::User, text));
+    let started = Instant::now();
     conversation.updated = now();
     chat.save(&conversation)?;
 
@@ -913,6 +965,7 @@ async fn turn(
         conversation.messages.push(answer);
         conversation.updated = now();
         chat.save(&conversation)?;
+        count_turn(app, &conversation, &instructions, log.tokens, started).await;
         return Ok(conversation);
     }
     let session = conversation.sessions.get(name).map(|s| s.id.clone());
@@ -1004,11 +1057,27 @@ async fn turn(
             .insert(name.to_string(), Session { id, seen });
     }
     chat.save(&conversation)?;
+    if let Some(app) = app {
+        count_turn(app, &conversation, &instructions, log.tokens, started).await;
+    }
     Ok(conversation)
 }
 
 /// The longest selection sent to the small model, in characters.
 const POLISH_LIMIT: usize = 4000;
+
+/// The arguments of [`chat_polish`].
+#[derive(Deserialize)]
+pub struct Polish {
+    /// The conversation and its video, for the token count.
+    id: String,
+    job: Option<String>,
+    text: String,
+    /// `spelling` or `clearer`.
+    mode: String,
+    tool: CliTool,
+    model: String,
+}
 
 /// What the small model is told for each kind of fix.
 fn polish_instructions(mode: &str) -> Result<&'static str, ChatError> {
@@ -1042,12 +1111,18 @@ fn polished(reply: &str) -> String {
 /// accepts or drops it.
 #[tauri::command]
 pub async fn chat_polish(
+    app: AppHandle,
     chat: State<'_, ChatState>,
-    text: String,
-    mode: String,
-    tool: CliTool,
-    model: String,
+    request: Polish,
 ) -> Result<String, String> {
+    let Polish {
+        id,
+        job,
+        text,
+        mode,
+        tool,
+        model,
+    } = request;
     if !chat.enabled() {
         return Err(ChatError::Off.into());
     }
@@ -1058,6 +1133,8 @@ pub async fn chat_polish(
     }
     let task = polish_instructions(&mode)?;
     let system = format!("{task} Reply with the resulting text only: no comment, no quotes.");
+    let started = Instant::now();
+    let sent = estimate(&system) + estimate(&text);
     let reply = if tool == CliTool::Local {
         let servers = local::detect().await;
         let server = servers
@@ -1097,6 +1174,20 @@ pub async fn chat_polish(
             _ => run.text,
         }
     };
+    let call = usage::Call {
+        run: usage_run(&id),
+        job: job.as_deref().map(Path::new),
+        step: "text_fix",
+        provider: &route_name(tool),
+        model: &model,
+        started,
+    };
+    let used = Usage {
+        input_tokens: sent,
+        output_tokens: estimate(&reply),
+        ..Usage::default()
+    };
+    usage::record(&app, call, used).await;
     let fixed = polished(&reply);
     if fixed.is_empty() {
         return Err("The model gave no text. Try again.".into());

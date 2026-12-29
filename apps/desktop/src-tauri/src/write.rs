@@ -20,6 +20,7 @@ use takeforge_store::{CacheCaps, Store};
 use tauri::{Emitter, Manager, State};
 use tokio::task::AbortHandle;
 
+use crate::usage::{self, job_name};
 use crate::{jobs, models, AppState};
 
 /// The run in progress, if any: what Stop aborts.
@@ -134,18 +135,13 @@ fn unix_now() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
-async fn open_store(app: &tauri::AppHandle) -> Result<Store, String> {
+pub(crate) async fn open_store(app: &tauri::AppHandle) -> Result<Store, String> {
     let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&data)
         .map_err(|e| format!("Could not prepare the data folder: {e}"))?;
     Store::open(data.join("takeforge.db"), CacheCaps::default())
         .await
         .map_err(|e| format!("Could not open the run history: {e}"))
-}
-
-fn job_name(job: &Path) -> String {
-    let name = job.file_name().and_then(|n| n.to_str());
-    name.unwrap_or("job").to_owned()
 }
 
 /// Whether the last write of `job` was stopped, failed or cut off after its draft was done, so
@@ -218,9 +214,11 @@ pub async fn write_scenario(
     )
     .with_progress(Arc::new(move |step| {
         let _ = events.emit("write-progress", json!({ "job": event_job, "step": step }));
+        usage::changed(&events);
     }));
     let request = RunRequest {
         run_id: run_id.clone(),
+        job: name,
         topic,
         topics,
     };
@@ -242,6 +240,7 @@ pub async fn write_scenario(
     if let Ok(mut slot) = runs.0.lock() {
         *slot = None;
     }
+    usage::changed(&app);
     let written = match outcome {
         Ok(result) => result.map_err(|e| e.to_string())?,
         Err(_) => return Err("Stopped. The saved scenario was not changed.".into()),

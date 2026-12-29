@@ -1107,5 +1107,18 @@
  "Continue writing": "Продолжить написание",
  "Start over": "Начать заново",
  "The last write did not finish. Its finished steps are kept, so going on costs less than starting over.": "Последнее написание не завершилось. Готовые шаги сохранены, поэтому продолжить дешевле, чем начать заново.",
- "Stopped. The saved scenario was not changed.": "Остановлено. Сохранённый сценарий не изменился."
+ "Stopped. The saved scenario was not changed.": "Остановлено. Сохранённый сценарий не изменился.",
+ "Writing the scenario": "Написание сценария",
+ "Checking the scenario": "Проверка сценария",
+ "Drawing clips": "Рисование клипов",
+ "Topic ideas": "Идеи тем",
+ "Text fixes": "Исправление текста",
+ "{} min {} s": "{} мин {} с",
+ "Tokens used by this video": "Токены, потраченные на это видео",
+ "{} tokens (approximate)": "{} токенов (примерно)",
+ "Approximate: Claude, Codex and Antigravity do not tell their counts, so they are estimated from the length of the text. Chat, drawings, ideas and text fixes count from version 0.1.10 on.": "Примерно: Claude, Codex и Antigravity не сообщают свои подсчёты, поэтому они оцениваются по длине текста. Чат, рисунки, идеи и исправления учитываются начиная с версии 0.1.10.",
+ "Nothing used yet.": "Пока ничего не потрачено.",
+ "{} calls · {}": "{} запросов · {}",
+ "{} calls": "{} запросов",
+ "Total": "Всего"
 }

@@ -1107,5 +1107,18 @@
  "Continue writing": "Continuer l’écriture",
  "Start over": "Recommencer",
  "The last write did not finish. Its finished steps are kept, so going on costs less than starting over.": "La dernière écriture ne s’est pas terminée. Les étapes finies sont conservées : continuer coûte moins que recommencer.",
- "Stopped. The saved scenario was not changed.": "Arrêté. Le scénario enregistré n’a pas changé."
+ "Stopped. The saved scenario was not changed.": "Arrêté. Le scénario enregistré n’a pas changé.",
+ "Writing the scenario": "Écriture du scénario",
+ "Checking the scenario": "Vérification du scénario",
+ "Drawing clips": "Dessin des clips",
+ "Topic ideas": "Idées de sujets",
+ "Text fixes": "Corrections de texte",
+ "{} min {} s": "{} min {} s",
+ "Tokens used by this video": "Tokens utilisés par cette vidéo",
+ "{} tokens (approximate)": "{} tokens (approximatif)",
+ "Approximate: Claude, Codex and Antigravity do not tell their counts, so they are estimated from the length of the text. Chat, drawings, ideas and text fixes count from version 0.1.10 on.": "Approximatif : Claude, Codex et Antigravity n'indiquent pas leurs chiffres, ils sont donc estimés d'après la longueur du texte. Le chat, les dessins, les idées et les corrections comptent à partir de la version 0.1.10.",
+ "Nothing used yet.": "Rien d'utilisé pour l'instant.",
+ "{} calls · {}": "{} appels · {}",
+ "{} calls": "{} appels",
+ "Total": "Total"
 }

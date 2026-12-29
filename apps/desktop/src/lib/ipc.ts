@@ -105,6 +105,16 @@ export interface UsageView {
 }
 export const usageGet = () => invoke<UsageView>("usage_get");
 
+/** What a video used for one kind of work: `writing`, `checking`, `drawing`, `chat`, `ideas` or `text_fix`. */
+export interface PartUse {
+  kind: string;
+  tokens: number;
+  calls: number;
+  /** Measured time of the calls, in milliseconds. */
+  ms: number;
+}
+export const usageVideo = (job: string) => invoke<PartUse[]>("usage_video", { job });
+
 export const appInfo = () => invoke<AppInfo>("app_info");
 
 /** A newer build offered by the release feed (TF-00125). */
@@ -693,6 +703,13 @@ export const chatList = (job: string | null) => invoke<ConversationSummary[]>("c
 export const chatLoad = (id: string) => invoke<Conversation | null>("chat_load", { id });
 
 /** Fix a piece of the message box with a small model; the text comes back for the user to accept. */
-export const chatPolish = (args: { text: string; mode: "spelling" | "clearer"; tool: CliTool; model: string }) =>
-  invoke<string>("chat_polish", args);
+export const chatPolish = (request: {
+  /** The conversation and its video: the tokens count for them. */
+  id: string;
+  job: string | null;
+  text: string;
+  mode: "spelling" | "clearer";
+  tool: CliTool;
+  model: string;
+}) => invoke<string>("chat_polish", { request });
 

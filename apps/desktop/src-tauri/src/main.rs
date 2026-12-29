@@ -128,6 +128,7 @@ fn main() {
             models::models_save,
             models::models_test,
             usage::usage_get,
+            usage::usage_video,
             write::write_scenario,
             write::write_unfinished,
             write::write_stop,

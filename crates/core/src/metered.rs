@@ -14,6 +14,7 @@
 //! ([`Metered::forget_all`]), or writing again would give the same text for as long as they are kept.
 
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use sha2::{Digest, Sha256};
 use takeforge_providers::{ChatRequest, ChatResponse, LlmProvider, ProviderError, Usage};
@@ -50,6 +51,8 @@ pub enum StepError {
 pub struct Metered {
     store: Store,
     run_id: String,
+    /// Folder name of the video, for the ledger; empty when not told ([`Metered::for_job`]).
+    job: String,
     pack_version: String,
     caps: CacheCaps,
     limit: u64,
@@ -79,6 +82,7 @@ impl Metered {
         Ok(Self {
             store,
             run_id,
+            job: String::new(),
             pack_version: pack_version.into(),
             caps,
             limit: token_limit,
@@ -87,6 +91,13 @@ impl Metered {
             cost: Mutex::new(t.cost_micro_usd),
             keys: Mutex::new(Vec::new()),
         })
+    }
+
+    /// Write the calls to the ledger as calls for the video `job`.
+    #[must_use]
+    pub fn for_job(mut self, job: impl Into<String>) -> Self {
+        self.job = job.into();
+        self
     }
 
     /// Drop every cached reply this run used, so the next run asks the models again.
@@ -152,7 +163,7 @@ impl Metered {
                         &req.model,
                         Usage::default(),
                         free,
-                        true,
+                        None,
                     )
                     .await?;
                     return Ok(ChatResponse {
@@ -175,10 +186,19 @@ impl Metered {
         }
 
         let model = req.model.clone();
+        let started = Instant::now();
         let reply = provider.complete(req).await?;
+        let took = u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX);
         let cost = price.as_ref().map(|p| p.cost(&reply.usage));
-        self.ledger(provider.id(), step_id, &model, reply.usage, cost, false)
-            .await?;
+        self.ledger(
+            provider.id(),
+            step_id,
+            &model,
+            reply.usage,
+            cost,
+            Some(took),
+        )
+        .await?;
         if cacheable && reply.tool_calls.is_empty() && usable(&reply.text) {
             let entry = CacheEntry {
                 step_id: step_id.to_owned(),
@@ -211,11 +231,13 @@ impl Metered {
         model: &str,
         usage: Usage,
         cost_micro_usd: Option<u64>,
-        cache_hit: bool,
+        // `None`: answered from the cache.
+        took_ms: Option<u32>,
     ) -> Result<(), StoreError> {
         self.store
             .ledger_record(LedgerRow {
                 run_id: self.run_id.clone(),
+                job: self.job.clone(),
                 step_id: step_id.to_owned(),
                 provider: provider.to_owned(),
                 model: model.to_owned(),
@@ -223,7 +245,8 @@ impl Metered {
                 cached_input_tokens: usage.cached_input_tokens,
                 output_tokens: usage.output_tokens,
                 cost_micro_usd,
-                cache_hit,
+                cache_hit: took_ms.is_none(),
+                duration_ms: took_ms,
             })
             .await
     }

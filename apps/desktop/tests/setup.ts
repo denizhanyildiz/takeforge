@@ -34,8 +34,10 @@ export function core(answers: Answers): Call[] {
 
 export const called = (calls: Call[], cmd: string) => calls.filter((c) => c.cmd === cmd).map((c) => c.args);
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // What a screen stops when it closes still reaches the core.
+  await new Promise((done) => setTimeout(done));
   clearMocks();
   localStorage.clear();
 });

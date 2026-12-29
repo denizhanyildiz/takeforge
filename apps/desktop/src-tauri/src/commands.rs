@@ -90,6 +90,7 @@ pub async fn check_topic(state: State<'_, AppState>, topic: String) -> Result<Va
 /// Create a job folder with a scenario template; a blocked duplicate is refused.
 #[tauri::command]
 pub async fn create_job(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     topic: String,
     look: Option<String>,
@@ -110,6 +111,7 @@ pub async fn create_job(
     })
     .await
     .map_err(|e| format!("Creating the video failed: {e}"))??;
+    crate::usage::claim(&app, crate::usage::IDEAS_RUN, &job).await;
     Ok(json!({ "job": job }))
 }
 
