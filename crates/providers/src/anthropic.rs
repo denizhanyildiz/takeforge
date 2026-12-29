@@ -2,7 +2,7 @@
 //! user's own API key.
 //!
 //! **Owns:** mapping [`ChatRequest`] to `/v1/messages` and back, prompt-cache markers on the
-//! static system prefix, schema-constrained output (`output_config.format`), streaming (SSE),
+//! static system prefix, schema-constrained output (`output_config.format`),
 //! usage with cache reads and writes, typed errors, and the bounded retry.
 //! **Never:** stores or logs the key (it only goes into the `x-api-key` header, is hidden from
 //! `Debug`, and is refused over plain http off this computer), keeps history, or sends sampling
@@ -21,11 +21,8 @@ use async_trait::async_trait;
 use reqwest::header::{HeaderMap, RETRY_AFTER};
 use reqwest::{Client, StatusCode};
 use serde_json::{json, Value};
-use tokio::sync::mpsc::Sender;
 
-use crate::{
-    Caps, ChatRequest, ChatResponse, Delta, LlmProvider, ProviderError, Role, ToolCall, Usage,
-};
+use crate::{Caps, ChatRequest, ChatResponse, LlmProvider, ProviderError, Role, ToolCall, Usage};
 
 /// The API version this adapter is written against.
 const API_VERSION: &str = "2026-10-21";
@@ -235,27 +232,8 @@ pub(crate) fn map_error(
     }
 }
 
-/// An error event inside a stream.
-fn map_stream_error(event: &Value) -> ProviderError {
-    let kind = event["error"]["type"].as_str().unwrap_or_default();
-    let message = event["error"]["message"]
-        .as_str()
-        .unwrap_or("the stream failed");
-    match kind {
-        "authentication_error" | "permission_error" => ProviderError::Auth {
-            provider: "anthropic".into(),
-        },
-        "rate_limit_error" => ProviderError::RateLimited {
-            provider: "anthropic".into(),
-            retry_after_secs: None,
-        },
-        "overloaded_error" => ProviderError::Transport("Anthropic is overloaded right now".into()),
-        _ => ProviderError::Transport(format!("Anthropic: {message}")),
-    }
-}
-
 /// The JSON request body for `req`.
-pub(crate) fn build_body(req: &ChatRequest, stream: bool) -> Result<Value, ProviderError> {
+pub(crate) fn build_body(req: &ChatRequest) -> Result<Value, ProviderError> {
     // Cache the static prefix: mark cacheable blocks, but only the last few (a breakpoint caches
     // everything before it, so the later ones are the ones that matter).
     let cacheable: Vec<usize> = req
@@ -309,7 +287,6 @@ pub(crate) fn build_body(req: &ChatRequest, stream: bool) -> Result<Value, Provi
         "model": req.model,
         "max_tokens": req.max_output_tokens,
         "messages": messages,
-        "stream": stream,
     });
     if !system.is_empty() {
         body["system"] = Value::Array(system);
@@ -354,7 +331,7 @@ fn check_stop(stop_reason: &str, details: &Value, wants_json: bool) -> Result<()
     }
 }
 
-/// Read a non-streamed reply.
+/// Read a reply.
 pub(crate) fn parse_message(body: &Value, wants_json: bool) -> Result<ChatResponse, ProviderError> {
     check_stop(
         body["stop_reason"].as_str().unwrap_or_default(),
@@ -390,128 +367,6 @@ pub(crate) fn parse_message(body: &Value, wants_json: bool) -> Result<ChatRespon
     })
 }
 
-/// Collects the pieces of a streamed reply.
-#[derive(Default)]
-pub(crate) struct StreamState {
-    buffer: String,
-    calls: Vec<(usize, String, String, String)>,
-    /// Usage so far (the stream reports cumulative totals).
-    pub usage: Usage,
-    stop_reason: String,
-    stop_details: Value,
-}
-
-/// What a chunk of the stream produced.
-#[derive(Default)]
-pub(crate) struct StreamEvents {
-    /// Text to show now.
-    pub text: Vec<String>,
-    /// `message_stop` was seen.
-    pub done: bool,
-    /// An error event.
-    pub error: Option<ProviderError>,
-}
-
-impl StreamState {
-    /// Feed raw bytes; returns text deltas, completion and any error event.
-    pub fn push(&mut self, bytes: &[u8]) -> StreamEvents {
-        self.buffer.push_str(&String::from_utf8_lossy(bytes));
-        let mut events = StreamEvents::default();
-        while let Some(end) = self.buffer.find('\n') {
-            let line: String = self.buffer.drain(..=end).collect();
-            // The JSON carries its own `type`, so the `event:` lines are not needed.
-            let Some(data) = line.trim().strip_prefix("data:") else {
-                continue;
-            };
-            let Ok(ev) = serde_json::from_str::<Value>(data.trim()) else {
-                continue;
-            };
-            match ev["type"].as_str().unwrap_or_default() {
-                "message_start" => self.merge_usage(&ev["message"]["usage"]),
-                "content_block_start" if ev["content_block"]["type"] == "tool_use" => {
-                    self.calls.push((
-                        ev["index"].as_u64().unwrap_or(0) as usize,
-                        ev["content_block"]["id"]
-                            .as_str()
-                            .unwrap_or_default()
-                            .to_owned(),
-                        ev["content_block"]["name"]
-                            .as_str()
-                            .unwrap_or_default()
-                            .to_owned(),
-                        String::new(),
-                    ));
-                }
-                "content_block_delta" => match ev["delta"]["type"].as_str().unwrap_or_default() {
-                    "text_delta" => {
-                        if let Some(t) = ev["delta"]["text"].as_str().filter(|t| !t.is_empty()) {
-                            events.text.push(t.to_owned());
-                        }
-                    }
-                    "input_json_delta" => {
-                        let index = ev["index"].as_u64().unwrap_or(0) as usize;
-                        if let (Some(call), Some(part)) = (
-                            self.calls.iter_mut().find(|c| c.0 == index),
-                            ev["delta"]["partial_json"].as_str(),
-                        ) {
-                            call.3.push_str(part);
-                        }
-                    }
-                    _ => {}
-                },
-                "message_delta" => {
-                    self.merge_usage(&ev["usage"]);
-                    if let Some(r) = ev["delta"]["stop_reason"].as_str() {
-                        self.stop_reason = r.to_owned();
-                        self.stop_details = ev["delta"]["stop_details"].clone();
-                    }
-                }
-                "message_stop" => events.done = true,
-                "error" => events.error = Some(map_stream_error(&ev)),
-                _ => {}
-            }
-        }
-        events
-    }
-
-    /// Cumulative usage: a field that is present replaces the earlier value.
-    fn merge_usage(&mut self, usage: &Value) {
-        if usage.get("input_tokens").is_some() {
-            self.usage.input_tokens = n(&usage["input_tokens"]);
-        }
-        if usage.get("cache_read_input_tokens").is_some() {
-            self.usage.cached_input_tokens = n(&usage["cache_read_input_tokens"]);
-        }
-        if usage.get("cache_creation_input_tokens").is_some() {
-            self.usage.cache_write_tokens = n(&usage["cache_creation_input_tokens"]);
-        }
-        if usage.get("output_tokens").is_some() {
-            self.usage.output_tokens = n(&usage["output_tokens"]);
-        }
-    }
-
-    /// Tool calls assembled from the stream.
-    pub fn tool_calls(&self) -> Vec<ToolCall> {
-        self.calls
-            .iter()
-            .map(|(_, id, name, json)| ToolCall {
-                id: id.clone(),
-                name: name.clone(),
-                arguments: if json.trim().is_empty() {
-                    json!({})
-                } else {
-                    serde_json::from_str(json).unwrap_or(json!({}))
-                },
-            })
-            .collect()
-    }
-
-    /// The refusal or cut-off the stream ended with, if any.
-    pub fn finish(&self, wants_json: bool) -> Result<(), ProviderError> {
-        check_stop(&self.stop_reason, &self.stop_details, wants_json)
-    }
-}
-
 #[async_trait]
 impl LlmProvider for Anthropic {
     fn id(&self) -> &str {
@@ -529,48 +384,13 @@ impl LlmProvider for Anthropic {
     }
 
     async fn complete(&self, req: ChatRequest) -> Result<ChatResponse, ProviderError> {
-        let body = build_body(&req, false)?;
+        let body = build_body(&req)?;
         let resp = self.post(&body).await?;
         let parsed: Value = resp
             .json()
             .await
             .map_err(|_| ProviderError::Transport("unreadable reply".into()))?;
         parse_message(&parsed, req.response_schema.is_some())
-    }
-
-    async fn stream(&self, req: ChatRequest, tx: Sender<Delta>) -> Result<Usage, ProviderError> {
-        let body = build_body(&req, true)?;
-        let mut resp = self.post(&body).await?;
-        let mut state = StreamState::default();
-        let mut done = false;
-        while !done {
-            let Some(chunk) = resp
-                .chunk()
-                .await
-                .map_err(|e| ProviderError::Transport(e.without_url().to_string()))?
-            else {
-                break;
-            };
-            let events = state.push(&chunk);
-            if let Some(err) = events.error {
-                return Err(err);
-            }
-            done = events.done;
-            for text in events.text {
-                if tx.send(Delta::Text(text)).await.is_err() {
-                    // The receiver is gone: the user stopped. Dropping `resp` closes the connection.
-                    return Err(ProviderError::Cancelled);
-                }
-            }
-        }
-        if !done {
-            return Err(ProviderError::Transport("the stream ended early".into()));
-        }
-        state.finish(req.response_schema.is_some())?;
-        for call in state.tool_calls() {
-            let _ = tx.send(Delta::ToolCall(call)).await;
-        }
-        Ok(state.usage)
     }
 }
 
@@ -601,7 +421,7 @@ mod tests {
 
     #[test]
     fn the_static_prefix_is_marked_for_caching_and_nothing_else() {
-        let b = build_body(&request(), false).expect("body");
+        let b = build_body(&request()).expect("body");
         assert_eq!(b["system"][0]["cache_control"]["type"], "ephemeral");
         assert!(b["system"][1].get("cache_control").is_none());
         assert_eq!(b["max_tokens"], 300);
@@ -616,7 +436,7 @@ mod tests {
     fn at_most_four_breakpoints_and_the_last_ones_win() {
         let mut r = request();
         r.system = (0..6).map(|i| block(&format!("b{i}"), true)).collect();
-        let b = build_body(&r, false).expect("body");
+        let b = build_body(&r).expect("body");
         let marked: Vec<bool> = (0..6)
             .map(|i| b["system"][i].get("cache_control").is_some())
             .collect();
@@ -632,10 +452,9 @@ mod tests {
             description: "d".into(),
             input_schema: json!({ "type": "object" }),
         }];
-        let b = build_body(&r, true).expect("body");
+        let b = build_body(&r).expect("body");
         assert_eq!(b["output_config"]["format"]["type"], "json_schema");
         assert_eq!(b["tools"][0]["input_schema"]["type"], "object");
-        assert_eq!(b["stream"], true);
     }
 
     #[test]
@@ -645,18 +464,12 @@ mod tests {
             role: Role::Assistant,
             content: "prefill".into(),
         });
-        assert!(matches!(
-            build_body(&r, false),
-            Err(ProviderError::Unsupported(_))
-        ));
+        assert!(matches!(build_body(&r), Err(ProviderError::Unsupported(_))));
         r.messages = vec![Message {
             role: Role::Tool,
             content: "x".into(),
         }];
-        assert!(matches!(
-            build_body(&r, false),
-            Err(ProviderError::Unsupported(_))
-        ));
+        assert!(matches!(build_body(&r), Err(ProviderError::Unsupported(_))));
     }
 
     #[test]
@@ -726,49 +539,6 @@ mod tests {
         assert!(matches!(m(413, ""), ProviderError::ContextTooLong));
         assert!(matches!(m(402, ""), ProviderError::Transport(t) if t.contains("billing")));
         assert!(matches!(m(529, ""), ProviderError::Transport(t) if t.contains("overloaded")));
-    }
-
-    #[test]
-    fn the_stream_is_assembled_across_arbitrary_chunk_boundaries() {
-        let sse = concat!(
-            "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":25,\"cache_read_input_tokens\":100,\"cache_creation_input_tokens\":0,\"output_tokens\":1}}}\n\n",
-            "event: ping\ndata: {\"type\":\"ping\"}\n\n",
-            "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n",
-            "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hel\"}}\n\n",
-            "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"lo\"}}\n\n",
-            "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"list\",\"input\":{}}}\n\n",
-            "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"a\\\":\"}}\n\n",
-            "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"1}\"}}\n\n",
-            "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"},\"usage\":{\"output_tokens\":15}}\n\n",
-            "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
-        );
-        let mut s = StreamState::default();
-        let (mut text, mut done) = (String::new(), false);
-        for piece in sse.as_bytes().chunks(11) {
-            let ev = s.push(piece);
-            text.extend(ev.text);
-            done |= ev.done;
-        }
-        assert!(done);
-        assert_eq!(text, "Hello");
-        assert_eq!(s.tool_calls()[0].arguments, json!({ "a": 1 }));
-        // Input and cache fields from message_start survive; output is the cumulative final.
-        assert_eq!(
-            (
-                s.usage.input_tokens,
-                s.usage.cached_input_tokens,
-                s.usage.output_tokens
-            ),
-            (25, 100, 15)
-        );
-        assert!(s.finish(false).is_ok());
-    }
-
-    #[test]
-    fn an_error_event_in_the_stream_is_an_error() {
-        let mut s = StreamState::default();
-        let ev = s.push(b"event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n");
-        assert!(matches!(ev.error, Some(ProviderError::Transport(t)) if t.contains("overloaded")));
     }
 
     #[test]

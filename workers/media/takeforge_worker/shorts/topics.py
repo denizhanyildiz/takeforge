@@ -1,8 +1,7 @@
 """Persistent log of the video topics that have been made (produced_topics.json).
 
-Purpose: prevent making the same topic twice. Duplicate checking is now done by the MANAGER
-(Claude): when picking a new topic it reads this list (via topics_summary) and, if a very
-similar one exists, does not produce it. On a successful assembly the topic is appended here
+Purpose: prevent making the same topic twice. The app compares a new topic with this list
+(`crates/packs/src/topics.rs`). On a successful assembly the topic is appended here
 (append_topic). The log survives even if `output/` is cleared; it lives in the project root.
 """
 
@@ -30,16 +29,6 @@ def _is_list(raw):
         return isinstance(json.loads(raw.decode("utf-8")), list)
     except ValueError:
         return False
-
-
-def topics_summary(topics):
-    """A readable list for the manager (title + topic)."""
-    rows = []
-    for t in topics:
-        title = t.get("title") or t.get("topic") or ""
-        topic = t.get("topic") or ""
-        rows.append(f"- {title}" + (f"  (topic: {topic})" if topic and topic != title else ""))
-    return "\n".join(rows)
 
 
 def append_topic(topic, title=None):

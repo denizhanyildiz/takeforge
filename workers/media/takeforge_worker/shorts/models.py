@@ -9,23 +9,6 @@ import re
 from pydantic import BaseModel, Field, field_validator
 
 
-class Steps(BaseModel):
-    """Verified method steps (inside scenario.json as `verified_steps`)."""
-
-    method: str = ""
-    steps: list[str]
-    tip: str = ""
-    changes: list[str] = Field(default_factory=list)
-
-    @field_validator("steps")
-    @classmethod
-    def at_least_two_steps(cls, v):
-        v = [s.strip() for s in v if isinstance(s, str) and s.strip()]
-        if len(v) < 2:
-            raise ValueError("Not enough steps (>=2)")
-        return v
-
-
 class Scene(BaseModel):
     """One scene: narration (read by Kokoro) + a visual/motion prompt for Veo."""
 

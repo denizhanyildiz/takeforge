@@ -32,6 +32,7 @@ pub enum CastingError {
 #[derive(Deserialize)]
 struct File {
     default_hands: String,
+    default_set: String,
     ignore: Vec<String>,
     setting_attributes: Vec<String>,
     category: Vec<Category>,
@@ -82,6 +83,8 @@ pub struct CastRow {
 pub struct Casting {
     /// Channel presenter hands used when a video does not describe its own.
     pub default_hands: String,
+    /// Place used when neither the channel nor the video names one.
+    pub default_set: String,
     categories: Vec<Category>,
     ignore: Vec<String>,
     setting_attributes: Vec<String>,
@@ -118,17 +121,6 @@ fn prompts_of(data: &Value) -> Vec<(String, String)> {
     out
 }
 
-pub(crate) fn truthy(v: &Value) -> bool {
-    match v {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::String(s) => !s.is_empty(),
-        Value::Array(a) => !a.is_empty(),
-        Value::Object(o) => !o.is_empty(),
-        Value::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
-    }
-}
-
 impl Casting {
     /// Load from the text of `casting.toml`.
     pub fn from_toml(text: &str) -> Result<Self, CastingError> {
@@ -143,6 +135,7 @@ impl Casting {
         lexicon.sort_by_key(|(w, _, _)| std::cmp::Reverse(w.chars().count()));
         Ok(Self {
             default_hands: f.default_hands,
+            default_set: f.default_set,
             categories: f.category,
             ignore: f.ignore,
             setting_attributes: f.setting_attributes,
@@ -302,34 +295,6 @@ impl Casting {
         }
         (problems.is_empty(), problems)
     }
-
-    /// The question sheet for the user (`cast_questions.md`).
-    pub fn questions_markdown(&self, data: &Value, hands_default: &str) -> String {
-        let title = data.get("title").and_then(Value::as_str).unwrap_or("");
-        let mut l: Vec<String> = vec![
-            format!("# Cast questions — {title}"),
-            String::new(),
-            "Every visible thing must have a fixed look the user approved. Answer / correct each".into(),
-            "item; the manager writes the answers into `visual_bible` and sets".into(),
-            "`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.".into(),
-            String::new(),
-        ];
-        for r in self.cast_list(data, hands_default) {
-            let flag = if r.ask_always { " — **ASK**" } else { "" };
-            l.push(format!("## {} ({}){flag}", r.entity, r.category));
-            if !r.scenes.is_empty() {
-                l.push(format!("- appears in: {}", r.scenes.join(", ")));
-            }
-            let current = match &r.description {
-                Some(d) if truthy(d) => d.as_str().map_or_else(|| d.to_string(), str::to_owned),
-                _ => "**MISSING**".to_owned(),
-            };
-            l.push(format!("- current: {current}"));
-            l.push(format!("- decide: {}", r.attributes.join(", ")));
-            l.push(String::new());
-        }
-        l.join("\n") + "\n"
-    }
 }
 
 #[cfg(test)]
@@ -392,10 +357,6 @@ mod tests {
             assert_eq!(Value::Array(rows), case["cast_list"], "{case}");
             let (ok, problems) = c.status(data, hands);
             assert_eq!(json!([ok, problems]), case["status"], "{case}");
-            assert_eq!(
-                c.questions_markdown(data, hands),
-                case["markdown"].as_str().unwrap()
-            );
             let miss: Value = c
                 .uncovered(data, hands)
                 .into_iter()

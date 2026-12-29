@@ -2,7 +2,7 @@
 //! user's own AI Studio key.
 //!
 //! **Owns:** mapping [`ChatRequest`] to `models/{model}:generateContent` and back, schema output
-//! (`responseMimeType` + `responseJsonSchema`), streaming (`alt=sse`), usage with implicit-cache
+//! (`responseMimeType` + `responseJsonSchema`), usage with implicit-cache
 //! hits, typed errors and the bounded retry.
 //! **Never:** stores or logs the key (it travels in the `x-goog-api-key` header, never in the URL,
 //! so error text and logs cannot contain it; it is hidden from `Debug` and refused over plain http
@@ -21,11 +21,8 @@ use async_trait::async_trait;
 use reqwest::header::{HeaderMap, RETRY_AFTER};
 use reqwest::{Client, StatusCode};
 use serde_json::{json, Value};
-use tokio::sync::mpsc::Sender;
 
-use crate::{
-    Caps, ChatRequest, ChatResponse, Delta, LlmProvider, ProviderError, Role, ToolCall, Usage,
-};
+use crate::{Caps, ChatRequest, ChatResponse, LlmProvider, ProviderError, Role, ToolCall, Usage};
 
 /// Longest wait honoured from `retry-after`.
 const MAX_RETRY_WAIT: Duration = Duration::from_secs(30);
@@ -319,7 +316,7 @@ fn refusal(body: &Value) -> Option<ProviderError> {
     }
 }
 
-/// Text and tool calls of one response object (also one stream chunk).
+/// Text and tool calls of one response object.
 fn parts_of(body: &Value) -> (String, Vec<ToolCall>) {
     let mut text = String::new();
     let mut calls = Vec::new();
@@ -368,7 +365,7 @@ fn check_finish(body: &Value, wants_json: bool) -> Result<(), ProviderError> {
     }
 }
 
-/// Read a non-streamed reply.
+/// Read a reply.
 pub(crate) fn parse_response(
     body: &Value,
     wants_json: bool,
@@ -388,81 +385,6 @@ pub(crate) fn parse_response(
         tool_calls,
         usage: parse_usage(&body["usageMetadata"]),
     })
-}
-
-/// Collects the pieces of a streamed reply. Each SSE event is a whole response object.
-#[derive(Default)]
-pub(crate) struct StreamState {
-    buffer: String,
-    calls: Vec<ToolCall>,
-    /// Usage so far (each chunk that carries it replaces the earlier value).
-    pub usage: Usage,
-    last: Value,
-    any: bool,
-}
-
-/// What a chunk of the stream produced.
-#[derive(Default)]
-pub(crate) struct StreamEvents {
-    /// Text to show now.
-    pub text: Vec<String>,
-    /// An error object in the stream.
-    pub error: Option<ProviderError>,
-}
-
-impl StreamState {
-    /// Feed raw bytes; returns text deltas and any error event.
-    pub fn push(&mut self, bytes: &[u8]) -> StreamEvents {
-        self.buffer.push_str(&String::from_utf8_lossy(bytes));
-        let mut events = StreamEvents::default();
-        while let Some(end) = self.buffer.find('\n') {
-            let line: String = self.buffer.drain(..=end).collect();
-            let Some(data) = line.trim().strip_prefix("data:") else {
-                continue;
-            };
-            let Ok(ev) = serde_json::from_str::<Value>(data.trim()) else {
-                continue;
-            };
-            if ev.get("error").is_some() {
-                let code = ev["error"]["code"].as_u64().unwrap_or(500);
-                events.error = Some(map_error(
-                    StatusCode::from_u16(u16::try_from(code).unwrap_or(500))
-                        .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
-                    None,
-                    &ev.to_string(),
-                ));
-                continue;
-            }
-            self.any = true;
-            let (text, calls) = parts_of(&ev);
-            if !text.is_empty() {
-                events.text.push(text);
-            }
-            self.calls.extend(calls);
-            if ev.get("usageMetadata").is_some() {
-                self.usage = parse_usage(&ev["usageMetadata"]);
-            }
-            // Keep the verdict-bearing fields of the latest chunk (finish reason, block reason).
-            if ev["candidates"][0]["finishReason"].is_string() || ev.get("promptFeedback").is_some()
-            {
-                self.last = ev;
-            }
-        }
-        events
-    }
-
-    /// Tool calls assembled from the stream.
-    pub fn tool_calls(&self) -> Vec<ToolCall> {
-        self.calls.clone()
-    }
-
-    /// The refusal or cut-off the stream ended with, if any; an empty stream is an error.
-    pub fn finish(&self, wants_json: bool) -> Result<(), ProviderError> {
-        if !self.any && refusal(&self.last).is_none() {
-            return Err(ProviderError::Transport("the stream ended early".into()));
-        }
-        check_finish(&self.last, wants_json)
-    }
 }
 
 #[async_trait]
@@ -491,38 +413,6 @@ impl LlmProvider for Gemini {
             .await
             .map_err(|_| ProviderError::Transport("unreadable reply".into()))?;
         parse_response(&parsed, req.response_schema.is_some())
-    }
-
-    async fn stream(&self, req: ChatRequest, tx: Sender<Delta>) -> Result<Usage, ProviderError> {
-        let body = build_body(&req)?;
-        let mut resp = self
-            .post(
-                &format!("/models/{}:streamGenerateContent?alt=sse", req.model),
-                &body,
-            )
-            .await?;
-        let mut state = StreamState::default();
-        while let Some(chunk) = resp
-            .chunk()
-            .await
-            .map_err(|e| ProviderError::Transport(e.without_url().to_string()))?
-        {
-            let events = state.push(&chunk);
-            if let Some(err) = events.error {
-                return Err(err);
-            }
-            for text in events.text {
-                if tx.send(Delta::Text(text)).await.is_err() {
-                    // The receiver is gone: the user stopped. Dropping `resp` closes the connection.
-                    return Err(ProviderError::Cancelled);
-                }
-            }
-        }
-        state.finish(req.response_schema.is_some())?;
-        for call in state.tool_calls() {
-            let _ = tx.send(Delta::ToolCall(call)).await;
-        }
-        Ok(state.usage)
     }
 }
 
@@ -690,31 +580,6 @@ mod tests {
             ProviderError::ContextTooLong
         ));
         assert!(matches!(m(503, ""), ProviderError::Transport(t) if t.contains("overloaded")));
-    }
-
-    #[test]
-    fn the_stream_is_assembled_across_arbitrary_chunk_boundaries() {
-        let sse = concat!(
-            "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Hel\"}]}}],\"usageMetadata\":{\"promptTokenCount\":25,\"candidatesTokenCount\":1}}\r\n\r\n",
-            "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"lo\"},{\"functionCall\":{\"name\":\"list\",\"args\":{\"a\":1}}}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":25,\"cachedContentTokenCount\":10,\"candidatesTokenCount\":15}}\r\n\r\n"
-        );
-        let mut s = StreamState::default();
-        let mut text = String::new();
-        for piece in sse.as_bytes().chunks(13) {
-            text.extend(s.push(piece).text);
-        }
-        assert_eq!(text, "Hello");
-        assert_eq!(s.tool_calls()[0].arguments, json!({ "a": 1 }));
-        assert_eq!(
-            (
-                s.usage.input_tokens,
-                s.usage.cached_input_tokens,
-                s.usage.output_tokens
-            ),
-            (15, 10, 15)
-        );
-        assert!(s.finish(false).is_ok());
-        assert!(StreamState::default().finish(false).is_err());
     }
 
     #[test]

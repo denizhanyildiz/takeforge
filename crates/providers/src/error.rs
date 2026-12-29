@@ -32,7 +32,7 @@ pub enum ProviderError {
         /// The provider's refusal category, e.g. `cyber`.
         category: Option<String>,
     },
-    /// The user cancelled (e.g. closed the manual hand-off dialog).
+    /// The user cancelled (e.g. stopped the run).
     #[error("cancelled by user")]
     Cancelled,
     /// Network or server-side failure; usually retryable.

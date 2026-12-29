@@ -340,65 +340,6 @@ def uncovered(data, hands_default=""):
     return miss
 
 
-def cast_list(data, hands_default=""):
-    """Every visible entity with its category, current description and the attributes the
-    user must approve. Used for the question sheet."""
-    bible = data.get("visual_bible") or {}
-    rows, seen = [], set()
-    for key, desc in bible.items():
-        if key.lower() == "setting":
-            rows.append(
-                {
-                    "entity": "setting",
-                    "category": "setting",
-                    "description": desc,
-                    "attributes": [
-                        "room",
-                        "surfaces and materials",
-                        "backdrop",
-                        "light direction and time of day",
-                    ],
-                    "ask_always": False,
-                }
-            )
-            continue
-        cats = entities_in(f"{key} {desc if isinstance(desc, str) else ''}")
-        cat = next(iter(cats.values()), "other")
-        rows.append(
-            {
-                "entity": key,
-                "category": cat,
-                "description": desc,
-                "attributes": CATEGORIES.get(cat, {}).get("attributes", ["look"]),
-                "ask_always": CATEGORIES.get(cat, {}).get("ask_always", False),
-            }
-        )
-        seen.add(key.lower())
-    if hands_default and any("hands" in entities_in(p).values() for _, p in _scene_prompts(data)):
-        rows.insert(
-            0,
-            {
-                "entity": "hands (channel default)",
-                "category": "hands",
-                "description": hands_default,
-                "attributes": CATEGORIES["hands"]["attributes"],
-                "ask_always": True,
-            },
-        )
-    for w, info in uncovered(data, hands_default).items():
-        rows.append(
-            {
-                "entity": w,
-                "category": info["category"],
-                "description": None,
-                "scenes": info["scenes"],
-                "attributes": CATEGORIES[info["category"]]["attributes"],
-                "ask_always": CATEGORIES[info["category"]]["ask_always"],
-            }
-        )
-    return rows
-
-
 def casting_status(data, hands_default=""):
     """(ok, problems) - ok only when nothing is uncovered and the user approved the cast."""
     problems = []
@@ -411,24 +352,3 @@ def casting_status(data, hands_default=""):
     if not data.get("casting_confirmed"):
         problems.append("cast not approved by the user yet (casting_confirmed is not true)")
     return (not problems), problems
-
-
-def questions_markdown(data, hands_default=""):
-    """Question sheet for the user (written as cast_questions.md in the job folder)."""
-    L = [
-        f"# Cast questions — {data.get('title', '')}",
-        "",
-        "Every visible thing must have a fixed look the user approved. Answer / correct each",
-        "item; the manager writes the answers into `visual_bible` and sets",
-        "`casting_confirmed: true`. Items marked ASK are living beings: never decided silently.",
-        "",
-    ]
-    for r in cast_list(data, hands_default):
-        flag = " — **ASK**" if r["ask_always"] else ""
-        L.append(f"## {r['entity']} ({r['category']}){flag}")
-        if r.get("scenes"):
-            L.append(f"- appears in: {', '.join(r['scenes'])}")
-        L.append(f"- current: {r['description'] if r['description'] else '**MISSING**'}")
-        L.append(f"- decide: {', '.join(r['attributes'])}")
-        L.append("")
-    return "\n".join(L) + "\n"

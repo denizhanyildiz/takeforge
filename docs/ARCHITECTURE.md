@@ -37,7 +37,7 @@ automatic browser driving of Gemini/ChatGPT (rejected: token cost + provider ter
 │  Rust core (crates/)                                                                     │
 │   core        job graph, scheduler (heavy-job lock), events, budgets                     │
 │   providers   LlmProvider trait + adapters (Anthropic, OpenAI, Gemini, OpenAI-compatible)│
-│   packs       prompt packs: rules, templates, JSON schemas, expanders (versioned)        │
+│   packs       prompt packs: rules, templates, JSON schemas, lint (versioned)             │
 │   store       SQLite (rusqlite): projects, runs, cache, token ledger; OS keychain secrets│
 └───────────────────────────────┬──────────────────────────────────────────────────────────┘
                                 │ JSON-RPC 2.0 over stdio (spawned on demand, exits when idle)
@@ -166,9 +166,9 @@ just another adapter whose `complete()` waits for a human paste.
 ## 6. Token-saving strategy (the core product advantage)
 
 1. **Code expands, LLM decides.** The model outputs a compact scene JSON
-   (`narration, objects, start, action, end, camera?`). Rust expanders add everything deterministic:
+   (`narration, objects, start, action, end, camera?`). The media worker (`shorts/brief.py`, ADR-0015) adds everything deterministic:
    clip header, hands line, set/light, framing, RISK_GUARDS mitigations, physics guard, casting
-   lines, style, "no text/no speech/9:16". (Exactly how `brief.py` already works — keep it in code.)
+   lines, style, "no text/no speech/9:16".
    Estimated saving vs. having the LLM write full prompts: ~70–80 % of output tokens.
 2. **Static-first prompt layout + provider caching.** Pack rules (SCENARIO_GUIDE, ACCURACY_RULES…)
    are a fixed, versioned prefix marked cacheable → Anthropic prompt caching, OpenAI automatic prefix
@@ -236,11 +236,11 @@ takeforge/
 │  └─ src/                  React 19 + TS + PanelUI (Vite)
 ├─ crates/
 │  ├─ core/                 job graph, scheduler, events, budgets
-│  ├─ providers/            LlmProvider + adapters (anthropic, openai, gemini, openai_compat, manual)
-│  ├─ packs/                pack loader, template render, schema validation, expanders
+│  ├─ providers/            LlmProvider + adapters (anthropic, openai, gemini, openai_compat, the user's CLI)
+│  ├─ packs/                pack loader, template render, schema validation, lint, casting
 │  └─ store/                SQLite migrations, cache, ledger, keychain
 ├─ workers/media/           Python 3.12 (uv): JSON-RPC server; tts/stt/assemble (ported from shorts)
-├─ packs/youtube-short-howto/  rules.md, scenario.schema.json, risk_guards.toml, casting.toml, recipe.toml
+├─ packs/youtube-short-howto/  rules.md, scenario.schema.json, casting.toml, slop.toml, looks.toml
 ├─ docs/                    ARCHITECTURE.md (this file), ADRs (docs/adr/NNNN-*.md)
 ├─ .github/workflows/       ci.yml (fmt, clippy, test, ruff, pytest), release.yml (tauri build matrix)
 ├─ .gitignore  .editorconfig  LICENSE  README.md  THIRD_PARTY.md

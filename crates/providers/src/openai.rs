@@ -1,7 +1,7 @@
 //! The OpenAI-compatible adapter (TF-00055, ADR-0011 §5): OpenAI with a key, and any local server
 //! that speaks `/v1/chat/completions` (Ollama, LM Studio, llama.cpp, mlx-lm).
 //!
-//! **Owns:** mapping [`ChatRequest`] to the wire format and back, streaming, usage with cached
+//! **Owns:** mapping [`ChatRequest`] to the wire format and back, usage with cached
 //! tokens, typed errors, and the bounded retry on rate limits and server errors.
 //! **Never:** stores or logs a key (it is held only in memory for the `Authorization` header and
 //! hidden from `Debug`), sends a key over plain HTTP to a non-loopback host, or keeps history.
@@ -16,11 +16,8 @@ use async_trait::async_trait;
 use reqwest::header::{HeaderMap, AUTHORIZATION, RETRY_AFTER};
 use reqwest::{Client, StatusCode};
 use serde_json::{json, Value};
-use tokio::sync::mpsc::Sender;
 
-use crate::{
-    Caps, ChatRequest, ChatResponse, Delta, LlmProvider, ProviderError, Role, ToolCall, Usage,
-};
+use crate::{Caps, ChatRequest, ChatResponse, LlmProvider, ProviderError, Role, ToolCall, Usage};
 
 /// How the output-token cap is named on the wire.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -246,7 +243,7 @@ pub(crate) fn map_error(
 }
 
 /// The JSON request body for `req`.
-pub(crate) fn build_body(cfg: &Config, req: &ChatRequest, stream: bool) -> Value {
+pub(crate) fn build_body(cfg: &Config, req: &ChatRequest) -> Value {
     let mut messages: Vec<Value> = req
         .system
         .iter()
@@ -261,7 +258,7 @@ pub(crate) fn build_body(cfg: &Config, req: &ChatRequest, stream: bool) -> Value
         };
         json!({ "role": role, "content": m.content })
     }));
-    let mut body = json!({ "model": req.model, "messages": messages, "stream": stream });
+    let mut body = json!({ "model": req.model, "messages": messages, "stream": false });
     let cap = match cfg.token_param {
         TokenParam::MaxCompletionTokens => "max_completion_tokens",
         TokenParam::MaxTokens => "max_tokens",
@@ -281,14 +278,11 @@ pub(crate) fn build_body(cfg: &Config, req: &ChatRequest, stream: bool) -> Value
         body["response_format"] = json!({ "type": "json_schema", "json_schema": {
             "name": "reply", "schema": schema } });
     }
-    if stream {
-        body["stream_options"] = json!({ "include_usage": true });
-    }
     body
 }
 
-/// Token usage of a reply or of the last streamed chunk. Cached tokens are split out of the
-/// prompt count so the ledger can price them separately.
+/// Token usage of a reply. Cached tokens are split out of the prompt count so the ledger
+/// can price them separately.
 pub(crate) fn parse_usage(usage: &Value) -> Usage {
     let n = |v: &Value| u32::try_from(v.as_u64().unwrap_or(0)).unwrap_or(u32::MAX);
     let prompt = n(&usage["prompt_tokens"]);
@@ -318,7 +312,7 @@ fn parse_tool_call(call: &Value, index: usize) -> Option<ToolCall> {
     })
 }
 
-/// Read a non-streamed reply.
+/// Read a reply.
 pub(crate) fn parse_completion(
     body: &Value,
     wants_json: bool,
@@ -347,84 +341,6 @@ pub(crate) fn parse_completion(
     })
 }
 
-/// Collects the pieces of a streamed reply.
-#[derive(Default)]
-pub(crate) struct StreamState {
-    buffer: String,
-    calls: Vec<(String, String, String)>,
-    /// Usage from the final chunk.
-    pub usage: Usage,
-}
-
-/// What one chunk of the stream produced.
-#[derive(Default)]
-pub(crate) struct StreamEvents {
-    /// Text to show now.
-    pub text: Vec<String>,
-    /// Tool calls complete at the end of the stream.
-    pub done: bool,
-}
-
-impl StreamState {
-    /// Feed raw bytes; returns text deltas and whether `[DONE]` was seen.
-    pub fn push(&mut self, bytes: &[u8]) -> StreamEvents {
-        self.buffer.push_str(&String::from_utf8_lossy(bytes));
-        let mut events = StreamEvents::default();
-        while let Some(end) = self.buffer.find('\n') {
-            let line: String = self.buffer.drain(..=end).collect();
-            let Some(data) = line.trim().strip_prefix("data:") else {
-                continue;
-            };
-            let data = data.trim();
-            if data == "[DONE]" {
-                events.done = true;
-                continue;
-            }
-            let Ok(chunk) = serde_json::from_str::<Value>(data) else {
-                continue;
-            };
-            if chunk["usage"].is_object() {
-                self.usage = parse_usage(&chunk["usage"]);
-            }
-            let delta = &chunk["choices"][0]["delta"];
-            if let Some(t) = delta["content"].as_str().filter(|t| !t.is_empty()) {
-                events.text.push(t.to_string());
-            }
-            for call in delta["tool_calls"].as_array().into_iter().flatten() {
-                let i = call["index"].as_u64().unwrap_or(0) as usize;
-                while self.calls.len() <= i {
-                    self.calls.push(Default::default());
-                }
-                if let Some(id) = call["id"].as_str() {
-                    self.calls[i].0 = id.to_string();
-                }
-                if let Some(n) = call["function"]["name"].as_str() {
-                    self.calls[i].1.push_str(n);
-                }
-                if let Some(a) = call["function"]["arguments"].as_str() {
-                    self.calls[i].2.push_str(a);
-                }
-            }
-        }
-        events
-    }
-
-    /// The tool calls assembled from the stream.
-    pub fn tool_calls(&self) -> Vec<ToolCall> {
-        self.calls
-            .iter()
-            .enumerate()
-            .filter_map(|(i, (id, name, args))| {
-                parse_tool_call(
-                    &json!({ "id": (!id.is_empty()).then_some(id),
-                             "function": { "name": name, "arguments": args } }),
-                    i,
-                )
-            })
-            .collect()
-    }
-}
-
 #[async_trait]
 impl LlmProvider for OpenAiCompat {
     fn id(&self) -> &str {
@@ -442,39 +358,13 @@ impl LlmProvider for OpenAiCompat {
     }
 
     async fn complete(&self, req: ChatRequest) -> Result<ChatResponse, ProviderError> {
-        let body = build_body(&self.cfg, &req, false);
+        let body = build_body(&self.cfg, &req);
         let resp = self.post(&body).await?;
         let parsed: Value = resp
             .json()
             .await
             .map_err(|_| ProviderError::Transport("unreadable reply".into()))?;
         parse_completion(&parsed, req.response_schema.is_some())
-    }
-
-    async fn stream(&self, req: ChatRequest, tx: Sender<Delta>) -> Result<Usage, ProviderError> {
-        let body = build_body(&self.cfg, &req, true);
-        let mut resp = self.post(&body).await?;
-        let mut state = StreamState::default();
-        let mut done = false;
-        while !done {
-            let chunk = resp
-                .chunk()
-                .await
-                .map_err(|e| ProviderError::Transport(e.without_url().to_string()))?;
-            let Some(chunk) = chunk else { break };
-            let events = state.push(&chunk);
-            done = events.done;
-            for text in events.text {
-                if tx.send(Delta::Text(text)).await.is_err() {
-                    // The receiver is gone: the user stopped. Dropping `resp` closes the connection.
-                    return Err(ProviderError::Cancelled);
-                }
-            }
-        }
-        for call in state.tool_calls() {
-            let _ = tx.send(Delta::ToolCall(call)).await;
-        }
-        Ok(state.usage)
     }
 }
 
@@ -510,7 +400,7 @@ mod tests {
             response_schema: Some(json!({ "type": "object" })),
             max_output_tokens: 300,
         };
-        let b = build_body(&cfg(TokenParam::MaxCompletionTokens), &req, false);
+        let b = build_body(&cfg(TokenParam::MaxCompletionTokens), &req);
         assert_eq!(
             b["messages"][0],
             json!({ "role": "system", "content": "rules" })
@@ -520,10 +410,8 @@ mod tests {
         assert!(b.get("max_tokens").is_none());
         assert_eq!(b["tools"][0]["function"]["name"], "t");
         assert_eq!(b["response_format"]["type"], "json_schema");
-        assert!(b.get("stream_options").is_none());
-        let s = build_body(&cfg(TokenParam::MaxTokens), &req, true);
+        let s = build_body(&cfg(TokenParam::MaxTokens), &req);
         assert_eq!(s["max_tokens"], 300);
-        assert_eq!(s["stream_options"]["include_usage"], true);
     }
 
     #[test]
@@ -571,38 +459,6 @@ mod tests {
         let ok = json!({ "choices": [{ "message": { "content": "{\"a\":1}" } }] });
         assert_eq!(parse_completion(&ok, true).expect("ok").text, "{\"a\":1}");
         assert!(parse_completion(&prose, false).is_ok());
-    }
-
-    #[test]
-    fn the_stream_is_assembled_across_chunk_boundaries() {
-        let mut s = StreamState::default();
-        let mut text = Vec::new();
-        let sse = concat!(
-            "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\n",
-            "data: {\"choices\":[{\"delta\":{\"content\":\"lo\"}}]}\n\n",
-            "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"list\",\"arguments\":\"{\\\"a\\\"\"}}]}}]}\n\n",
-            "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\":1}\"}}]}}]}\n\n",
-            "data: {\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":2}}\n\n",
-            "data: [DONE]\n\n"
-        );
-        let bytes = sse.as_bytes();
-        let mut done = false;
-        // Awkward 7-byte chunks split lines and UTF-8 alike.
-        for piece in bytes.chunks(7) {
-            let ev = s.push(piece);
-            text.extend(ev.text);
-            done |= ev.done;
-        }
-        assert!(done);
-        assert_eq!(text.concat(), "Hello");
-        let calls = s.tool_calls();
-        assert_eq!(calls.len(), 1);
-        assert_eq!(
-            (calls[0].id.as_str(), calls[0].name.as_str()),
-            ("c1", "list")
-        );
-        assert_eq!(calls[0].arguments, json!({ "a": 1 }));
-        assert_eq!((s.usage.input_tokens, s.usage.output_tokens), (9, 2));
     }
 
     #[test]

@@ -248,4 +248,21 @@ mod tests {
         assert!(parse("{").is_empty());
         assert!(parse(r#"{"a":1}"#).is_empty());
     }
+
+    #[test]
+    fn topic_log_equals_the_legacy_one() {
+        let t: Value =
+            serde_json::from_str(include_str!("../tests/golden/topics.json")).expect("fixture");
+        let mut list = Vec::new();
+        for pair in t["seq"].as_array().expect("fixture") {
+            append(
+                &mut list,
+                pair[0].as_str().expect("fixture"),
+                pair[1].as_str(),
+                "2026-12-21",
+            );
+        }
+        assert_eq!(Value::Array(list.clone()), t["final"]);
+        assert_eq!(summary(&list), t["summary"].as_str().expect("fixture"));
+    }
 }

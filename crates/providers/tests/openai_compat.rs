@@ -7,9 +7,7 @@ use std::time::Duration;
 use common::{serve, Reply};
 use serde_json::{json, Value};
 use takeforge_providers::openai::{Config, OpenAiCompat, TokenParam};
-use takeforge_providers::{
-    ChatRequest, Delta, LlmProvider, Message, ProviderError, Role, SystemBlock,
-};
+use takeforge_providers::{ChatRequest, LlmProvider, Message, ProviderError, Role, SystemBlock};
 
 fn adapter(base_url: String, key: Option<&str>) -> OpenAiCompat {
     OpenAiCompat::new(Config {
@@ -197,47 +195,6 @@ async fn nothing_listening_is_a_transport_error() {
         .await
         .expect_err("down");
     assert!(matches!(err, ProviderError::Transport(_)));
-}
-
-#[tokio::test]
-async fn streaming_delivers_text_tool_calls_and_usage() {
-    let sse = concat!(
-        "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\n",
-        "data: {\"choices\":[{\"delta\":{\"content\":\"lo\"}}]}\n\n",
-        "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"list\",\"arguments\":\"{}\"}}]}}]}\n\n",
-        "data: {\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":2}}\n\n",
-        "data: [DONE]\n\n"
-    );
-    let fake = serve(vec![Reply::sse(sse)]).await;
-    let (tx, mut rx) = tokio::sync::mpsc::channel(16);
-    let usage = adapter(fake.base_url(), None)
-        .stream(request(), tx)
-        .await
-        .expect("stream");
-    let mut text = String::new();
-    let mut calls = 0;
-    while let Some(d) = rx.recv().await {
-        match d {
-            Delta::Text(t) => text.push_str(&t),
-            Delta::ToolCall(_) => calls += 1,
-        }
-    }
-    assert_eq!((text.as_str(), calls), ("Hello", 1));
-    assert_eq!((usage.input_tokens, usage.output_tokens), (9, 2));
-    assert!(fake.seen()[0].contains("\"stream\":true"));
-}
-
-#[tokio::test]
-async fn closing_the_receiver_cancels_the_stream() {
-    let sse = "data: {\"choices\":[{\"delta\":{\"content\":\"x\"}}]}\n\ndata: [DONE]\n\n";
-    let fake = serve(vec![Reply::sse(sse)]).await;
-    let (tx, rx) = tokio::sync::mpsc::channel(1);
-    drop(rx);
-    let err = adapter(fake.base_url(), None)
-        .stream(request(), tx)
-        .await
-        .expect_err("cancelled");
-    assert!(matches!(err, ProviderError::Cancelled));
 }
 
 #[tokio::test]

@@ -7,7 +7,7 @@ notes file, so any writer (Claude now, a local LLM later) is held to the same st
 1. `sanitize_hype` - banned hype ("easy", "perfect", "in seconds", "hack"...) is REMOVED or
    replaced automatically from title / description / narration / hashtags.
 2. `SLOP_PHRASES` - a catalog of AI-tell phrases (trigger regex -> why it reads as slop, plus
-   the case that taught it). `prompts.VOICE_RULES` lists them for the writer up front.
+   the case that taught it). The pack's `rules/voice.md` lists them for the writer up front.
 3. `slop_findings` - structural tells the regexes cannot see: staccato "Do X. Do Y. Done."
    runs, no contractions, monotone sentence length, the same opener word over and over,
    exclamation marks, em-dash chains, emoji, a rhetorical-question hook, hashtag spam.
@@ -204,11 +204,6 @@ _PHRASE_RE = [(p, re.compile(p["re"], re.I)) for p in SLOP_PHRASES]
 
 _EMOJI = re.compile("[\U0001f300-\U0001faff\u2600-\u27bf\U0001f000-\U0001f2ff]")
 _CONTRACTION = re.compile(r"\b\w+'(?:s|re|ll|ve|d|t|m)\b", re.I)
-
-
-def banned_phrases_text():
-    """Human-readable list of the catalog for the writing rules (prompts.VOICE_RULES)."""
-    return "\n".join(f"  - {p['examples']} ({p['why']})" for p in SLOP_PHRASES)
 
 
 def _sentences(text):

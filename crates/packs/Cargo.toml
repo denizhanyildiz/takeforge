@@ -1,6 +1,6 @@
 [package]
 name = "takeforge-packs"
-description = "Loads and validates prompt packs; deterministic expanders such as risk guards."
+description = "Loads and validates prompt packs; lint, casting rules and the topic log."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -4,6 +4,8 @@
 
 # Channel presenter hands used when a video does not describe its own (user decision 2026-12-11).
 default_hands = "the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms"
+# The place of a video that names none; what the media worker uses (`shorts/config.py`, VEO_SET).
+default_set = "a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left"
 
 # Substances and effects that never need casting (the physics and style guards cover them).
 ignore = ["air", "bubbles", "foam", "frame", "juice", "light", "smoke", "steam", "water"]

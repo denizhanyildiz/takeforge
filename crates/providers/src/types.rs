@@ -114,15 +114,6 @@ pub struct ChatResponse {
     pub usage: Usage,
 }
 
-/// A streamed piece of output.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum Delta {
-    /// More text.
-    Text(String),
-    /// A tool call has been fully received.
-    ToolCall(ToolCall),
-}
-
 /// What a provider/model can do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Caps {

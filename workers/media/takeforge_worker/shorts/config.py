@@ -38,7 +38,6 @@ ENC = [
 # Folders
 FONTS = ROOT / "fonts"  # OFL fonts (subtitles + thumbnails)
 VOICES_DIR = ROOT / "voices"  # local Kokoro voice .pt files
-OUTPUT_DIR = ROOT / "output"  # produced videos (each job in its own folder)
 TOPICS_LOG = ROOT / "produced_topics.json"  # history of made topics (duplicate prevention)
 
 # Settings for the Veo clips (generated in Flow)
@@ -68,7 +67,7 @@ if all(old in str(VEO_STYLE) for old, _ in _COOKING):
 
 # Physics guard appended to every Veo prompt (settings.json -> veo_physics). Video models tend to
 # break real-world physics (utensils passing through glass, extra hands, morphing objects);
-# this block states the invariants explicitly. See prompts.REALISM_RULES.
+# this block states the invariants explicitly. See the pack's `rules/realism.md`.
 VEO_PHYSICS = CFG.get(
     "veo_physics",
     "physically accurate real-world motion, solid objects never "

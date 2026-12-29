@@ -24,14 +24,6 @@ impl Reply {
         }
     }
 
-    pub fn sse(body: &str) -> Self {
-        Self {
-            status: 200,
-            headers: vec![("Content-Type", "text/event-stream".into())],
-            body: body.into(),
-        }
-    }
-
     pub fn with_header(mut self, name: &'static str, value: &str) -> Self {
         self.headers.push((name, value.into()));
         self
