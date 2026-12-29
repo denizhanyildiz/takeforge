@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use takeforge_providers::{ChatRequest, Message, Role, SystemBlock};
 use tauri::{ipc, AppHandle, State};
 
-use crate::{commands, jobs, models, usage, write, AppState};
+use crate::{commands, english, jobs, models, usage, write, AppState};
 
 /// The longest text the user can send in one field.
 const TEXT_MAX: usize = 1500;
@@ -135,10 +135,13 @@ fn look_of(job: &Path) -> String {
 pub async fn claude_scene_draw(
     app: AppHandle,
     state: State<'_, AppState>,
-    wish: Wish,
+    mut wish: Wish,
 ) -> Result<String, String> {
     let route = route_of(&wish.cli)?;
     let job = jobs::job_dir(&commands::pipeline_root(&state).await?, &wish.job)?;
+    let count = english::For::job(&job);
+    wish.show = english::to_english(&app, &wish.show, &count).await?;
+    wish.change = english::to_english(&app, &wish.change, &count).await?;
     let scenario = jobs::read_scenario_file(&job).unwrap_or_default();
     let user = request_text(&wish, &scenario, &look_of(&job))?;
     let rules = std::fs::read_to_string(models::pack_dir().join("rules/claude_scene.md"))

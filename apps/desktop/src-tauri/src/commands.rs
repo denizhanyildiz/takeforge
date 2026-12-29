@@ -129,13 +129,22 @@ pub(crate) async fn pipeline_root(state: &AppState) -> Result<PathBuf, String> {
 /// The hand-off prompt the user pastes into their own chat model. Built natively from the pack
 /// (TF-00066); only the job's topic is read from its `scenario.json`.
 #[tauri::command]
-pub async fn scenario_prompt(job: PathBuf) -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(move || handoff(&job))
-        .await
-        .map_err(|e| format!("The prompt task failed: {e}"))?
+pub async fn scenario_prompt(app: AppHandle, job: PathBuf) -> Result<Value, String> {
+    let topic = job_topic(job.clone())?;
+    // Someone who only copies and pastes may have no model here that can translate.
+    let english = crate::english::topic(&app, &job, &topic).await;
+    let english = english.unwrap_or_else(|_| topic.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        let pack = crate::looks::pack_for(&job)?;
+        Ok(json!({ "job": job, "topic": topic, "prompt": pack.handoff_prompt(&english) }))
+    })
+    .await
+    .map_err(|e| format!("The prompt task failed: {e}"))?
 }
 
-fn handoff(job: &Path) -> Result<Value, String> {
+/// The topic of a video, as the user wrote it.
+#[tauri::command]
+pub fn job_topic(job: PathBuf) -> Result<String, String> {
     let file = job.join("scenario.json");
     let text = std::fs::read_to_string(&file)
         .map_err(|e| format!("Could not read {}: {e}", file.display()))?;
@@ -153,8 +162,7 @@ fn handoff(job: &Path) -> Result<Value, String> {
             job.display()
         ));
     }
-    let pack = crate::looks::pack_for(job)?;
-    Ok(json!({ "job": job, "topic": topic, "prompt": pack.handoff_prompt(&topic) }))
+    Ok(topic)
 }
 
 /// Validate the pasted chat reply and save it as the job's `scenario.json`. Native since
@@ -258,6 +266,18 @@ pub async fn save_cast(
     answers: HashMap<String, String>,
 ) -> Result<Value, String> {
     let root = pipeline_root(&state).await?;
+    let mut answers = answers;
+    // Clip prompts are English and the looks go into them. What stands there already is kept.
+    let has = jobs::read_scenario_file(&jobs::job_dir(&root, &job)?).unwrap_or_default();
+    for (entity, look) in &mut answers {
+        if has["visual_bible"][entity.as_str()].as_str() != Some(look.as_str()) {
+            let count = crate::english::For::job(&job);
+            // Without a model that translates, the user's own words are better than none.
+            if let Ok(english) = crate::english::to_english(&app, look, &count).await {
+                *look = english;
+            }
+        }
+    }
     let answers = json!(answers);
     run_with_pack(job, move |pack, job| {
         let hands = crate::models::channel_hands(&app, pack)?;

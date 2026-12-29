@@ -13,7 +13,7 @@ use takeforge_packs::{lint::Lint, topics, Pack};
 use takeforge_providers::{ChatRequest, Message, Role, SystemBlock};
 use tauri::{AppHandle, State};
 
-use crate::{jobs, models, usage, write, AppState};
+use crate::{english, jobs, models, usage, write, AppState};
 
 /// The longest "what is your channel about" the user can send.
 const ABOUT_MAX: usize = 300;
@@ -35,7 +35,7 @@ fn known_videos(root: &Path) -> Vec<Value> {
 }
 
 /// The user's request as the message the model reads.
-fn request_text(about: &str, known: &[Value]) -> Result<String, String> {
+fn request_text(about: &str, known: &[Value], language: &str) -> Result<String, String> {
     let about = about.trim();
     if about.is_empty() || about.chars().count() > ABOUT_MAX {
         return Err(format!(
@@ -44,7 +44,7 @@ fn request_text(about: &str, known: &[Value]) -> Result<String, String> {
     }
     let list = topics::summary(&known[..known.len().min(KNOWN_MAX)]);
     Ok(format!(
-        "The channel is about: {about}\n\nVideos it already has:\n{}",
+        "The channel is about: {about}\nWrite the ideas in: {language}\n\nVideos it already has:\n{}",
         if list.is_empty() { "(none)" } else { &list }
     ))
 }
@@ -83,7 +83,13 @@ pub async fn topic_ideas(
         .map(|t| json!({ "topic": t }))
         .chain(videos)
         .collect();
-    let user = request_text(&about, &known)?;
+    let count = english::For {
+        run: usage::IDEAS_RUN.into(),
+        job: None,
+    };
+    request_text(&about, &known, "")?; // refuses a wrong text before it is translated
+    let about = english::to_english(&app, &about, &count).await?;
+    let user = request_text(&about, &known, english::app_language(&app))?;
     let project = models::load_project(&models::project_path(&app)?)?;
     let route = project
         .route(takeforge_core::Role::Drafter)
@@ -147,14 +153,16 @@ mod tests {
     #[test]
     fn the_request_lists_the_known_videos_and_needs_a_channel() {
         let known = [json!({ "title": "How to Froth Milk" })];
-        let text = request_text(" coffee at home ", &known).expect("valid");
-        assert!(text.starts_with("The channel is about: coffee at home\n"));
+        let text = request_text(" coffee at home ", &known, "Turkish").expect("valid");
+        assert!(
+            text.starts_with("The channel is about: coffee at home\nWrite the ideas in: Turkish\n")
+        );
         assert!(text.ends_with("- How to Froth Milk"));
-        assert!(request_text("coffee", &[])
+        assert!(request_text("coffee", &[], "English")
             .expect("valid")
             .ends_with("(none)"));
-        assert!(request_text("  ", &known).is_err());
-        assert!(request_text(&"x".repeat(301), &known).is_err());
+        assert!(request_text("  ", &known, "English").is_err());
+        assert!(request_text(&"x".repeat(301), &known, "English").is_err());
     }
 
     #[test]

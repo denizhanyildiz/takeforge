@@ -23,13 +23,22 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::{Mutex, Notify};
 
+use crate::english::{self, For, Helper};
 use crate::tools::{self, AppHost, Host, Permissions, Reply};
 use crate::usage::{self, estimate};
 use crate::{bridge, commands};
 
-const INSTRUCTIONS: &str = "You are the assistant inside Takeforge, a desktop app that makes \
-short how-to videos. You cannot read files or open links yourself. Answer in the language the user \
-writes in.";
+/// What every conversation begins with. `language` is the app's: messages arrive in English,
+/// translated, and the answers are read in the app's language.
+fn about_you(language: &str) -> String {
+    format!(
+        "You are the assistant inside Takeforge, a desktop app that makes short how-to videos. You \
+cannot read files or open links yourself. The user's messages are translated to English for you. \
+Answer in {language}, whatever language the messages are in, also the question and the options of \
+ask_user. What goes to other models stays in English: looks of the cast, what a clip shows, video \
+prompts. The texts of a video are in the video's own language, as its writing rules say."
+    )
+}
 
 /// Why a chat command failed, in words for the screen.
 #[derive(Debug, thiserror::Error)]
@@ -71,7 +80,11 @@ pub enum Role {
 #[serde(rename_all = "camelCase")]
 pub struct Message {
     pub role: Role,
+    /// What the model reads: a message of the user is in English.
     pub text: String,
+    /// The user's own words, when `text` is their translation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original: Option<String>,
     pub tool: CliTool,
     pub model: String,
     /// The answer failed, with the tool's own message.
@@ -791,6 +804,8 @@ pub struct Outgoing {
     tool: CliTool,
     model: String,
     text: String,
+    /// The user's own words when the window had `text` translated already (the Translate button).
+    original: Option<String>,
     /// Writing rules of the video, taken when a conversation begins.
     context: Option<String>,
 }
@@ -800,7 +815,7 @@ pub struct Outgoing {
 pub async fn chat_send(
     app: AppHandle,
     chat: State<'_, ChatState>,
-    message: Outgoing,
+    mut message: Outgoing,
 ) -> Result<Conversation, String> {
     if !chat.enabled() {
         return Err(ChatError::Off.into());
@@ -823,6 +838,22 @@ pub async fn chat_send(
         running.insert(message.id.clone(), stop.clone());
     }
     let id = message.id.clone();
+    let text = match in_english(&app, &message, &text, &stop).await {
+        Ok(english) => {
+            if english != text {
+                message.original = Some(text);
+                let _ = app.emit(
+                    "chat-translated",
+                    json!({ "id": id, "text": english, "original": message.original }),
+                );
+            }
+            english
+        }
+        Err(e) => {
+            chat.running.lock().await.remove(&id);
+            return Err(e);
+        }
+    };
     let result = turn(&chat, &program, message, text, &stop, Some(&app), |piece| {
         let _ = app.emit("chat-event", json!({ "id": id, "text": piece }));
     })
@@ -830,6 +861,30 @@ pub async fn chat_send(
     chat.permissions.end_turn(&id);
     chat.running.lock().await.remove(&id);
     Ok(result?)
+}
+
+/// The message in English; asks the small model unless it is English already.
+async fn in_english(
+    app: &AppHandle,
+    message: &Outgoing,
+    text: &str,
+    stop: &Notify,
+) -> Result<String, String> {
+    if message.original.is_some() || english::looks_english(text) {
+        return Ok(text.to_owned());
+    }
+    let count = For {
+        run: usage_run(&message.id),
+        job: message.job.as_deref().map(Path::new),
+    };
+    let also = Helper {
+        tool: message.tool,
+        model: message.model.clone(),
+    };
+    tokio::select! {
+        done = english::translate(app, text, &count, Some(also)) => done,
+        () = stop.notified() => Err("Stopped before it was sent.".into()),
+    }
 }
 
 /// Ledger run of a conversation, so its calls can be given to the video it leads to.
@@ -894,7 +949,10 @@ async fn turn(
     let mut conversation = chat.load(&send.id)?.unwrap_or_else(|| Conversation {
         id: send.id.clone(),
         job: send.job.clone(),
-        title: text.lines().next().unwrap_or("").chars().take(60).collect(),
+        title: {
+            let own = send.original.as_deref().unwrap_or(&text);
+            own.lines().next().unwrap_or("").chars().take(60).collect()
+        },
         updated: now(),
         messages: Vec::new(),
         context: send.context.clone().unwrap_or_default(),
@@ -903,19 +961,23 @@ async fn turn(
     let message = |role, text| Message {
         role,
         text,
+        original: None,
         tool: send.tool,
         model: send.model.clone(),
         error: None,
         stopped: false,
         actions: Vec::new(),
     };
-    conversation.messages.push(message(Role::User, text));
+    let mut asked = message(Role::User, text);
+    asked.original = send.original.clone();
+    conversation.messages.push(asked);
     let started = Instant::now();
     conversation.updated = now();
     chat.save(&conversation)?;
 
     // The app's tools, where the CLI can take them.
-    let mut instructions = format!("{INSTRUCTIONS}\n\n{}", tools::INSTRUCTIONS);
+    let language = app.map_or("English", english::app_language);
+    let mut instructions = format!("{}\n\n{}", about_you(language), tools::INSTRUCTIONS);
     if send.tool == CliTool::Antigravity {
         instructions.push_str("\n\n");
         instructions.push_str(&tools::outline());
@@ -1063,20 +1125,22 @@ async fn turn(
     Ok(conversation)
 }
 
-/// The longest selection sent to the small model, in characters.
-const POLISH_LIMIT: usize = 4000;
-
-/// The arguments of [`chat_polish`].
+/// The arguments of [`chat_polish`] and [`chat_translate`].
 #[derive(Deserialize)]
 pub struct Polish {
     /// The conversation and its video, for the token count.
     id: String,
     job: Option<String>,
     text: String,
-    /// `spelling` or `clearer`.
-    mode: String,
-    tool: CliTool,
-    model: String,
+}
+
+impl Polish {
+    fn count(&self) -> For<'_> {
+        For {
+            run: usage_run(&self.id),
+            job: self.job.as_deref().map(Path::new),
+        }
+    }
 }
 
 /// What the small model is told for each kind of fix.
@@ -1085,114 +1149,30 @@ fn polish_instructions(mode: &str) -> Result<&'static str, ChatError> {
         "spelling" => Ok(
             "Fix the spelling, punctuation and obvious typos of the text the user \
 gives you. Change nothing else: keep every word that is correct, the language, the tone and the \
-line breaks.",
+line breaks. Reply with the resulting text only: no comment, no quotes.",
         ),
         "clearer" => Ok(
             "Rewrite the text the user gives you so it is clearer and more direct. \
-Keep the meaning, the language, and every name, number and instruction; add nothing.",
+Keep the meaning, the language, and every name, number and instruction; add nothing. Reply with \
+the resulting text only: no comment, no quotes.",
         ),
         _ => Err(ChatError::Refused("Unknown fix.")),
     }
 }
 
-/// The model's reply without a wrapping code fence or quotes it may add around the text.
-fn polished(reply: &str) -> String {
-    let text = reply.trim();
-    let text = text
-        .strip_prefix("```")
-        .and_then(|t| t.rsplit_once("```").map(|(body, _)| body))
-        .map(|body| body.split_once('\n').map_or(body, |(_, rest)| rest))
-        .unwrap_or(text);
-    text.trim().to_string()
+/// Fix a piece of the message box with the small model from Settings. Nothing is saved; the
+/// screen shows the change and the user accepts or drops it.
+#[tauri::command]
+pub async fn chat_polish(app: AppHandle, request: Polish, mode: String) -> Result<String, String> {
+    let task = polish_instructions(&mode)?;
+    let count = request.count();
+    english::small_model(&app, task, &request.text, "text_fix", &count, None).await
 }
 
-/// Fix a piece of the message box with a small model: Claude Haiku through the user's Claude Code,
-/// or a model on this computer. Nothing is saved; the screen shows the change and the user
-/// accepts or drops it.
+/// The message box in good English, before it is sent (the Translate button).
 #[tauri::command]
-pub async fn chat_polish(
-    app: AppHandle,
-    chat: State<'_, ChatState>,
-    request: Polish,
-) -> Result<String, String> {
-    let Polish {
-        id,
-        job,
-        text,
-        mode,
-        tool,
-        model,
-    } = request;
-    if !chat.enabled() {
-        return Err(ChatError::Off.into());
-    }
-    if text.trim().is_empty() || text.chars().count() > POLISH_LIMIT {
-        return Err(
-            ChatError::Refused("Select a shorter piece of text (up to 4000 characters).").into(),
-        );
-    }
-    let task = polish_instructions(&mode)?;
-    let system = format!("{task} Reply with the resulting text only: no comment, no quotes.");
-    let started = Instant::now();
-    let sent = estimate(&system) + estimate(&text);
-    let reply = if tool == CliTool::Local {
-        let servers = local::detect().await;
-        let server = servers
-            .iter()
-            .find(|s| s.models.contains(&model))
-            .or(servers.first())
-            .ok_or(ChatError::Refused("No local model server answers."))?;
-        let history = [
-            json!({ "role": "system", "content": system }),
-            json!({ "role": "user", "content": text }),
-        ];
-        local::round(server.port, &model, &history, &[])
-            .await
-            .map_err(|e| e.to_string())?
-            .text
-    } else {
-        let program = find_program(tool).ok_or(ChatError::NotInstalled(tool.program()))?;
-        let args = tool
-            .turn_args(&model, None, &system, None)
-            .map_err(ChatError::Refused)?;
-        let prompt = if tool.instructions_in_prompt() {
-            format!("{system}\n\n{text}")
-        } else {
-            text
-        };
-        let cmd = command(&program, &args, &chat.workspace()?);
-        let never = Notify::new();
-        let run = tokio::time::timeout(
-            Duration::from_secs(90),
-            run_turn(tool, cmd, &prompt, &never, |_| {}),
-        )
-        .await
-        .map_err(|_| "The small model took too long. Try again.".to_string())?
-        .map_err(|e| ChatError::Start(tool.program(), e))?;
-        match run.error {
-            Some(error) if run.text.is_empty() => return Err(error),
-            _ => run.text,
-        }
-    };
-    let call = usage::Call {
-        run: usage_run(&id),
-        job: job.as_deref().map(Path::new),
-        step: "text_fix",
-        provider: &route_name(tool),
-        model: &model,
-        started,
-    };
-    let used = Usage {
-        input_tokens: sent,
-        output_tokens: estimate(&reply),
-        ..Usage::default()
-    };
-    usage::record(&app, call, used).await;
-    let fixed = polished(&reply);
-    if fixed.is_empty() {
-        return Err("The model gave no text. Try again.".into());
-    }
-    Ok(fixed)
+pub async fn chat_translate(app: AppHandle, request: Polish) -> Result<String, String> {
+    english::translate(&app, &request.text, &request.count(), None).await
 }
 
 /// The user's answer to a tool's permission question.
@@ -1258,6 +1238,7 @@ mod tests {
         let turn = |role, text: &str| Message {
             role,
             text: text.into(),
+            original: None,
             tool: CliTool::Local,
             model: "m".into(),
             error: None,
@@ -1281,9 +1262,7 @@ mod tests {
     }
 
     #[test]
-    fn a_fix_comes_back_without_fence_or_blank_edges() {
-        assert_eq!(polished("  Hello there.\n"), "Hello there.");
-        assert_eq!(polished("```text\nHello there.\n```"), "Hello there.");
+    fn only_known_fixes_are_done() {
         assert!(polish_instructions("spelling").is_ok());
         assert!(polish_instructions("shout").is_err());
     }
@@ -1311,6 +1290,7 @@ mod tests {
         Message {
             role,
             text: text.into(),
+            original: None,
             tool,
             model: String::new(),
             error: None,

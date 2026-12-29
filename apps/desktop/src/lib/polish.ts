@@ -1,8 +1,9 @@
 /**
- * The small model that fixes text in the message box, and the word diff shown before a fix is
+ * The small model that fixes text in the message box and translates what goes to a model, and the word diff shown before a fix is
  * applied. The model is chosen in Settings and kept on this computer; the default is Claude Haiku.
  */
-import type { CliTool } from "@/lib/ipc";
+import { appLanguage } from "@/i18n";
+import { setTextChoices, type CliTool } from "@/lib/ipc";
 
 export interface Helper {
   tool: CliTool;
@@ -24,6 +25,13 @@ export function savedHelper(): Helper {
 
 export function saveHelper(helper: Helper) {
   localStorage.setItem(KEY, JSON.stringify(helper));
+  tellCore();
+}
+
+/** Tell the core which small model translates and what language answers are read in. */
+export function tellCore() {
+  // Without it the core uses Claude Haiku and answers in English.
+  setTextChoices(savedHelper(), appLanguage()).catch(() => undefined);
 }
 
 export interface Piece {

@@ -16,7 +16,7 @@ const ROOT = path.resolve(APP, "../..");
 const TEXT_PROPS = /^(aria-label|placeholder|title|alt|label|description|note|subtitle|aria-valuetext|emptyText|text)$/;
 /** Links, names in code, class lists, and what is only said to a model. */
 const NOT_SHOWN =
-  /\\n|^(https?:|@keyframes|\/|[a-z0-9_.:-]+$)|\S\[|^[a-z]+-\S+ .*-|\b(truncate|min-w-0|motion-reduce)\b|^\{\}(px| (to|of) \{\}$|, \{\} to)|^You (are|cannot|can work in the app)|^Fix the spelling, p|^Rewrite the text|^Exact JSON|Reply with (exactly|the resulting)/;
+  /\\n|^(https?:|@keyframes|\/|[a-z0-9_.:-]+$)|\S\[|^[a-z]+-\S+ .*-|\b(truncate|min-w-0|motion-reduce)\b|^\{\}(px| (to|of) \{\}$|, \{\} to)|^You (are|cannot|can work in the app|translate for)|^The user picked option|^Fix the spelling, p|^Rewrite the text|^Exact JSON|Reply with (exactly|the resulting)/;
 const MAX_VARIANTS = 24;
 const keys = new Set();
 

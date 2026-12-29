@@ -28,15 +28,21 @@ export interface Choice {
   model: string;
 }
 
+/** A message on its way. `original` is there when `text` is its English translation. */
+export interface Draft {
+  text: string;
+  original?: string;
+}
+
 export interface ChatState {
   id: string;
   conversation: Conversation | null;
   /** The message being answered. */
-  pending: string | null;
+  pending: Draft | null;
   /** The answer so far. */
   partial: string;
   /** Messages written while busy, sent one after another. */
-  queue: string[];
+  queue: Draft[];
   /** What the answer being written has done in the app. */
   actions: string[];
   /** Permission questions waiting for the user, oldest first. */
@@ -45,6 +51,8 @@ export interface ChatState {
   question: Ask | null;
   /** A send that never reached the tool. */
   failure: string | null;
+  /** The message that did not get through, to send again. */
+  unsent: Draft | null;
 }
 
 const states = new Map<string, ChatState>();
@@ -63,6 +71,7 @@ const fresh = (): ChatState => ({
   asking: [],
   question: null,
   failure: null,
+  unsent: null,
 });
 
 function get(key: string): ChatState {
@@ -105,6 +114,9 @@ function ensureListening() {
   listen<{ id: string; text: string }>("chat-event", ({ payload }) => {
     update(payload.id, (s) => (s.pending === null ? {} : { partial: s.partial + payload.text }));
   }).catch(failed);
+  listen<{ id: string; text: string; original: string }>("chat-translated", ({ payload: { id, text, original } }) => {
+    update(id, (s) => (s.pending === null ? {} : { pending: { text, original } }));
+  }).catch(failed);
   listen<{ id: string; text: string }>("chat-action", ({ payload }) => {
     update(payload.id, (s) => ({ actions: [...s.actions, payload.text] }));
   }).catch(failed);
@@ -137,9 +149,9 @@ function ensureListening() {
   }).catch(failed);
 }
 
-async function deliver(id: string, text: string, choice: Choice) {
+async function deliver(id: string, draft: Draft, choice: Choice) {
   drawer = choice.tool === "antigravity" ? "agy" : choice.tool === "codex" ? "codex" : "claude";
-  update(id, () => ({ pending: text, partial: "", actions: [], failure: null }));
+  update(id, () => ({ pending: draft, partial: "", actions: [], failure: null, unsent: null }));
   try {
     // The video may have changed hands since the message was written.
     const job = keyOf(id) || null;
@@ -148,7 +160,7 @@ async function deliver(id: string, text: string, choice: Choice) {
       job && !get(job).conversation
         ? await scenarioPrompt(job).then((r) => r.prompt, () => null)
         : null;
-    const conversation = await chatSend({ id, job, ...choice, text, context });
+    const conversation = await chatSend({ id, job, ...choice, text: draft.text, original: draft.original ?? null, context });
     update(id, () => ({ conversation, pending: null, partial: "", actions: [], asking: [], question: null }));
     const answer = conversation.messages.at(-1);
     // After a failure or Stop the queued messages wait for the user.
@@ -160,16 +172,16 @@ async function deliver(id: string, text: string, choice: Choice) {
       void deliver(id, next, choice);
     }
   } catch (e) {
-    update(id, () => ({ pending: null, partial: "", actions: [], asking: [], question: null, failure: String(e) }));
+    update(id, () => ({ pending: null, partial: "", actions: [], asking: [], question: null, failure: String(e), unsent: draft }));
   }
 }
 
 /** Send now, or queue behind the answer being written. */
-export function send(job: string | null, text: string, choice: Choice) {
+export function send(job: string | null, draft: Draft, choice: Choice) {
   ensureListening();
   const state = get(job ?? "");
-  if (state.pending !== null) update(state.id, (s) => ({ queue: [...s.queue, text] }));
-  else void deliver(state.id, text, choice);
+  if (state.pending !== null) update(state.id, (s) => ({ queue: [...s.queue, draft] }));
+  else void deliver(state.id, draft, choice);
 }
 
 export function unqueue(job: string | null, index: number) {

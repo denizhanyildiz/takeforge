@@ -5,7 +5,7 @@
  */
 import { dateLocale } from "@/i18n";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { CheckIcon, ChevronDownIcon, ClockIcon, CopyIcon, PlusIcon, SquareIcon, XIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, ClockIcon, CopyIcon, LanguagesIcon, PlusIcon, SquareIcon, XIcon } from "lucide-react";
 import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
@@ -16,8 +16,8 @@ import { keptWidth, WIDTH_CLASS, WidthHandle } from "@/components/WidthHandle";
 import { Prompt } from "@/components/panelui/prompt";
 import { Spinner } from "@/components/panelui/spinner";
 import { Switch } from "@/components/panelui/switch";
-import { chatPolish } from "@/lib/ipc";
-import { diff, savedHelper, type Piece } from "@/lib/polish";
+import { chatPolish, chatTranslate } from "@/lib/ipc";
+import { diff, type Piece } from "@/lib/polish";
 import { saveTemplate, slashMatches, type Slash } from "@/lib/slash";
 import { cardFor, type StepScreen } from "@/lib/steps";
 import { cn } from "@/lib/utils";
@@ -117,11 +117,36 @@ function Column({ job, title, badge, onOpenStep, currentStep }: Props) {
     const before = draft.slice(start, end);
     setMenu(null);
     setFix({ start, end, before, after: null });
-    const helper = savedHelper();
-    chatPolish({ id: chat.id, job, text: before, mode, ...helper }).then(
+    chatPolish({ id: chat.id, job, text: before }, mode).then(
       (after) => setFix((f) => (f && f.before === before ? { ...f, after } : f)),
       (e) => setFix((f) => (f && f.before === before ? { ...f, error: String(e) } : f)),
     );
+  };
+  /** The box holds the English of what the user wrote; pressing the button again brings that back. */
+  const [english, setEnglish] = useState<{ text: string; original: string } | null>(null);
+  const [translating, setTranslating] = useState(false);
+  const translated = english !== null && draft === english.text;
+  const translate = () => {
+    if (translated) return setDraft(english.original);
+    const original = draft;
+    setTranslating(true);
+    setError(null);
+    chatTranslate({ id: chat.id, job, text: original })
+      .then(
+        (text) => {
+          setEnglish({ text, original });
+          // Typed on meanwhile: keep that.
+          setDraft((now) => (now === original ? text : now));
+        },
+        (e) => setError(String(e)),
+      )
+      .finally(() => setTranslating(false));
+  };
+  const submit = (text: string) => {
+    if (!current) return;
+    if (chat.question) return reply(chat.question, text);
+    send(job, english?.text.trim() === text.trim() ? { text, original: english.original } : { text }, current);
+    setEnglish(null);
   };
   const accept = () => {
     if (!fix || fix.after === null || draft.slice(fix.start, fix.end) !== fix.before) return setFix(null);
@@ -199,7 +224,7 @@ function Column({ job, title, badge, onOpenStep, currentStep }: Props) {
   const last = messages.at(-1);
   const retry = (model?: string) => {
     const question = [...messages].reverse().find((m) => m.role === "user");
-    if (question && current) send(job, question.text, model ? { ...current, model } : current);
+    if (question && current) send(job, { text: question.text, original: question.original }, model ? { ...current, model } : current);
   };
 
   return (
@@ -286,7 +311,7 @@ function Column({ job, title, badge, onOpenStep, currentStep }: Props) {
             ))}
             {chat.pending !== null && (
               <>
-                <Turn message={{ role: "user", text: chat.pending }} />
+                <Turn message={{ role: "user", ...chat.pending }} />
                 <Actions list={chat.actions} onOpen={onOpenStep} current={currentStep} />
                 {chat.asking[0] ? (
                   <>
@@ -310,7 +335,15 @@ function Column({ job, title, badge, onOpenStep, currentStep }: Props) {
             {chat.pending === null && (last?.error || chat.failure) && (
               <div className="flex flex-col gap-2 rounded-xl border border-warning/40 p-3">
                 <p>{chat.failure ?? last?.error}</p>
-                {last?.error && (
+                {chat.unsent && current && (
+                  <>
+                    <p translate="no" className="line-clamp-3 text-muted-foreground">{chat.unsent.text}</p>
+                    <Button size="sm" className="self-start" onClick={() => chat.unsent && send(job, chat.unsent, current)}>
+                      Send again
+                    </Button>
+                  </>
+                )}
+                {!chat.failure && last?.error && (
                   <div className="flex gap-2">
                     <Button size="sm" onClick={() => retry()}>
                       Try again
@@ -324,7 +357,7 @@ function Column({ job, title, badge, onOpenStep, currentStep }: Props) {
                 )}
               </div>
             )}
-            {chat.queue.map((text, i) => (
+            {chat.queue.map(({ text }, i) => (
               <div
                 key={i}
                 className="flex max-w-[85%] items-center gap-2 self-end rounded-xl border border-dashed px-3 py-1.5"
@@ -423,7 +456,7 @@ function Column({ job, title, badge, onOpenStep, currentStep }: Props) {
           <Prompt
             value={draft}
             onValueChange={setDraft}
-            onSubmit={({ text }) => (chat.question ? reply(chat.question, text) : send(job, text, current))}
+            onSubmit={({ text }) => submit(text)}
           >
             <Prompt.Field>
               <Prompt.Textarea
@@ -483,6 +516,18 @@ function Column({ job, title, badge, onOpenStep, currentStep }: Props) {
                   </Menu>
                 </Prompt.Tools>
                 <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={!draft.trim() || translating}
+                    loading={translating}
+                    title="The model gets every message in English. Without this button it is translated when you send it."
+                    onClick={translate}
+                  >
+                    <LanguagesIcon />
+                    {translated ? "Show mine" : "Translate"}
+                  </Button>
                   {chat.pending !== null && (
                     <Button type="button" variant="secondary" size="icon" aria-label="Stop" onClick={() => stop(job)}>
                       <SquareIcon />
@@ -513,6 +558,7 @@ function Turn({
   onOpen?: (screen: StepScreen) => void;
   current?: StepScreen;
 }) {
+  const [own, setOwn] = useState(false);
   const parts = message.text.split(/```[^\n]*\n?/);
   return (
     <Message from={message.role}>
@@ -520,7 +566,7 @@ function Turn({
         <Message.Bubble>
           <Message.BubbleContent>
             {message.role === "user" ? (
-              <p translate="no" className="whitespace-pre-wrap">{message.text}</p>
+              <p translate="no" className="whitespace-pre-wrap">{own && message.original ? message.original : message.text}</p>
             ) : (
               <div className="flex flex-col gap-2 select-text">
                 {parts.map((part, i) =>
@@ -534,6 +580,11 @@ function Turn({
             )}
           </Message.BubbleContent>
         </Message.Bubble>
+        {message.original && (
+          <Button size="sm" variant="ghost" className="self-end text-xs text-muted-foreground" onClick={() => setOwn((o) => !o)}>
+            {own ? "Show the English" : "Show what I wrote"}
+          </Button>
+        )}
         {message.actions && <Actions list={message.actions} onOpen={onOpen} current={current} />}
         {message.stopped && <Badge variant="secondary">Stopped</Badge>}
       </Message.Content>

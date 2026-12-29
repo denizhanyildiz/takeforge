@@ -21,7 +21,7 @@ use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
 use crate::usage::estimate;
-use crate::{commands, jobs, AppState};
+use crate::{commands, english, jobs, AppState};
 
 const SERVER: &str = "takeforge";
 /// The longest tool result sent back to the model, in characters.
@@ -39,7 +39,7 @@ propose looks and call approve_cast, which shows them to the user. If a tool is 
 and do not retry it. Before writing a scenario, read writing_rules for that video. Important: never end an answer with a list of \
 things you could do, or with a question such as \"Which would you like?\". Whenever the user has \
 a choice to make, call the ask_user tool with 2 to 4 short options; the app shows them as \
-buttons and gives you the one picked. The user can also change a video on the app's own screens \
+buttons and tells you the number of the one picked, or the answer they typed. The user can also change a video on the app's own screens \
 between two of your messages (approve the cast, record, import clips), so an earlier tool result \
 may be out of date: before you say what is done or still pending, call the status tools again.";
 
@@ -603,7 +603,16 @@ impl AppHost<'_> {
         match answer.await {
             Ok(Reply::Text(reply)) => {
                 self.record(format!("{question} → {reply}"));
-                Ok(reply)
+                // The options are in the app's language; the model knows them by number.
+                if let Some(at) = options.iter().position(|o| *o == reply) {
+                    return Ok(format!("The user picked option {}.", at + 1));
+                }
+                let count = english::For {
+                    run: format!("call:chat:{}", self.conversation),
+                    job: None,
+                };
+                let english = english::to_english(&self.app, &reply, &count).await;
+                Ok(english.unwrap_or(reply))
             }
             _ => Err("The user did not answer.".into()),
         }
@@ -669,7 +678,7 @@ async fn run(
         "create_video" => {
             commands::create_job(handle, state, text(args, "topic")?.into(), None, None).await
         }
-        "writing_rules" => commands::scenario_prompt(job()?).await,
+        "writing_rules" => commands::scenario_prompt(handle, job()?).await,
         "save_scenario" => {
             let scenario = match &args["scenario"] {
                 Value::String(s) => s.clone(),
