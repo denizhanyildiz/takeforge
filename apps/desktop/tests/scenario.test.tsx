@@ -38,6 +38,17 @@ test("an unfinished write can go on or start over", async () => {
   expect(called(calls, "write_scenario")[1]).toEqual({ job: "/v/a", resume: false });
 });
 
+test("when it is not known whether a write can go on, a new one is offered", async () => {
+  show({
+    write_unfinished: () => {
+      throw "Could not open the run history.";
+    },
+  });
+  await screen.findByRole("button", { name: "Write the scenario" });
+  await new Promise((done) => setTimeout(done, 50));
+  expect(screen.queryByRole("button", { name: "Continue writing" })).toBeNull();
+});
+
 test("a write that failed says why, and the button works again", async () => {
   show({
     write_scenario: () => {

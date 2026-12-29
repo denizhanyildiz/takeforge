@@ -1080,7 +1080,6 @@
  "Takeforge cannot read the script of “{}”. It puts back the copy it kept before the last change; without one, the video starts again from its topic. The damaged file, the recording and the clips stay in the video's folder.": "Takeforge не может прочитать сценарий «{}». Он вернёт копию, сохранённую до последнего изменения; если её нет, видео начнётся заново со своей темы. Повреждённый файл, запись и клипы останутся в папке видео.",
  "Continue writing": "Продолжить написание",
  "Start over": "Начать заново",
- "The last write did not finish. Its finished steps are kept, so going on costs less than starting over.": "Последнее написание не завершилось. Готовые шаги сохранены, поэтому продолжить дешевле, чем начать заново.",
  "Stopped. The saved scenario was not changed.": "Остановлено. Сохранённый сценарий не изменился.",
  "Writing the scenario": "Написание сценария",
  "Checking the scenario": "Проверка сценария",
@@ -1228,5 +1227,7 @@
  "Some things in the video have no look yet.": "У некоторых предметов в видео ещё нет описания внешнего вида.",
  "You have not approved the cast yet.": "Вы ещё не утвердили состав.",
  "No setting matches.": "Подходящих настроек нет.",
- "Search settings": "Поиск в настройках"
+ "Search settings": "Поиск в настройках",
+ "The last write did not finish. Continue writing uses the steps already done, unless the topic or a model has changed.": "Последнее написание не завершено. При продолжении используются готовые шаги, если тема или модель не изменились.",
+ "There are too many damaged copies in this video's folder.": "В папке этого видео слишком много повреждённых копий."
 }

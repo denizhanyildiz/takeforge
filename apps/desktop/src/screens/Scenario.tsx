@@ -193,6 +193,7 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
       const result = await saveScenario(job, reply);
       setSaved(result);
       setEarlier(false);
+      setUnfinished(false);
       if (result.scenario.title) onSaved(result.scenario.title);
     } catch (e) {
       setSaveError(String(e));
@@ -364,7 +365,7 @@ export function Scenario({ job, title, onBack, onSaved, onNext }: Props) {
           </div>
           {unfinished && writing === null && (
             <p className="text-sm text-muted-foreground">
-              The last write did not finish. Its finished steps are kept, so going on costs less than starting over.
+              The last write did not finish. Continue writing uses the steps already done, unless the topic or a model has changed.
             </p>
           )}
           <Writer locked={writing !== null} onChanging={setChanging} />

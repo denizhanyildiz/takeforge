@@ -62,6 +62,8 @@ pub struct Metered {
     cost: Mutex<u64>,
     /// Cache keys of the replies this run asked for, oldest first.
     keys: Mutex<Vec<String>>,
+    /// Ask again also where a reply is kept ([`Metered::asking_again`]).
+    fresh: bool,
 }
 
 impl Metered {
@@ -90,6 +92,7 @@ impl Metered {
             pricing,
             cost: Mutex::new(t.cost_micro_usd),
             keys: Mutex::new(Vec::new()),
+            fresh: false,
         })
     }
 
@@ -97,6 +100,14 @@ impl Metered {
     #[must_use]
     pub fn for_job(mut self, job: impl Into<String>) -> Self {
         self.job = job.into();
+        self
+    }
+
+    /// With `fresh`, ask the models even for what a stopped run already asked; the new replies take
+    /// the place of the kept ones.
+    #[must_use]
+    pub fn asking_again(mut self, fresh: bool) -> Self {
+        self.fresh = fresh;
         self
     }
 
@@ -154,7 +165,11 @@ impl Metered {
                 keys.push(key.clone());
             }
             // A broken cache must not stop a run: a failed read is a miss.
-            if let Ok(Some(hit)) = self.store.cache_get(&key).await {
+            let kept = match self.fresh {
+                true => None,
+                false => self.store.cache_get(&key).await.ok().flatten(),
+            };
+            if let Some(hit) = kept {
                 if let Ok(reply) = serde_json::from_str::<ChatResponse>(&hit.response) {
                     let free = price.as_ref().map(|_| 0);
                     self.ledger(

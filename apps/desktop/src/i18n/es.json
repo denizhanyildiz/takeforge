@@ -1080,7 +1080,6 @@
  "Takeforge cannot read the script of “{}”. It puts back the copy it kept before the last change; without one, the video starts again from its topic. The damaged file, the recording and the clips stay in the video's folder.": "Takeforge no puede leer el guion de “{}”. Recupera la copia que guardó antes del último cambio; si no la hay, el vídeo empieza de nuevo desde su tema. El archivo dañado, la grabación y los clips se quedan en la carpeta del vídeo.",
  "Continue writing": "Seguir escribiendo",
  "Start over": "Empezar de nuevo",
- "The last write did not finish. Its finished steps are kept, so going on costs less than starting over.": "La última escritura no terminó. Los pasos completados se conservan, así que seguir cuesta menos que empezar de nuevo.",
  "Stopped. The saved scenario was not changed.": "Detenido. El guion guardado no ha cambiado.",
  "Writing the scenario": "Escribir el guion",
  "Checking the scenario": "Revisar el guion",
@@ -1228,5 +1227,7 @@
  "Some things in the video have no look yet.": "Algunas cosas del vídeo aún no tienen aspecto.",
  "You have not approved the cast yet.": "Aún no has aprobado el reparto.",
  "No setting matches.": "Ningún ajuste coincide.",
- "Search settings": "Buscar en los ajustes"
+ "Search settings": "Buscar en los ajustes",
+ "The last write did not finish. Continue writing uses the steps already done, unless the topic or a model has changed.": "La última escritura no terminó. Si continúas, se usan los pasos ya hechos, salvo que hayan cambiado el tema o un modelo.",
+ "There are too many damaged copies in this video's folder.": "Hay demasiadas copias dañadas en la carpeta de este vídeo."
 }

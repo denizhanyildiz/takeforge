@@ -696,7 +696,7 @@ async fn run(
                 Value::String(s) => s.clone(),
                 other => other.to_string(),
             };
-            commands::save_scenario(state, job()?, scenario).await
+            commands::save_scenario(handle, state, job()?, scenario).await
         }
         "read_scenario" => commands::saved_scenario(state, job()?).await,
         "video_settings" => {
