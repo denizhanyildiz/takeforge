@@ -1082,5 +1082,14 @@
  "The painted frames did not arrive. Try again.": "Çizilen kareler gelmedi. Tekrar dene.",
  "The reply was not a drawing that can be shown. Try again.": "Gelen cevap gösterilebilecek bir çizim değil. Tekrar dene.",
  "What should change?": "Ne değişsin?",
- "{} is drawing the scene. This takes about a minute.": "{} sahneyi çiziyor. Bu yaklaşık bir dakika sürer."
+ "{} is drawing the scene. This takes about a minute.": "{} sahneyi çiziyor. Bu yaklaşık bir dakika sürer.",
+ "Draw the {} missing scenes": "Eksik {} sahneyi çiz",
+ "Drawing the scenes: {} of {}. You can leave this screen; keep Takeforge open.": "Sahneler çiziliyor: {} / {}. Bu ekrandan çıkabilirsin; Takeforge açık kalsın.",
+ "Keep all {} previews": "{} önizlemenin hepsini koru",
+ "Look at the previews on the scenes, then keep them all or one by one.": "Sahnelerdeki önizlemelere bak, sonra hepsini birden ya da tek tek koru.",
+ "Stopping after this scene ({} of {}).": "Bu sahneden sonra duracak ({} / {}).",
+ "The scenes of another video are being drawn. Wait for them to finish.": "Başka bir videonun sahneleri çiziliyor. Bitmesini bekle.",
+ "Uses about {} messages of your {} plan and takes a minute or two for each scene. You see every scene before you keep it.": "Yaklaşık {} mesaj kullanır ({} planından) ve her sahne bir iki dakika sürer. Her sahneyi korumadan önce görürsün.",
+ "Waiting for its turn.": "Sırasını bekliyor.",
+ "A scene is being drawn. Install the update when it is finished.": "Bir sahne çiziliyor. Bitince güncellemeyi kur."
 }

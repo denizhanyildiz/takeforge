@@ -1082,5 +1082,14 @@
  "The painted frames did not arrive. Try again.": "Los fotogramas no llegaron. Inténtalo de nuevo.",
  "The reply was not a drawing that can be shown. Try again.": "La respuesta no era un dibujo que se pueda mostrar. Inténtalo de nuevo.",
  "What should change?": "¿Qué debe cambiar?",
- "{} is drawing the scene. This takes about a minute.": "{} está dibujando la escena. Tarda aproximadamente un minuto."
+ "{} is drawing the scene. This takes about a minute.": "{} está dibujando la escena. Tarda aproximadamente un minuto.",
+ "Draw the {} missing scenes": "Dibujar las {} escenas que faltan",
+ "Drawing the scenes: {} of {}. You can leave this screen; keep Takeforge open.": "Dibujando las escenas: {} de {}. Puedes salir de esta pantalla; deja Takeforge abierto.",
+ "Keep all {} previews": "Conservar las {} vistas previas",
+ "Look at the previews on the scenes, then keep them all or one by one.": "Mira las vistas previas en las escenas y consérvalas todas o una por una.",
+ "Stopping after this scene ({} of {}).": "Se detendrá después de esta escena ({} de {}).",
+ "The scenes of another video are being drawn. Wait for them to finish.": "Se están dibujando las escenas de otro video. Espera a que terminen.",
+ "Uses about {} messages of your {} plan and takes a minute or two for each scene. You see every scene before you keep it.": "Usa unos {} mensajes de tu plan de {} y tarda uno o dos minutos por escena. Ves cada escena antes de conservarla.",
+ "Waiting for its turn.": "Esperando su turno.",
+ "A scene is being drawn. Install the update when it is finished.": "Se está dibujando una escena. Instala la actualización cuando termine."
 }

@@ -1082,5 +1082,14 @@
  "The painted frames did not arrive. Try again.": "Кадры не пришли. Попробуйте ещё раз.",
  "The reply was not a drawing that can be shown. Try again.": "Ответ не является рисунком, который можно показать. Попробуйте ещё раз.",
  "What should change?": "Что изменить?",
- "{} is drawing the scene. This takes about a minute.": "{} рисует сцену. Это займёт около минуты."
+ "{} is drawing the scene. This takes about a minute.": "{} рисует сцену. Это займёт около минуты.",
+ "Draw the {} missing scenes": "Нарисовать недостающие сцены: {}",
+ "Drawing the scenes: {} of {}. You can leave this screen; keep Takeforge open.": "Рисуем сцены: {} из {}. Можно уйти с этого экрана, но не закрывайте Takeforge.",
+ "Keep all {} previews": "Оставить все превью: {}",
+ "Look at the previews on the scenes, then keep them all or one by one.": "Посмотрите превью в сценах, затем оставьте все сразу или по одному.",
+ "Stopping after this scene ({} of {}).": "Остановка после этой сцены ({} из {}).",
+ "The scenes of another video are being drawn. Wait for them to finish.": "Сейчас рисуются сцены другого видео. Дождитесь окончания.",
+ "Uses about {} messages of your {} plan and takes a minute or two for each scene. You see every scene before you keep it.": "Потребуется около {} сообщений вашего тарифа {}, по одной-две минуты на сцену. Вы увидите каждую сцену, прежде чем оставить её.",
+ "Waiting for its turn.": "Ждёт своей очереди.",
+ "A scene is being drawn. Install the update when it is finished.": "Рисуется сцена. Установите обновление, когда она будет готова."
 }
