@@ -1014,8 +1014,6 @@
  "{} holds {} scenes ({} s): the model added this one to an earlier video. The last shot is usually the new scene. Shots under a second are often a camera move inside one shot. The scene's current clip moves to old_clips.": "{} содержит сцен: {} ({} с). Модель добавила эту сцену к прежнему видео. Обычно новая сцена — последний кадр. Кадры короче секунды — часто просто движение камеры внутри одного кадра. Текущий клип сцены переместится в old_clips.",
  "{} holds {} scenes ({} s): the model added this one to an earlier video. The last shot is usually the new scene. The scene's current clip moves to old_clips.": "{} содержит сцен: {} ({} с). Модель добавила эту сцену к прежнему видео. Обычно новая сцена — последний кадр. Текущий клип сцены переместится в old_clips.",
  "{} in {} scenes. Listen once; if a word sounds wrong, fix it in the script and make it again.": "{} в сценах: {}. Прослушайте один раз; если слово звучит неверно, поправьте его в тексте и сделайте заново.",
- "{} is damaged and cannot be read (near line {}). Restore scenario.prev.json or paste the scenario again.": "{} повреждён и не читается (около строки {}). Верните scenario.prev.json или вставьте сценарий снова.",
- "{} is damaged and cannot be read{}. Restore scenario.prev.json or paste the scenario again.": "{} повреждён и не читается{}. Верните scenario.prev.json или вставьте сценарий снова.",
  "{} is damaged: it must hold one JSON object.": "{} повреждён: там должен быть один объект JSON.",
  "{} is not a video Takeforge can read. Choose the .mp4 file Gemini downloaded.": "{} — не видео, которое Takeforge может прочитать. Выберите .mp4, скачанный из Gemini.",
  "{} is not installed on this computer.": "{} не установлен на этом компьютере.",
@@ -1093,5 +1091,18 @@
  "A scene is being drawn. Install the update when it is finished.": "Рисуется сцена. Установите обновление, когда она будет готова.",
  "The script or the narration changed while the scenes were drawn. Start again for the new one.": "Сценарий или озвучка изменились, пока рисовались сцены. Начните заново для новой версии.",
  "The preview of scene {} holds several shots: press Keep it on that scene and pick the shot.": "В превью сцены {} несколько планов: нажмите «Оставить» в этой сцене и выберите план.",
- "Takeforge draws its window again. An answer or a scenario being written, scenes being drawn, previews you did not keep and changes you did not save are lost. Your videos stay as they are.": "Takeforge заново откроет своё окно. Ответ или сценарий, который пишется сейчас, рисуемые сцены, неоставленные превью и несохранённые изменения пропадут. Ваши видео останутся как есть."
+ "Takeforge draws its window again. An answer or a scenario being written, scenes being drawn, previews you did not keep and changes you did not save are lost. Your videos stay as they are.": "Takeforge заново откроет своё окно. Ответ или сценарий, который пишется сейчас, рисуемые сцены, неоставленные превью и несохранённые изменения пропадут. Ваши видео останутся как есть.",
+ "{} is damaged and cannot be read (near line {}). Press Repair on this video in the Library.": "{} повреждён и не читается (около строки {}). Восстановите это видео в Библиотеке.",
+ "{} is damaged and cannot be read{}. Press Repair on this video in the Library.": "{} повреждён и не читается{}. Восстановите это видео в Библиотеке.",
+ "Could not keep the damaged file: {}": "Не удалось сохранить повреждённый файл: {}",
+ "Could not read the scenario: {}": "Не удалось прочитать сценарий: {}",
+ "Damaged": "Повреждено",
+ "Repair this video?": "Восстановить это видео?",
+ "Repair video": "Восстановить видео",
+ "Video repaired": "Видео восстановлено",
+ "The repair failed: {}": "Восстановление не удалось: {}",
+ "This scenario is not damaged. Press Refresh.": "Этот сценарий не повреждён. Нажмите «Обновить».",
+ "The copy from before the last change is back. Check the script before you go on.": "Возвращена копия, сделанная до последнего изменения. Проверьте сценарий, прежде чем продолжить.",
+ "There was no usable copy, so the script is empty again. Write it or paste it.": "Пригодной копии не было, поэтому сценарий снова пуст. Напишите или вставьте его.",
+ "Takeforge cannot read the script of “{}”. It puts back the copy it kept before the last change; without one, the video starts again from its topic. The damaged file, the recording and the clips stay in the video's folder.": "Takeforge не может прочитать сценарий «{}». Он вернёт копию, сохранённую до последнего изменения; если её нет, видео начнётся заново со своей темы. Повреждённый файл, запись и клипы останутся в папке видео."
 }

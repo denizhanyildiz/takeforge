@@ -534,8 +534,8 @@ class ShortsBridge:
             line = getattr(exc, "lineno", None)
             where = f" (near line {line})" if line else ""
             raise BridgeError(
-                f"{path} is damaged and cannot be read{where}. Restore scenario.prev.json "
-                "or paste the scenario again."
+                f"{path} is damaged and cannot be read{where}. "
+                "Press Repair on this video in the Library."
             ) from exc
         if not isinstance(data, dict):
             raise BridgeError(f"{path} is damaged: it must hold one JSON object.")

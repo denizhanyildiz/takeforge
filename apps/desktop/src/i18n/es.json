@@ -1014,8 +1014,6 @@
  "{} holds {} scenes ({} s): the model added this one to an earlier video. The last shot is usually the new scene. Shots under a second are often a camera move inside one shot. The scene's current clip moves to old_clips.": "{} contiene {} escenas ({} s): el modelo agregó esta a un video anterior. La última toma suele ser la escena nueva. Las tomas de menos de un segundo suelen ser un movimiento de cámara dentro de una toma. El clip actual de la escena pasa a old_clips.",
  "{} holds {} scenes ({} s): the model added this one to an earlier video. The last shot is usually the new scene. The scene's current clip moves to old_clips.": "{} contiene {} escenas ({} s): el modelo agregó esta a un video anterior. La última toma suele ser la escena nueva. El clip actual de la escena pasa a old_clips.",
  "{} in {} scenes. Listen once; if a word sounds wrong, fix it in the script and make it again.": "{} en {} escenas. Escúchalo una vez; si alguna palabra suena mal, corrígela en el guion y vuelve a generarlo.",
- "{} is damaged and cannot be read (near line {}). Restore scenario.prev.json or paste the scenario again.": "{} está dañado y no se puede leer (cerca de la línea {}). Restaura scenario.prev.json o pega el guion otra vez.",
- "{} is damaged and cannot be read{}. Restore scenario.prev.json or paste the scenario again.": "{} está dañado y no se puede leer{}. Restaura scenario.prev.json o pega el guion otra vez.",
  "{} is damaged: it must hold one JSON object.": "{} está dañado: debe contener un objeto JSON.",
  "{} is not a video Takeforge can read. Choose the .mp4 file Gemini downloaded.": "{} no es un video que Takeforge pueda leer. Elige el archivo .mp4 que descargó Gemini.",
  "{} is not installed on this computer.": "{} no está instalado en este equipo.",
@@ -1093,5 +1091,18 @@
  "A scene is being drawn. Install the update when it is finished.": "Se está dibujando una escena. Instala la actualización cuando termine.",
  "The script or the narration changed while the scenes were drawn. Start again for the new one.": "El guion o la narración cambió mientras se dibujaban las escenas. Empieza de nuevo para la versión nueva.",
  "The preview of scene {} holds several shots: press Keep it on that scene and pick the shot.": "La vista previa de la escena {} tiene varias tomas: pulsa Conservar en esa escena y elige la toma.",
- "Takeforge draws its window again. An answer or a scenario being written, scenes being drawn, previews you did not keep and changes you did not save are lost. Your videos stay as they are.": "Takeforge vuelve a dibujar su ventana. Se pierden la respuesta o el guion que se esté escribiendo, las escenas que se estén dibujando, las vistas previas que no conservaste y los cambios sin guardar. Tus videos se quedan como están."
+ "Takeforge draws its window again. An answer or a scenario being written, scenes being drawn, previews you did not keep and changes you did not save are lost. Your videos stay as they are.": "Takeforge vuelve a dibujar su ventana. Se pierden la respuesta o el guion que se esté escribiendo, las escenas que se estén dibujando, las vistas previas que no conservaste y los cambios sin guardar. Tus videos se quedan como están.",
+ "{} is damaged and cannot be read (near line {}). Press Repair on this video in the Library.": "{} está dañado y no se puede leer (cerca de la línea {}). Repara este vídeo en la Biblioteca.",
+ "{} is damaged and cannot be read{}. Press Repair on this video in the Library.": "{} está dañado y no se puede leer{}. Repara este vídeo en la Biblioteca.",
+ "Could not keep the damaged file: {}": "No se pudo conservar el archivo dañado: {}",
+ "Could not read the scenario: {}": "No se pudo leer el guion: {}",
+ "Damaged": "Dañado",
+ "Repair this video?": "¿Reparar este vídeo?",
+ "Repair video": "Reparar vídeo",
+ "Video repaired": "Vídeo reparado",
+ "The repair failed: {}": "La reparación falló: {}",
+ "This scenario is not damaged. Press Refresh.": "Este guion no está dañado. Pulsa Actualizar.",
+ "The copy from before the last change is back. Check the script before you go on.": "Ha vuelto la copia anterior al último cambio. Revisa el guion antes de seguir.",
+ "There was no usable copy, so the script is empty again. Write it or paste it.": "No había ninguna copia utilizable, así que el guion vuelve a estar vacío. Escríbelo o pégalo.",
+ "Takeforge cannot read the script of “{}”. It puts back the copy it kept before the last change; without one, the video starts again from its topic. The damaged file, the recording and the clips stay in the video's folder.": "Takeforge no puede leer el guion de “{}”. Recupera la copia que guardó antes del último cambio; si no la hay, el vídeo empieza de nuevo desde su tema. El archivo dañado, la grabación y los clips se quedan en la carpeta del vídeo."
 }

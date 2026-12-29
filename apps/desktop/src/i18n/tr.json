@@ -1014,8 +1014,6 @@
  "{} holds {} scenes ({} s): the model added this one to an earlier video. The last shot is usually the new scene. Shots under a second are often a camera move inside one shot. The scene's current clip moves to old_clips.": "{} {} sahne içeriyor ({} sn): model bunu önceki bir videoya eklemiş. Yeni sahne genelde son çekimdir. Bir saniyeden kısa çekimler çoğu zaman tek çekim içindeki kamera hareketidir. Sahnenin mevcut klibi old_clips klasörüne taşınır.",
  "{} holds {} scenes ({} s): the model added this one to an earlier video. The last shot is usually the new scene. The scene's current clip moves to old_clips.": "{} {} sahne içeriyor ({} sn): model bunu önceki bir videoya eklemiş. Yeni sahne genelde son çekimdir. Sahnenin mevcut klibi old_clips klasörüne taşınır.",
  "{} in {} scenes. Listen once; if a word sounds wrong, fix it in the script and make it again.": "{} {} sahnede. Bir kez dinle; bir kelime yanlış duyuluyorsa senaryoda düzelt ve yeniden oluştur.",
- "{} is damaged and cannot be read (near line {}). Restore scenario.prev.json or paste the scenario again.": "{} bozuk ve okunamıyor (satır {} civarı). scenario.prev.json dosyasını geri yükle ya da senaryoyu yeniden yapıştır.",
- "{} is damaged and cannot be read{}. Restore scenario.prev.json or paste the scenario again.": "{} bozuk ve okunamıyor{}. scenario.prev.json dosyasını geri yükle ya da senaryoyu yeniden yapıştır.",
  "{} is damaged: it must hold one JSON object.": "{} bozuk: tek bir JSON nesnesi içermeli.",
  "{} is not a video Takeforge can read. Choose the .mp4 file Gemini downloaded.": "{} Takeforge'un okuyabildiği bir video değil. Gemini'nin indirdiği .mp4 dosyasını seç.",
  "{} is not installed on this computer.": "{} bu bilgisayarda kurulu değil.",
@@ -1093,5 +1091,18 @@
  "A scene is being drawn. Install the update when it is finished.": "Bir sahne çiziliyor. Bitince güncellemeyi kur.",
  "The script or the narration changed while the scenes were drawn. Start again for the new one.": "Sahneler çizilirken senaryo ya da seslendirme değişti. Yenisi için tekrar başlat.",
  "The preview of scene {} holds several shots: press Keep it on that scene and pick the shot.": "{}. sahnenin önizlemesinde birden fazla çekim var: o sahnede Koru düğmesine bas ve çekimi seç.",
- "Takeforge draws its window again. An answer or a scenario being written, scenes being drawn, previews you did not keep and changes you did not save are lost. Your videos stay as they are.": "Takeforge penceresini yeniden çizer. O sırada yazılan bir yanıt veya senaryo, çizilen sahneler, korumadığın önizlemeler ve kaydetmediğin değişiklikler kaybolur. Videoların olduğu gibi kalır."
+ "Takeforge draws its window again. An answer or a scenario being written, scenes being drawn, previews you did not keep and changes you did not save are lost. Your videos stay as they are.": "Takeforge penceresini yeniden çizer. O sırada yazılan bir yanıt veya senaryo, çizilen sahneler, korumadığın önizlemeler ve kaydetmediğin değişiklikler kaybolur. Videoların olduğu gibi kalır.",
+ "{} is damaged and cannot be read (near line {}). Press Repair on this video in the Library.": "{} bozuk ve okunamıyor (satır {} civarı). Kitaplıkta bu videoyu onar.",
+ "{} is damaged and cannot be read{}. Press Repair on this video in the Library.": "{} bozuk ve okunamıyor{}. Kitaplıkta bu videoyu onar.",
+ "Could not keep the damaged file: {}": "Bozuk dosya saklanamadı: {}",
+ "Could not read the scenario: {}": "Senaryo okunamadı: {}",
+ "Damaged": "Hasarlı",
+ "Repair this video?": "Bu video onarılsın mı?",
+ "Repair video": "Videoyu onar",
+ "Video repaired": "Video onarıldı",
+ "The repair failed: {}": "Onarım başarısız oldu: {}",
+ "This scenario is not damaged. Press Refresh.": "Bu senaryo bozuk değil. Yenile düğmesine bas.",
+ "The copy from before the last change is back. Check the script before you go on.": "Son değişiklikten önceki kopya geri geldi. Devam etmeden önce senaryoyu kontrol et.",
+ "There was no usable copy, so the script is empty again. Write it or paste it.": "Kullanılabilir bir kopya yoktu, bu yüzden senaryo yeniden boş. Yazdır ya da yapıştır.",
+ "Takeforge cannot read the script of “{}”. It puts back the copy it kept before the last change; without one, the video starts again from its topic. The damaged file, the recording and the clips stay in the video's folder.": "Takeforge “{}” videosunun senaryosunu okuyamıyor. Son değişiklikten önce sakladığı kopyayı geri koyar; kopya yoksa video konusundan yeniden başlar. Bozuk dosya, ses kaydı ve klipler videonun klasöründe kalır."
 }

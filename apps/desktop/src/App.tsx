@@ -11,6 +11,7 @@ import { NavRail } from "@/components/panelui/nav-rail";
 import { Spinner } from "@/components/panelui/spinner";
 import { Toast } from "@/components/panelui/toast";
 import { LogoMark } from "@/components/Logo";
+import { RepairDialog } from "@/components/RepairDialog";
 import { onAgentChange } from "@/lib/chat";
 import {
   appInfo,
@@ -62,6 +63,7 @@ export default function App() {
   const [paths, setPaths] = useState<PipelineSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [repairing, setRepairing] = useState<JobSummary | null>(null);
 
   const loadJobs = useCallback(async () => {
     setLoading(true);
@@ -112,6 +114,7 @@ export default function App() {
 
   /** Open a job on the stage at the screen that fits its step. */
   const openJob = (job: JobSummary) => {
+    if (job.step === "damaged") return setRepairing(job);
     const byStep: Partial<Record<JobSummary["step"], StageScreen>> = {
       scenario: "scenario",
       quality: "quality",
@@ -222,6 +225,7 @@ export default function App() {
             </Suspense>
           </NavRail.Inset>
         </div>
+        <RepairDialog job={repairing} onClose={() => setRepairing(null)} onRepaired={() => void loadJobs()} />
       </NavRail.Provider>
     </Toast.Provider>
   );
@@ -234,6 +238,7 @@ function StepDot({ job }: { job: JobSummary }) {
     warning: "bg-warning",
     info: "bg-info",
     success: "bg-success",
+    destructive: "bg-destructive",
   }[STEP_BADGE[job.step].variant];
   return <span aria-hidden="true" className={`size-2 rounded-full ${tone}`} />;
 }

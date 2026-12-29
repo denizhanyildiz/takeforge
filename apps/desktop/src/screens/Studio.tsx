@@ -7,7 +7,7 @@ import { Badge } from "@/components/panelui/badge";
 import { Conversation } from "@/components/Conversation";
 import { Spinner } from "@/components/panelui/spinner";
 import { Steps } from "@/components/panelui/steps";
-import { STAGE_STEPS } from "@/lib/jobs";
+import { STAGE_STEPS, type StepVariant } from "@/lib/jobs";
 import type { StepScreen } from "@/lib/steps";
 
 /** The screen each stop of the progress bar shows. */
@@ -19,7 +19,7 @@ interface Props {
   /** Title in the conversation header. */
   title: string;
   /** Badge next to the title, if the job exists yet. */
-  badge?: { label: string; variant: "secondary" | "warning" | "info" | "success" };
+  badge?: { label: string; variant: StepVariant };
   /** Active stop in `STAGE_STEPS`; `STAGE_STEPS.length` marks every stop done. */
   stage: number;
   /** How far the job has got (`stageIndex`): earlier stops show as done even when the stage went back. */

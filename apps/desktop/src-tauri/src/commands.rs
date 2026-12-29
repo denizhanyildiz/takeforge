@@ -170,6 +170,16 @@ pub async fn save_scenario(
     .await
 }
 
+/// Bring back a video whose `scenario.json` is damaged (`jobs::repair_scenario`). `true` when the
+/// previous copy was used, `false` when it starts again from its topic.
+#[tauri::command]
+pub async fn repair_scenario(state: State<'_, AppState>, job: PathBuf) -> Result<bool, String> {
+    let root = pipeline_root(&state).await?;
+    tauri::async_runtime::spawn_blocking(move || jobs::repair_scenario(&root, &job))
+        .await
+        .map_err(|e| format!("The repair failed: {e}"))?
+}
+
 /// The scenario already saved for a job (`scenario` is null while there is only the template).
 #[tauri::command]
 pub async fn saved_scenario(state: State<'_, AppState>, job: PathBuf) -> Result<Value, String> {

@@ -302,3 +302,4 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-29 | TF-00193 | in review | (this PR) | Version 0.1.9 for a draft release the user asked for. Publishing waits for the user's explicit OK.
 - 2026-12-29 | TF-00193 | released | v0.1.9 at 7f7fe77 | Published on the user's OK; `main` moved to the tag.
 - 2026-12-29 | TF-00194 | in review | (this PR) | All GitHub Actions pinned to commits (the release job holds the updater's signing key); dependabot still proposes updates. The user's new list is in BACKLOG (TF-00195–00205).
+- 2026-12-29 | TF-00195 | in review | (this PR) | A video whose `scenario.json` is damaged stays in the Library, marked Damaged, instead of disappearing. Repair puts back `scenario.prev.json`, or an empty scenario with the topic of the folder name; the damaged file is kept as `scenario.damaged.json`. The old advice (paste the scenario again) could not work: saving read the damaged file first.
