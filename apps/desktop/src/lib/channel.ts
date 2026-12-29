@@ -5,6 +5,7 @@
 import type { Channel, JobSummary } from "@/lib/ipc";
 
 const KEY = "takeforge.channel";
+const LIBRARY_KEY = "takeforge.library";
 
 /** Id of the open channel; the core takes the first one for null or an id it does not know. */
 export const openChannelId = () => localStorage.getItem(KEY);
@@ -17,3 +18,12 @@ export const pickChannel = (channels: Channel[], id: string | null) =>
 /** The videos of one channel; those from before there were channels are the first one's. */
 export const videosOf = (jobs: JobSummary[], channels: Channel[], channel: Channel | undefined) =>
   channel ? jobs.filter((j) => pickChannel(channels, j.channel)?.id === channel.id) : jobs;
+
+/** Id of the open library of the open channel; null = its first one. */
+export const openLibraryId = () => localStorage.getItem(LIBRARY_KEY);
+export const rememberLibrary = (id: string | null) =>
+  id === null ? localStorage.removeItem(LIBRARY_KEY) : localStorage.setItem(LIBRARY_KEY, id);
+
+/** The library with this id; null, the first one, also for an id the channel does not have. */
+export const pickLibrary = (channel: Channel | undefined, id: string | null) =>
+  channel?.libraries.find((l) => l.id === id) ?? null;

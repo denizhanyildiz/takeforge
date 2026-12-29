@@ -1,10 +1,10 @@
 /**
  * The channel that is open and what the user said about it (TF-00203), with buttons to change it.
- * The Library and New video also choose another channel, add one or delete one here; a video that
- * exists shows its own channel, which stays the same.
+ * New video also chooses another channel or library here, and the Library deletes the channel; a
+ * video that exists shows its own channel, which stays the same.
  */
 import { useState } from "react";
-import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { PencilIcon, Trash2Icon } from "lucide-react";
 import { ChannelDialog } from "@/components/ChannelForm";
 import { AlertDialog } from "@/components/panelui/alert-dialog";
 import { Button } from "@/components/panelui/button";
@@ -19,12 +19,14 @@ interface Props {
   onSaved: (channel: Channel) => void;
   /** Every channel to choose from; without `onPick` the channel cannot be changed for another. */
   channels?: Channel[];
-  onPick?: (id: string) => void;
+  onPick?: (id: string, library: string | null) => void;
+  /** The library new videos go to, while one can be chosen. */
+  library?: string | null;
   onDeleted?: () => void;
 }
 
-export function ChannelBar({ channel, onSaved, channels = [], onPick, onDeleted }: Props) {
-  const [editing, setEditing] = useState<Channel | "new" | null>(null);
+export function ChannelBar({ channel, onSaved, channels = [], onPick, library = null, onDeleted }: Props) {
+  const [editing, setEditing] = useState<Channel | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const remove = () => {
@@ -49,7 +51,7 @@ export function ChannelBar({ channel, onSaved, channels = [], onPick, onDeleted 
               value={channel.id}
               onValueChange={(v) => {
                 setError(null);
-                if (v !== null) onPick(String(v));
+                if (v !== null) onPick(String(v), null);
               }}
             >
               <Select.Trigger aria-label="Channel" className="w-56">
@@ -68,18 +70,31 @@ export function ChannelBar({ channel, onSaved, channels = [], onPick, onDeleted 
               {channel.name}
             </p>
           )}
+          {onPick && channel.libraries.length > 0 && (
+            <Select
+              items={[{ value: "", label: "Videos" }, ...channel.libraries.map((l) => ({ value: l.id, label: l.name }))]}
+              value={library ?? ""}
+              onValueChange={(v) => v !== null && onPick(channel.id, String(v) || null)}
+            >
+              <Select.Trigger aria-label="Library" className="w-44">
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Item value="">Videos</Select.Item>
+                {channel.libraries.map((l) => (
+                  <Select.Item key={l.id} value={l.id}>
+                    {l.name}
+                  </Select.Item>
+                ))}
+              </Select.Content>
+            </Select>
+          )}
           <div className="ml-auto flex gap-1">
             <Button size="sm" variant="ghost" onClick={() => setEditing(channel)}>
               <PencilIcon />
               Edit channel
             </Button>
-            {onPick && (
-              <Button size="sm" variant="ghost" onClick={() => setEditing("new")}>
-                <PlusIcon />
-                New channel
-              </Button>
-            )}
-            {onPick && channels.length > 1 && (
+            {onDeleted && channels.length > 1 && (
               <Button size="icon" variant="ghost" className="size-8" aria-label="Delete channel" onClick={() => setDeleting(true)}>
                 <Trash2Icon />
               </Button>

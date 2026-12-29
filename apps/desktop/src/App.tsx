@@ -6,21 +6,31 @@
  * `lib/ipc`.
  */
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
-import { FilmIcon, PlusIcon, SettingsIcon } from "lucide-react";
+import { FilmIcon, FolderIcon, PlusIcon, SettingsIcon, TvIcon } from "lucide-react";
 import { NavRail } from "@/components/panelui/nav-rail";
 import { Spinner } from "@/components/panelui/spinner";
 import { Toast } from "@/components/panelui/toast";
 import { LogoMark } from "@/components/Logo";
 import { ChannelBar } from "@/components/ChannelBar";
-import { Welcome } from "@/components/ChannelForm";
+import { ChannelDialog, Welcome } from "@/components/ChannelForm";
+import { LibraryDialog, type Naming } from "@/components/LibraryDialog";
 import { RepairDialog } from "@/components/RepairDialog";
 import { ErrorText } from "@/components/ScreenHeader";
 import { onAgentChange } from "@/lib/chat";
-import { openChannelId, pickChannel, rememberChannel, videosOf } from "@/lib/channel";
+import {
+  openChannelId,
+  openLibraryId,
+  pickChannel,
+  pickLibrary,
+  rememberChannel,
+  rememberLibrary,
+  videosOf,
+} from "@/lib/channel";
 import {
   appInfo,
   getChannels,
   getPipelineSettings,
+  jobLibrary,
   listJobs,
   type AppInfo,
   type Channel,
@@ -57,7 +67,13 @@ const RECENT = 4;
 /** Stand-in summary for a job that was just created and is not in the list yet. */
 function freshJob(path: string, title: string): JobSummary {
   const id = path.split(/[\\/]/).pop() ?? path;
-  return { id, path, title, step: "scenario", clipsDone: 0, clipsTotal: 0, thumbnail: null, video: null, published: false, channel: openChannelId() };
+  return { id, path, title, step: "scenario", clipsDone: 0, clipsTotal: 0, thumbnail: null, video: null, published: false, channel: openChannelId(), library: openLibraryId() };
+}
+
+/** Put a new video into the open library; if that fails it is in the first one. */
+async function intoOpenLibrary(job: string) {
+  const library = openLibraryId();
+  if (library) await jobLibrary(job, library).catch(() => {});
 }
 
 export default function App() {
@@ -72,7 +88,12 @@ export default function App() {
   /** null until they are read, or when they cannot be. */
   const [channels, setChannels] = useState<Channel[] | null>(null);
   const [openId, setOpenId] = useState(openChannelId);
+  const [libraryId, setLibraryId] = useState(openLibraryId);
+  /** The channel being made, and the library being named, in their dialogs. */
+  const [newChannel, setNewChannel] = useState(false);
+  const [naming, setNaming] = useState<Naming | null>(null);
   const channel = channels ? pickChannel(channels, openId) : undefined;
+  const library = pickLibrary(channel, libraryId);
   const [repairing, setRepairing] = useState<JobSummary | null>(null);
 
   const loadJobs = useCallback(async () => {
@@ -106,7 +127,7 @@ export default function App() {
     () =>
       onAgentChange(({ created, topic }) => {
         setRevision((r) => r + 1);
-        void loadJobs();
+        void (created ? intoOpenLibrary(created) : Promise.resolve()).then(loadJobs);
         // A video created from "New video" opens, with the conversation that made it.
         if (created) {
           setView((v) =>
@@ -119,18 +140,23 @@ export default function App() {
     [loadJobs],
   );
 
-  const openChannel = useCallback((id: string) => {
+  const openChannel = useCallback((id: string, library: string | null) => {
     rememberChannel(id);
     setOpenId(id);
+    rememberLibrary(library);
+    setLibraryId(library);
   }, []);
   /** A channel was added or changed: it is the open one now. */
-  const channelSaved = useCallback(
-    (saved: Channel) => {
-      openChannel(saved.id);
-      void loadJobs();
-    },
-    [openChannel, loadJobs],
-  );
+  const channelSaved = (saved: Channel) => {
+    openChannel(saved.id, saved.id === channel?.id ? libraryId : null);
+    void loadJobs();
+  };
+
+  /** Show the videos of a library. */
+  const showLibrary = (channel: Channel, library: string | null) => {
+    openChannel(channel.id, library);
+    setView({ kind: "library" });
+  };
 
   const toLibrary = () => {
     setView({ kind: "library" });
@@ -156,6 +182,7 @@ export default function App() {
     setView((v) => (v.kind === "studio" ? { ...v, screen } : v));
 
   const shown = videosOf(jobs, channels ?? [], channel);
+  const inLibrary = channel ? shown.filter((j) => pickLibrary(channel, j.library)?.id === library?.id) : shown;
   let body;
   if (view.kind === "settings") {
     body = <Settings start={view.page} onPathsChanged={loadJobs} />;
@@ -174,7 +201,7 @@ export default function App() {
           job
             ? jobChannel && <ChannelBar channel={jobChannel} onSaved={() => void loadJobs()} />
             : channel && (
-                <ChannelBar channels={channels ?? []} channel={channel} onPick={openChannel} onSaved={channelSaved} onDeleted={loadJobs} />
+                <ChannelBar channels={channels ?? []} channel={channel} library={library?.id ?? null} onPick={openChannel} onSaved={channelSaved} />
               )
         }
         onScreen={setScreen}
@@ -186,10 +213,11 @@ export default function App() {
   } else {
     body = (
       <Library
-        jobs={shown}
+        jobs={inLibrary}
         channels={channels ?? []}
         channel={channel}
-        onChannel={openChannel}
+        library={library}
+        onRenameLibrary={() => channel && setNaming({ channel, library })}
         onChannelSaved={channelSaved}
         hint={hint}
         denied={denied}
@@ -223,10 +251,45 @@ export default function App() {
                 >
                   New video
                 </NavRail.Item>
-                <NavRail.Item active={view.kind === "library"} icon={<FilmIcon />} onClick={toLibrary}>
-                  Library
-                </NavRail.Item>
+                {!channels?.length && (
+                  <NavRail.Item active={view.kind === "library"} icon={<FilmIcon />} onClick={toLibrary}>
+                    Library
+                  </NavRail.Item>
+                )}
               </NavRail.Group>
+              {channels && channels.length > 0 && (
+                <NavRail.Group label="Channels">
+                  {channels.map((c) => {
+                    const here = view.kind === "library" && c.id === channel?.id;
+                    return (
+                      <NavRail.Item key={c.id} icon={<TvIcon />} label={c.name} onClick={() => showLibrary(c, null)}>
+                        {c.name}
+                        <NavRail.Sub defaultOpen>
+                          <NavRail.Item active={here && !library} icon={<FilmIcon />} onClick={() => showLibrary(c, null)}>
+                            Videos
+                          </NavRail.Item>
+                          {c.libraries.map((l) => (
+                            <NavRail.Item
+                              key={l.id}
+                              active={here && library?.id === l.id}
+                              icon={<FolderIcon />}
+                              onClick={() => showLibrary(c, l.id)}
+                            >
+                              {l.name}
+                            </NavRail.Item>
+                          ))}
+                          <NavRail.Item icon={<PlusIcon />} onClick={() => setNaming({ channel: c, library: null })}>
+                            New library
+                          </NavRail.Item>
+                        </NavRail.Sub>
+                      </NavRail.Item>
+                    );
+                  })}
+                  <NavRail.Item icon={<PlusIcon />} onClick={() => setNewChannel(true)}>
+                    New channel
+                  </NavRail.Item>
+                </NavRail.Group>
+              )}
               {shown.length > 0 && (
                 <NavRail.Group label="Recent">
                   {shown.slice(0, RECENT).map((job) => (
@@ -266,6 +329,25 @@ export default function App() {
             </Suspense>
           </NavRail.Inset>
         </div>
+        <ChannelDialog
+          editing={newChannel ? "new" : null}
+          onClose={() => setNewChannel(false)}
+          onSaved={(saved) => {
+            setNewChannel(false);
+            channelSaved(saved);
+            setView({ kind: "library" });
+          }}
+        />
+        <LibraryDialog
+          naming={naming}
+          onClose={() => setNaming(null)}
+          onSaved={(saved, { id }) => {
+            setNaming(null);
+            openChannel(saved.id, id);
+            setView({ kind: "library" });
+            void loadJobs();
+          }}
+        />
         <RepairDialog job={repairing} onClose={() => setRepairing(null)} onRepaired={() => void loadJobs()} />
       </NavRail.Provider>
     </Toast.Provider>
@@ -315,7 +397,7 @@ function StudioView({ channel, channelBar, view, onScreen, onOpen, onBack, onCha
         channel={channel}
         channelBar={channelBar}
         onCreated={(path, topic) => {
-          onChanged();
+          void intoOpenLibrary(path).then(onChanged);
           onOpen(freshJob(path, topic));
         }}
         onCancel={onBack}

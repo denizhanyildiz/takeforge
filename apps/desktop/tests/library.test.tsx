@@ -15,6 +15,7 @@ const job = (id: string, title: string, step: JobStep): JobSummary => ({
   video: step === "done" ? `/v/output/${id}/video.mp4` : null,
   published: false,
   channel: null,
+  library: null,
 });
 
 const channel = (id: string, name: string): Channel => ({
@@ -24,6 +25,7 @@ const channel = (id: string, name: string): Channel => ({
   audience: "",
   style: "",
   language: "en",
+  libraries: [],
 });
 
 const app = (jobs: JobSummary[], more = {}) =>
@@ -117,7 +119,7 @@ test("without a channel it is asked for first, and then the library opens", asyn
   await screen.findByLabelText("Search titles");
   expect(cards()).toHaveLength(1);
   expect(called(calls, "channel_save")).toEqual([
-    { channel: { id: "", name: "Kitchen", purpose: "teaches cooking", audience: "", style: "", language: "en" } },
+    { channel: { id: "", name: "Kitchen", purpose: "teaches cooking", audience: "", style: "", language: "en", libraries: [] } },
   ]);
 });
 
@@ -135,4 +137,41 @@ test("the library says what the channel is for, and it can be changed there", as
   fireEvent.submit(screen.getByRole<HTMLButtonElement>("button", { name: "Save channel" }).form!);
   expect(await screen.findByText("explains food science")).toBeTruthy();
   expect(called(calls, "channel_save")).toEqual([{ channel: { ...channel("c1", "Kitchen"), purpose: "explains food science" } }]);
+});
+
+test("the rail lists the channels with their libraries, and a library shows its own videos", async () => {
+  const kitchen = { ...channel("c1", "Kitchen"), libraries: [{ id: "l1", name: "Breakfast" }] };
+  const jobs = [
+    job("20261229-1000_a", "Peel garlic", "clips"),
+    { ...job("20261228-1000_b", "Boil an egg", "done"), library: "l1" },
+    { ...job("20261227-1000_c", "Why milk foams", "done"), channel: "c2" },
+  ];
+  app(jobs, { channels: [kitchen, channel("c2", "Science")] });
+  render(<App />);
+  const rail = within(await screen.findByRole("navigation", { name: "Main" }));
+  await screen.findByLabelText("Search titles");
+  expect(within(cards()[0]!).getByText("Peel garlic")).toBeTruthy();
+  expect(cards()).toHaveLength(1);
+  fireEvent.click(await rail.findByRole("button", { name: "Breakfast" }));
+  await waitFor(() => expect(within(cards()[0]!).getByText("Boil an egg")).toBeTruthy());
+  expect(screen.getByRole("heading", { name: "Breakfast" })).toBeTruthy();
+  fireEvent.click(rail.getByRole("button", { name: "Science" }));
+  await waitFor(() => expect(within(cards()[0]!).getByText("Why milk foams")).toBeTruthy());
+});
+
+test("a new library is saved with its channel and opens", async () => {
+  let kept = [channel("c1", "Kitchen")];
+  const calls = app([job("20261229-1000_a", "Peel garlic", "clips")], {
+    channels: () => kept,
+    channel_save: ({ channel }: { channel: Channel }) =>
+      (kept = [{ ...channel, libraries: channel.libraries.map((l) => ({ ...l, id: "l1" })) }])[0],
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "New library" }));
+  fireEvent.change(await screen.findByPlaceholderText(/Breakfast series/), { target: { value: "Soups" } });
+  fireEvent.submit(screen.getByRole<HTMLButtonElement>("button", { name: "Save library" }).form!);
+  expect(await screen.findByRole("heading", { name: "Soups" })).toBeTruthy();
+  expect(called(calls, "channel_save")).toEqual([
+    { channel: { ...channel("c1", "Kitchen"), libraries: [{ id: "", name: "Soups" }] } },
+  ]);
 });
