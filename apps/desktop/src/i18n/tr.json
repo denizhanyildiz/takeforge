@@ -661,7 +661,6 @@
  "Still to describe: {}": "Henüz açıklanmayan: {}",
  "Stop": "Durdur",
  "Stopped": "Durduruldu",
- "Stopped. Nothing was saved.": "Durduruldu. Hiçbir şey kaydedilmedi.",
  "Stopping…": "Durduruluyor…",
  "Studio": "Stüdyo",
  "Stylized realism": "Stilize gerçekçi",
@@ -1104,5 +1103,9 @@
  "This scenario is not damaged. Press Refresh.": "Bu senaryo bozuk değil. Yenile düğmesine bas.",
  "The copy from before the last change is back. Check the script before you go on.": "Son değişiklikten önceki kopya geri geldi. Devam etmeden önce senaryoyu kontrol et.",
  "There was no usable copy, so the script is empty again. Write it or paste it.": "Kullanılabilir bir kopya yoktu, bu yüzden senaryo yeniden boş. Yazdır ya da yapıştır.",
- "Takeforge cannot read the script of “{}”. It puts back the copy it kept before the last change; without one, the video starts again from its topic. The damaged file, the recording and the clips stay in the video's folder.": "Takeforge “{}” videosunun senaryosunu okuyamıyor. Son değişiklikten önce sakladığı kopyayı geri koyar; kopya yoksa video konusundan yeniden başlar. Bozuk dosya, ses kaydı ve klipler videonun klasöründe kalır."
+ "Takeforge cannot read the script of “{}”. It puts back the copy it kept before the last change; without one, the video starts again from its topic. The damaged file, the recording and the clips stay in the video's folder.": "Takeforge “{}” videosunun senaryosunu okuyamıyor. Son değişiklikten önce sakladığı kopyayı geri koyar; kopya yoksa video konusundan yeniden başlar. Bozuk dosya, ses kaydı ve klipler videonun klasöründe kalır.",
+ "Continue writing": "Yazmaya devam et",
+ "Start over": "Baştan başla",
+ "The last write did not finish. Its finished steps are kept, so going on costs less than starting over.": "Son yazma işi tamamlanmadı. Biten adımlar saklandı, bu yüzden devam etmek baştan başlamaktan daha az harcar.",
+ "Stopped. The saved scenario was not changed.": "Durduruldu. Kayıtlı senaryo değişmedi."
 }

@@ -661,7 +661,6 @@
  "Still to describe: {}": "Reste à décrire : {}",
  "Stop": "Arrêter",
  "Stopped": "Arrêté",
- "Stopped. Nothing was saved.": "Arrêté. Rien n'a été enregistré.",
  "Stopping…": "Arrêt en cours…",
  "Studio": "Studio",
  "Stylized realism": "Réalisme stylisé",
@@ -1104,5 +1103,9 @@
  "This scenario is not damaged. Press Refresh.": "Ce scénario n’est pas endommagé. Appuyez sur Actualiser.",
  "The copy from before the last change is back. Check the script before you go on.": "La copie d’avant la dernière modification est de retour. Vérifiez le scénario avant de continuer.",
  "There was no usable copy, so the script is empty again. Write it or paste it.": "Aucune copie utilisable : le scénario est de nouveau vide. Écrivez-le ou collez-le.",
- "Takeforge cannot read the script of “{}”. It puts back the copy it kept before the last change; without one, the video starts again from its topic. The damaged file, the recording and the clips stay in the video's folder.": "Takeforge ne peut pas lire le scénario de “{}”. Il remet la copie gardée avant la dernière modification ; sans copie, la vidéo repart de son sujet. Le fichier endommagé, l’enregistrement et les clips restent dans le dossier de la vidéo."
+ "Takeforge cannot read the script of “{}”. It puts back the copy it kept before the last change; without one, the video starts again from its topic. The damaged file, the recording and the clips stay in the video's folder.": "Takeforge ne peut pas lire le scénario de “{}”. Il remet la copie gardée avant la dernière modification ; sans copie, la vidéo repart de son sujet. Le fichier endommagé, l’enregistrement et les clips restent dans le dossier de la vidéo.",
+ "Continue writing": "Continuer l’écriture",
+ "Start over": "Recommencer",
+ "The last write did not finish. Its finished steps are kept, so going on costs less than starting over.": "La dernière écriture ne s’est pas terminée. Les étapes finies sont conservées : continuer coûte moins que recommencer.",
+ "Stopped. The saved scenario was not changed.": "Arrêté. Le scénario enregistré n’a pas changé."
 }

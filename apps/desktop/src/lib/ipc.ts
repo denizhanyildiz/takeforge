@@ -326,7 +326,10 @@ export function editPlace(path: string): string {
 }
 
 /** Write the scenario with the models chosen in Settings → Models. Progress arrives as `write-progress`. */
-export const writeScenario = (job: string) => invoke<WrittenScenario>("write_scenario", { job });
+export const writeScenario = (job: string, resume: boolean) =>
+  invoke<WrittenScenario>("write_scenario", { job, resume });
+/** Whether the last write stopped after its draft was done, so `writeScenario(job, true)` can go on. */
+export const writeUnfinished = (job: string) => invoke<boolean>("write_unfinished", { job });
 export const writeStop = () => invoke<void>("write_stop");
 
 export const checkTopic = (topic: string) => invoke<TopicCheck>("check_topic", { topic });

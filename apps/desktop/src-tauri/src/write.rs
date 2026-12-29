@@ -134,7 +134,38 @@ fn unix_now() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
-/// Write the scenario for `job` with the chosen models. Returns what `save_scenario` returns,
+async fn open_store(app: &tauri::AppHandle) -> Result<Store, String> {
+    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&data)
+        .map_err(|e| format!("Could not prepare the data folder: {e}"))?;
+    Store::open(data.join("takeforge.db"), CacheCaps::default())
+        .await
+        .map_err(|e| format!("Could not open the run history: {e}"))
+}
+
+fn job_name(job: &Path) -> String {
+    let name = job.file_name().and_then(|n| n.to_str());
+    name.unwrap_or("job").to_owned()
+}
+
+/// Whether the last write of `job` was stopped, failed or cut off after its draft was done, so
+/// "Continue writing" has something to go on with. Never while a write is running.
+#[tauri::command]
+pub async fn write_unfinished(
+    app: tauri::AppHandle,
+    runs: State<'_, WriteRuns>,
+    job: std::path::PathBuf,
+) -> Result<bool, String> {
+    if runs.is_busy() {
+        return Ok(false);
+    }
+    let store = open_store(&app).await?;
+    let run = store.run_to_resume(&job_name(&job), "draft").await;
+    Ok(run.map_err(|e| e.to_string())?.is_some())
+}
+
+/// Write the scenario for `job` with the chosen models; `resume` goes on with the unfinished run
+/// (`write_unfinished`), whose finished steps are not asked or paid for again. Returns what `save_scenario` returns,
 /// plus `tokens` (what the run used) and `edits` (the reviewer's, which the user may drop with
 /// `drop_review_edit`). The cast is never approved here: the Cast screen is next.
 #[tauri::command]
@@ -143,6 +174,7 @@ pub async fn write_scenario(
     state: State<'_, AppState>,
     runs: State<'_, WriteRuns>,
     job: std::path::PathBuf,
+    resume: bool,
 ) -> Result<Value, String> {
     let root = state
         .settings
@@ -163,19 +195,17 @@ pub async fn write_scenario(
         .map_err(|e| e.to_string())??,
     );
     let providers = providers_for(&app, &project).await?;
-    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&data)
-        .map_err(|e| format!("Could not prepare the data folder: {e}"))?;
-    let store = Store::open(data.join("takeforge.db"), CacheCaps::default())
-        .await
-        .map_err(|e| format!("Could not open the run history: {e}"))?;
+    let store = open_store(&app).await?;
     let topics = jobs::topics_to_avoid(&root, &job, &topic);
-    let name = job
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("job")
-        .to_owned();
-    let run_id = format!("{name}-{}", unix_now());
+    let name = job_name(&job);
+    let unfinished = match resume {
+        true => store
+            .run_to_resume(&name, "draft")
+            .await
+            .map_err(|e| e.to_string())?,
+        false => None,
+    };
+    let run_id = unfinished.unwrap_or_else(|| format!("{name}-{}", unix_now()));
 
     let events = app.clone();
     let event_job = job.clone();
@@ -214,7 +244,7 @@ pub async fn write_scenario(
     }
     let written = match outcome {
         Ok(result) => result.map_err(|e| e.to_string())?,
-        Err(_) => return Err("Stopped. Nothing was saved.".into()),
+        Err(_) => return Err("Stopped. The saved scenario was not changed.".into()),
     };
     let text = written.scenario.to_string();
     let pack_for_save = pack.clone();
@@ -236,7 +266,7 @@ pub async fn write_scenario(
     Ok(out)
 }
 
-/// Stop the write in progress; nothing is saved.
+/// Stop the write in progress; no scenario is saved, but its finished steps are kept.
 #[tauri::command]
 pub fn write_stop(runs: State<'_, WriteRuns>) {
     if let Ok(mut slot) = runs.0.lock() {
