@@ -1135,6 +1135,10 @@ class ShortsBridge:
         frames = Path(str(self._require(params, "frames")))
         if fps not in range(10, 61) or not frames.is_file() or not frames.stat().st_size:
             raise BridgeError("The painted frames did not arrive. Try again.")
+        with frames.open("rb") as f:
+            f.seek(-min(2, frames.stat().st_size), 2)
+            if f.read() != b"\xff\xd9":  # the end mark of a JPEG: else the last frames were cut off
+                raise BridgeError("The painted frames did not arrive. Try again.")
         out_dir = job / CLAUDE_DIR
         if out_dir.is_symlink():
             raise BridgeError("The claude_scenes folder of this video is a link; remove it first.")

@@ -8,6 +8,7 @@
 //! it, through the normal import).
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -115,10 +116,15 @@ fn look_of(job: &Path) -> String {
 
 /// Ask the user's CLI to draw the scene; returns its reply for the window to check and paint.
 #[tauri::command]
-pub async fn claude_scene_draw(app: AppHandle, wish: Wish) -> Result<String, String> {
+pub async fn claude_scene_draw(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    wish: Wish,
+) -> Result<String, String> {
     let route = route_of(&wish.cli)?;
-    let scenario = jobs::read_scenario_file(&wish.job).unwrap_or_default();
-    let user = request_text(&wish, &scenario, &look_of(&wish.job))?;
+    let job = jobs::job_dir(&commands::pipeline_root(&state).await?, &wish.job)?;
+    let scenario = jobs::read_scenario_file(&job).unwrap_or_default();
+    let user = request_text(&wish, &scenario, &look_of(&job))?;
     let rules = std::fs::read_to_string(models::pack_dir().join("rules/claude_scene.md"))
         .map_err(|e| format!("The pack could not be read (rules/claude_scene.md): {e}"))?;
     let provider = write::cli_provider(&app, route)?;
@@ -170,9 +176,12 @@ pub async fn claude_scene_clip(
         .unwrap_or_default();
     let scene: u32 = header("scene").parse().unwrap_or(0);
     let fps: u32 = header("fps").parse().unwrap_or(0);
+    // Numbered, so two videos encoding the same scene never share a file.
+    static NEXT: AtomicU32 = AtomicU32::new(0);
     let file = std::env::temp_dir().join(format!(
-        "takeforge-scene-{}-{scene}.mjpeg",
-        std::process::id()
+        "takeforge-scene-{}-{}.mjpeg",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
     ));
     let made = async {
         tokio::fs::write(&file, frames)
