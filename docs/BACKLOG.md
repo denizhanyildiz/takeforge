@@ -1,9 +1,9 @@
 # Backlog
 
-**Next free TF number: TF-00191** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00192** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
-**Resume here (2026-12-29):** M1, M2, M3, M5 (free parts) and M6 are done; M4 was removed (ADR-0013). v0.1.5 (TF-00175–00177: the crash while clips play, and scenarios the accuracy check refused) is published on the user's OK and `main` points at it. v0.1.6 (TF-00178–00185) is published and `main` points at it. v0.1.7 (TF-00186–00189) is published on the user's OK and `main` points at it. The next version needs the user's OK again. Open, needs the user: Google sign-in and a clip download in the Gemini window; live runs of the Codex CLI route (not installed here). Only open feature item: TF-00093 (local video models, user undecided); TF-00074 (live API-key checks) is parked. Known limit: narration stops the worker when the media tools' path is too long for espeak (about 160 characters for `espeak-ng-data`; on a Mac a home folder path of about 40 characters or more).
+**Resume here (2026-12-29):** M1, M2, M3, M5 (free parts) and M6 are done; M4 was removed (ADR-0013). v0.1.5 (TF-00175–00177: the crash while clips play, and scenarios the accuracy check refused) is published on the user's OK and `main` points at it. v0.1.6 (TF-00178–00185) is published and `main` points at it. v0.1.7 (TF-00186–00189) is published on the user's OK and `main` points at it. v0.1.8 (TF-00190–00191) is a draft; publishing it and moving `main` need the user's OK. Open, needs the user: Google sign-in and a clip download in the Gemini window; live runs of the Codex CLI route (not installed here). Only open feature item: TF-00093 (local video models, user undecided); TF-00074 (live API-key checks) is parked. Known limit: narration stops the worker when the media tools' path is too long for espeak (about 160 characters for `espeak-ng-data`; on a Mac a home folder path of about 40 characters or more).
 
 Ordered; take the first item whose status in [PROGRESS.md](PROGRESS.md) is not *released*. One TF number per item.
 Steps refer to [UX_SHORTS_FLOW.md](UX_SHORTS_FLOW.md); product shape and model routes to [ADR-0008](adr/0008-chat-first-studio-and-cli-sessions.md).
@@ -326,6 +326,7 @@ Open questions for the user are listed with the ADR (TF-00052): which cloud mode
 | TF-00187 | `desktop` + `workers` + `packs`: the user's CLI draws the scene itself (one animated SVG painted into a clip), instead of text, bars and boxes; "Try again" sends the earlier drawing and what should change. | Tester passes; merged. |
 | TF-00188 | `workers` + `packs`: the fixed clip prompt texts fit any place: no kitchen, food, knife or handheld camera in a factory video. | Tester passes; merged. |
 | TF-00190 | `desktop`: one button draws all scenes without a clip, one after the other, also while the Clips screen is closed; the previews are kept together or one by one. | Tester passes; merged. |
+| TF-00191 | `chore`: version 0.1.8 for a draft release. | CI green; the draft's files checked. |
 
 See [ARCHITECTURE.md §10](ARCHITECTURE.md): media port + first-run setup wizard (M3), MCP host for third-party servers (M4), Windows parity + signed installers (M5), extras (M6).
 
