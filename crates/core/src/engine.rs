@@ -83,6 +83,8 @@ pub struct RunRequest {
     pub topic: String,
     /// The log of topics already made (see `takeforge_packs::topics`).
     pub topics: Vec<Value>,
+    /// Starting over: ask for new texts, also where a stopped run left a reply.
+    pub fresh: bool,
 }
 
 /// What a run gives: the checked scenario (cast not approved) and the reviewer's edits in it.
@@ -467,7 +469,8 @@ impl TextEngine {
             self.project.pricing(),
         )
         .await?
-        .for_job(req.job.as_str());
+        .for_job(req.job.as_str())
+        .asking_again(req.fresh);
         let result = self.text_steps(req, &metered).await;
         match &result {
             // The run has its answer: writing again must ask the models again.
@@ -806,6 +809,7 @@ mod tests {
             job: "v1".into(),
             topic: topic.into(),
             topics: vec![],
+            fresh: false,
         }
     }
 
@@ -870,6 +874,30 @@ mod tests {
         r.verifier.push(ok());
         assert!(r.engine.run(&request("t")).await.is_ok());
         assert_eq!((r.drafter.calls(), r.verifier.calls()), (1, 2));
+    }
+
+    #[tokio::test]
+    async fn starting_over_after_a_failed_run_asks_for_a_new_draft() {
+        let r = rig(
+            "review_policy = \"never\"",
+            vec![scenario(true)],
+            vec![],
+            vec![],
+        )
+        .await;
+        r.verifier.push_raw("Sorry, I cannot do that.");
+        assert!(r.engine.run(&request("t")).await.is_err());
+        let mut second = scenario(true);
+        second["title"] = json!("How to open a tight jar");
+        r.drafter.push(second);
+        r.verifier.push(ok());
+        let again = RunRequest {
+            fresh: true,
+            ..retry("r2")
+        };
+        let done = r.engine.run(&again).await.unwrap().scenario;
+        assert_eq!(done["title"], "How to open a tight jar");
+        assert_eq!(r.drafter.calls(), 2);
     }
 
     fn problem(text: &str) -> Value {

@@ -160,6 +160,17 @@ pub async fn write_unfinished(
     Ok(run.map_err(|e| e.to_string())?.is_some())
 }
 
+/// The user put another scenario in place, so the unfinished run of `job` is not offered any more.
+/// Best effort: the scenario is saved either way.
+pub(crate) async fn forget_unfinished(app: &tauri::AppHandle, job: &Path) {
+    let Ok(store) = open_store(app).await else {
+        return;
+    };
+    if let Ok(Some(run)) = store.run_to_resume(&job_name(job), "draft").await {
+        let _ = store.run_finish(&run, "replaced").await;
+    }
+}
+
 /// Write the scenario for `job` with the chosen models; `resume` goes on with the unfinished run
 /// (`write_unfinished`), whose finished steps are not asked or paid for again. Returns what `save_scenario` returns,
 /// plus `tokens` (what the run used) and `edits` (the reviewer's, which the user may drop with
@@ -197,14 +208,15 @@ pub async fn write_scenario(
     let store = open_store(&app).await?;
     let topics = jobs::topics_to_avoid(&root, &job, &topic);
     let name = job_name(&job);
-    let unfinished = match resume {
-        true => store
-            .run_to_resume(&name, "draft")
-            .await
-            .map_err(|e| e.to_string())?,
-        false => None,
-    };
-    let run_id = unfinished.unwrap_or_else(|| format!("{name}-{}", unix_now()));
+    let unfinished = store
+        .run_to_resume(&name, "draft")
+        .await
+        .map_err(|e| e.to_string())?;
+    // Starting over beside a run that could go on: the user wants another text.
+    let fresh = !resume && unfinished.is_some();
+    let run_id = unfinished
+        .filter(|_| resume)
+        .unwrap_or_else(|| format!("{name}-{}", unix_now()));
 
     let events = app.clone();
     let event_job = job.clone();
@@ -224,6 +236,7 @@ pub async fn write_scenario(
         job: name,
         topic: english,
         topics,
+        fresh,
     };
 
     // The lock is held only inside this block: a guard must not live across an await.

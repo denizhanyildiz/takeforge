@@ -180,15 +180,18 @@ pub fn job_topic(job: PathBuf) -> Result<String, String> {
 /// TF-00066: no worker call.
 #[tauri::command]
 pub async fn save_scenario(
+    app: AppHandle,
     state: State<'_, AppState>,
     job: PathBuf,
     scenario: String,
 ) -> Result<Value, String> {
     let root = pipeline_root(&state).await?;
-    run_with_pack(job, move |pack, job| {
+    let saved = run_with_pack(job.clone(), move |pack, job| {
         jobs::save_scenario(pack, &root, job, &scenario)
     })
-    .await
+    .await?;
+    crate::write::forget_unfinished(&app, &job).await;
+    Ok(saved)
 }
 
 /// Bring back a video whose `scenario.json` is damaged (`jobs::repair_scenario`). `true` when the
@@ -458,7 +461,10 @@ pub async fn add_clip(
         json!({ "job": job, "src": src, "scene": scene, "segment": segment }),
     )
     .await?;
-    crate::gemini::forget_download(&app, &src);
+    // Of a file with several shots the user may still want another one; it goes with the old ones.
+    if segment.is_none() {
+        crate::gemini::forget_download(&app, &src);
+    }
     Ok(imported)
 }
 

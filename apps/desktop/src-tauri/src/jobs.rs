@@ -124,11 +124,18 @@ fn is_video_folder(dir: &Path) -> bool {
     dir.join("scenario.json").is_file() || dir.join(PREVIOUS).is_file()
 }
 
-/// The JSON object in `file`; `Ok(None)` when the file is missing or holds something else. An
+/// Whether `v` has the shape every screen needs: a list of scenes, and a topic or a title.
+fn is_scenario(v: &Value) -> bool {
+    let scenes = v["scenes"].as_array();
+    scenes.is_some_and(|l| l.iter().all(Value::is_object))
+        && ["topic", "title"].iter().any(|k| !text_of(v, k).is_empty())
+}
+
+/// The scenario in `file`; `Ok(None)` when the file is missing or holds something else. An
 /// error is a file that could not be read at all, which says nothing about what is in it.
 fn read_object(file: &Path) -> std::io::Result<Option<Value>> {
     match std::fs::read(file) {
-        Ok(bytes) => Ok(serde_json::from_slice(&bytes).ok().filter(Value::is_object)),
+        Ok(bytes) => Ok(serde_json::from_slice(&bytes).ok().filter(is_scenario)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e),
     }
@@ -146,9 +153,10 @@ fn topic_from_folder(dir: &Path) -> String {
     })
 }
 
-/// Summarize one job folder; `None` if its scenario file cannot be opened.
+/// Summarize one job folder. A scenario file that cannot be opened is shown as damaged too, so the
+/// video does not vanish; repairing it then says why and changes nothing.
 pub fn summarize(dir: &Path, clip_dir: &str) -> Option<JobSummary> {
-    let Some(scenario) = read_object(&dir.join("scenario.json")).ok()? else {
+    let Some(scenario) = read_object(&dir.join("scenario.json")).ok().flatten() else {
         return Some(JobSummary {
             id: dir.file_name()?.to_string_lossy().into_owned(),
             path: dir.to_path_buf(),
@@ -603,12 +611,15 @@ pub fn repair_scenario(shorts_root: &Path, job: &Path) -> Result<bool, String> {
         return Err("This scenario is not damaged. Press Refresh.".into());
     }
     // Before anything is replaced: an unreadable copy must not cost the user a good one.
-    let previous = read_object(&job.join(PREVIOUS))
-        .map_err(unread)?
-        .filter(|s| s["scenes"].is_array());
+    let previous = read_object(&job.join(PREVIOUS)).map_err(unread)?;
     if file.exists() {
-        std::fs::copy(&file, job.join(DAMAGED))
-            .map_err(|e| format!("Could not keep the damaged file: {e}"))?;
+        // An earlier damaged file stays too: one of them may be all that is left of the text.
+        let free = (2..100).map(|n| job.join(format!("scenario.damaged-{n}.json")));
+        let kept = std::iter::once(job.join(DAMAGED))
+            .chain(free)
+            .find(|f| !f.exists())
+            .ok_or("There are too many damaged copies in this video's folder.")?;
+        std::fs::copy(&file, kept).map_err(|e| format!("Could not keep the damaged file: {e}"))?;
     }
     let found = previous.is_some();
     let scenario = previous.unwrap_or_else(|| template(&topic_from_folder(&job)));
@@ -1186,6 +1197,51 @@ mod tests {
         assert_eq!(list_jobs(&root).expect("readable")[0].step, Step::Damaged);
         assert!(delete_target(&root, &d).is_some());
         assert_eq!(repair_scenario(&root, &d), Ok(true));
+        assert_eq!(step(&d), Step::Quality);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_scenario_of_the_wrong_shape_is_damaged_and_every_damaged_file_is_kept() {
+        let root = temp("repair-shape");
+        let d = job(&root, "20261229-1010_how-to-peel-garlic", "{}");
+        for (n, bad) in ["{}", r#"{"scenes":null}"#, r#"{"topic":"t","scenes":[1]}"#]
+            .iter()
+            .enumerate()
+        {
+            std::fs::write(d.join("scenario.json"), bad).expect("write");
+            std::fs::write(d.join(PREVIOUS), WRITTEN).expect("write");
+            assert_eq!(step(&d), Step::Damaged, "{bad}");
+            assert_eq!(repair_scenario(&root, &d), Ok(true), "{bad}");
+            let kept = match n {
+                0 => d.join(DAMAGED),
+                n => d.join(format!("scenario.damaged-{}.json", n + 1)),
+            };
+            assert_eq!(&std::fs::read_to_string(kept).expect("kept"), bad);
+        }
+        // A copy without a title or a topic is no scenario either.
+        std::fs::write(d.join("scenario.json"), "{").expect("write");
+        std::fs::write(d.join(PREVIOUS), r#"{"scenes":[]}"#).expect("write");
+        assert_eq!(repair_scenario(&root, &d), Ok(false));
+        assert_eq!(topic_of(&d).as_deref(), Some("How to peel garlic"));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_scenario_that_cannot_be_opened_stays_listed_and_is_not_replaced() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = temp("repair-locked");
+        let d = job(&root, "20261229-1010_how-to-peel-garlic", WRITTEN);
+        std::fs::write(d.join(PREVIOUS), WRITTEN).expect("write");
+        let mode = |m| std::fs::Permissions::from_mode(m);
+        std::fs::set_permissions(d.join("scenario.json"), mode(0o000)).expect("chmod");
+        // The administrator can read it all the same.
+        if std::fs::read(d.join("scenario.json")).is_err() {
+            assert_eq!(list_jobs(&root).expect("readable")[0].step, Step::Damaged);
+            assert!(repair_scenario(&root, &d).is_err());
+        }
+        std::fs::set_permissions(d.join("scenario.json"), mode(0o600)).expect("chmod");
         assert_eq!(step(&d), Step::Quality);
         let _ = std::fs::remove_dir_all(root);
     }

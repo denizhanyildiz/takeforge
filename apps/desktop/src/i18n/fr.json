@@ -1080,7 +1080,6 @@
  "Takeforge cannot read the script of “{}”. It puts back the copy it kept before the last change; without one, the video starts again from its topic. The damaged file, the recording and the clips stay in the video's folder.": "Takeforge ne peut pas lire le scénario de “{}”. Il remet la copie gardée avant la dernière modification ; sans copie, la vidéo repart de son sujet. Le fichier endommagé, l’enregistrement et les clips restent dans le dossier de la vidéo.",
  "Continue writing": "Continuer l’écriture",
  "Start over": "Recommencer",
- "The last write did not finish. Its finished steps are kept, so going on costs less than starting over.": "La dernière écriture ne s’est pas terminée. Les étapes finies sont conservées : continuer coûte moins que recommencer.",
  "Stopped. The saved scenario was not changed.": "Arrêté. Le scénario enregistré n’a pas changé.",
  "Writing the scenario": "Écriture du scénario",
  "Checking the scenario": "Vérification du scénario",
@@ -1228,5 +1227,7 @@
  "Some things in the video have no look yet.": "Certains éléments de la vidéo n'ont pas encore d'apparence.",
  "You have not approved the cast yet.": "Tu n'as pas encore approuvé le casting.",
  "No setting matches.": "Aucun réglage ne correspond.",
- "Search settings": "Rechercher dans les réglages"
+ "Search settings": "Rechercher dans les réglages",
+ "The last write did not finish. Continue writing uses the steps already done, unless the topic or a model has changed.": "La dernière rédaction n'est pas terminée. Si tu continues, les étapes déjà faites sont utilisées, sauf si le sujet ou un modèle a changé.",
+ "There are too many damaged copies in this video's folder.": "Il y a trop de copies abîmées dans le dossier de cette vidéo."
 }

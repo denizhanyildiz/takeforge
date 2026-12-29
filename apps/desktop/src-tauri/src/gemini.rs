@@ -91,6 +91,9 @@ pub fn clean_downloads(app: &AppHandle) {
 }
 
 fn remove_old(dir: &Path, now: SystemTime) {
+    if dir.is_symlink() {
+        return; // not the folder this app made
+    }
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let old = entry.metadata().is_ok_and(|m| {
             let age = m.modified().ok().and_then(|t| now.duration_since(t).ok());
