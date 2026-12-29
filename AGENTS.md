@@ -46,7 +46,7 @@ turns a topic into a finished short-form video. Architecture: [docs/ARCHITECTURE
 
 ```bash
 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
-npm --prefix apps/desktop run check && npm --prefix apps/desktop run build   # tsc + vite
+npm --prefix apps/desktop run check && npm --prefix apps/desktop run build   # tsc, texts, screen tests + vite
 cd workers/media && python -m pytest -q && ruff check .
 ```
 
