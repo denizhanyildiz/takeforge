@@ -109,6 +109,49 @@ def main() -> None:
     assert all(thumbnails._width(font, r, 64) <= thumbnails.TEXT_WIDTH for r in rows)
     long = "UNCHARACTERISTICALLY"
     assert thumbnails._width(font, long, thumbnails._fit(font, long, 122)) <= thumbnails.TEXT_WIDTH
+    # The title's small lines must be readable on a dark picture too (TF-00192).
+    dark = job / "dark"
+    dark.mkdir()
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=black:s=1080x1920:d=1",
+            str(dark / "01.mp4"),
+        ],
+        check=True,
+    )
+    thumbnails.make_thumbnails(dark, {"title": "Make a Glass Bottle"}, [dark / "01.mp4"] * 2)
+    from PIL import Image
+
+    for name, box in (
+        ("thumbnail_1.png", (0, 130, 1080, 200)),
+        ("thumbnail_2.png", (0, 75, 1080, 140)),
+    ):
+        light = sum(Image.open(dark / name).convert("L").crop(box).histogram()[200:])
+        assert light > 1000, f"{name}: the small line cannot be read on a dark picture ({light})"
+    rate = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "a",
+            "-show_entries",
+            "stream=sample_rate",
+            "-of",
+            "csv=p=0",
+            str(job / "video.mp4"),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    assert rate == "48000", rate
     print(f"ok: {len(words)} words, {changed} subtitle pixels")
 
 
