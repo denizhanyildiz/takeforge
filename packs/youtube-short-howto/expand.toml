@@ -8,7 +8,7 @@ style = "photorealistic cinematic video, natural light that fits the place, shal
 physics = "physically accurate real-world motion, solid objects never pass through each other, utensils only enter containers through their open top, liquids flow out of the container opening and fall with gravity into the target, every object keeps the same shape, size and count for the whole clip, nothing appears or disappears, any hands are natural adult hands with five fingers entering from the edge of the frame, only one person's hands ever appear and no tool is ever duplicated, slow steady movements"
 hands = "the hands of one young adult woman with light-medium skin, short natural unpainted nails, no rings, watch or jewellery, wearing a cream knit sweater with the sleeves pushed up to the forearms"
 set = "a bright modern home kitchen with a light oak wooden countertop, a white tiled backsplash and soft morning daylight from a window on the left"
-camera = "medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame"
+camera = "medium close-up from about 30 degrees above, the action filling the centre of the vertical frame"
 aspect = "9:16"
 clip_dir = "veo_clips"
 framing = "Keep the key action centred in the vertical frame with a little space around it; nothing important is cut off at the edges"
@@ -41,7 +41,7 @@ scene_label = "step/scene {index}"
 [outro]
 # Used when the scenario's outro is missing or does not ask to subscribe (legacy render.build_outro).
 require = "subscrib"
-fallback_narration = "Hope that helps with {topic}. Like and subscribe for more kitchen basics."
+fallback_narration = "Hope that helps with {topic}. Like and subscribe for more."
 fallback_veo = "the finished result of {topic}, presented neatly on a table, slow gentle push-in"
 strip_prefix = "how to "
 

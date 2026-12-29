@@ -7,7 +7,9 @@ import json
 def _brief(monkeypatch, root, style="CHANNEL STYLE"):
     import sys
 
-    (root / "settings.json").write_text(json.dumps({"visual_style": style}))
+    camera = "medium close-up from about 30 degrees above counter height, the action filling"
+    settings = {"visual_style": style, "default_camera": camera}
+    (root / "settings.json").write_text(json.dumps(settings))
     monkeypatch.setenv("TAKEFORGE_SHORTS_ROOT", str(root))
     for name in [m for m in sys.modules if m.startswith("takeforge_worker.shorts.")]:
         monkeypatch.delitem(sys.modules, name)
@@ -44,10 +46,16 @@ def test_a_factory_scene_gets_no_kitchen_food_or_second_camera(tmp_path, monkeyp
     for scene in (
         "Close-up, static camera. A steel blade cuts a glowing glass drop from a stream",
         "Close-up. The two halves of the mold close around the glowing glass",
+        "A worker scores the glass tube and snaps it",
     ):
         prompt = brief.veo_full_prompt(scene, 8, 4, 7, setting="a glass bottle factory")
-        for word in ("kitchen", "food", "handheld", "knife", "existing cuts"):
+        for word in ("kitchen", "food", "handheld", "knife", "counter"):
             assert word not in prompt
-    for scene in ("Hands cut a tomato", "A knife cuts bread", "She cuts it with a knife"):
-        assert "the knife moves in one" in brief.veo_full_prompt(scene)
-    assert "existing cuts" in brief.veo_full_prompt("The bread ends as two halves.")
+    for scene in ("Hands are cutting a tomato", "She cuts the onion in half", "A saw slices wood"):
+        assert "never holds a second blade" in brief.veo_full_prompt(scene)
+    assert "existing cuts" in brief.veo_full_prompt("The two halves separate slowly")
+
+
+def test_a_style_the_user_wrote_is_left_alone(tmp_path, monkeypatch):
+    own = "moody noir in my real modern kitchen, subtle handheld camera movement, grain"
+    assert own in _brief(monkeypatch, tmp_path, own).veo_full_prompt("A hand waves")

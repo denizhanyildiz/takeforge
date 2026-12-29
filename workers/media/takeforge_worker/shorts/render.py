@@ -54,7 +54,7 @@ def build_outro(data, topic):
     if not narr or not re.search(lang.get("subscribe") or r"subscrib", narr, re.I):
         narr = (
             lang.get("outro")
-            or f"Hope that helps with {topic.lower().removeprefix('how to ')}. Like and subscribe for more kitchen basics."
+            or f"Hope that helps with {topic.lower().removeprefix('how to ')}. Like and subscribe for more."
         )
     if not veo:
         last = (data.get("scenes") or [{}])[-1]

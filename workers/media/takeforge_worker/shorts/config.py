@@ -54,14 +54,17 @@ VEO_STYLE = CFG.get(
     "photorealistic cinematic video, natural light that fits the place, shallow depth of "
     "field, realistic textures, documentary look, vertical 9:16 framing, no on-screen text",
 )
-# Older settings.json files hold a style written for cooking videos. The place comes from the
-# scenario and the camera from the scene, so in a factory these words contradicted both (TF-00188).
-for _old, _new in (
+# Older settings.json files hold Takeforge's first style, written for cooking videos. The place comes
+# from the scenario and the camera from the scene, so in a factory it contradicted both (TF-00188).
+# Only that style is corrected; one the user wrote is left alone.
+_COOKING = (
     ("real modern kitchen, soft natural window light", "natural light that fits the place"),
-    ("documentary food-cinematography look", "documentary look"),
     ("subtle handheld camera movement, ", ""),
-):
-    VEO_STYLE = VEO_STYLE.replace(_old, _new)
+    ("documentary food-cinematography look", "documentary look"),
+)
+if all(old in str(VEO_STYLE) for old, _ in _COOKING):
+    for _old, _new in _COOKING:
+        VEO_STYLE = VEO_STYLE.replace(_old, _new)
 
 # Physics guard appended to every Veo prompt (settings.json -> veo_physics). Video models tend to
 # break real-world physics (utensils passing through glass, extra hands, morphing objects);
@@ -101,8 +104,10 @@ VEO_SET = CFG.get(
 # (settings.json -> default_camera).
 VEO_CAMERA = CFG.get(
     "default_camera",
-    "medium close-up from about 30 degrees above counter height, the action filling the centre of the vertical frame",
+    "medium close-up from about 30 degrees above, the action filling the centre of the vertical frame",
 )
+if "30 degrees above counter height, the action" in str(VEO_CAMERA):  # the first default (TF-00188)
+    VEO_CAMERA = VEO_CAMERA.replace("above counter height", "above")
 
 # Always appended: keep the key action centred and whole in the 9:16 frame.
 VEO_FRAMING = (
