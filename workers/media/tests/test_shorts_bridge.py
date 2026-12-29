@@ -1598,7 +1598,7 @@ def test_clip_prompts_ask_for_the_action_first_not_an_exact_length():
 def test_a_drawn_scene_becomes_a_preview_in_its_own_folder(fake_bridge, tmp_path):
     bridge, job = fake_bridge
     frames = tmp_path / "frames.mjpeg"
-    frames.write_bytes(b"jpegs")
+    frames.write_bytes(b"jpegs\xff\xd9")
     params = {"job": str(job), "scene": 2, "frames": str(frames), "fps": 30}
     result = bridge.claude_scene(params)
     assert result["path"] == str(job / "claude_scenes" / "scene-02.mp4")
@@ -1609,7 +1609,9 @@ def test_missing_frames_write_nothing(fake_bridge, tmp_path):
     bridge, job = fake_bridge
     empty = tmp_path / "empty.mjpeg"
     empty.write_bytes(b"")
-    for frames, fps in [(tmp_path / "no.mjpeg", 30), (empty, 30), (Path(__file__), 0)]:
+    cut = tmp_path / "cut.mjpeg"
+    cut.write_bytes(b"\xff\xd8 one \xff\xd9\xff\xd8 half")
+    for frames, fps in [(tmp_path / "no.mjpeg", 30), (empty, 30), (cut, 30), (Path(__file__), 0)]:
         with pytest.raises(BridgeError, match="did not arrive"):
             bridge.claude_scene({"job": str(job), "scene": 1, "frames": str(frames), "fps": fps})
     assert not (job / "claude_scenes").exists()

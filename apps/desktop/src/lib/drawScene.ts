@@ -18,15 +18,24 @@ export function readDrawing(reply: string): string {
   const from = reply.indexOf("<svg");
   const to = reply.lastIndexOf("</svg>");
   if (from < 0 || to < from || reply.length > MAX_CHARS) throw new Error(NOT_A_DRAWING);
-  const text = reply.slice(from, to + 6);
+  const text = reply
+    .slice(from, to + 6)
+    // A clip moves for everyone; the computer's own Reduce Motion setting must not stop it.
+    .replace(/\(\s*prefers-reduced-motion\s*(:\s*reduce\s*)?\)/g, "(max-width: 0px)")
+    .replace(/\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)/g, "(min-width: 0px)");
   let doc = new DOMParser().parseFromString(text, "image/svg+xml");
-  // One wrong character breaks strict XML; the HTML reader is forgiving.
-  if (doc.querySelector("parsererror")) doc = new DOMParser().parseFromString(text, "text/html");
+  // One wrong character or a missing xmlns breaks strict XML; the HTML reader is forgiving.
+  if (doc.querySelector("parsererror") || doc.documentElement.namespaceURI !== NS)
+    doc = new DOMParser().parseFromString(text, "text/html");
   const svg = doc.querySelector("svg");
   if (!svg || svg.namespaceURI !== NS) throw new Error(NOT_A_DRAWING);
   for (const el of doc.querySelectorAll("script, foreignObject, image, iframe, animate, animateTransform, animateMotion, set"))
     el.remove();
-  svg.setAttribute("viewBox", svg.getAttribute("viewBox") ?? `0 0 ${W} ${H}`);
+  const size = (name: string, usual: number) => {
+    const text = svg.getAttribute(name) ?? "";
+    return /^\s*[\d.]+(px)?\s*$/.test(text) ? parseFloat(text) || usual : usual;
+  };
+  if (!svg.hasAttribute("viewBox")) svg.setAttribute("viewBox", `0 0 ${size("width", W)} ${size("height", H)}`);
   svg.setAttribute("width", String(W));
   svg.setAttribute("height", String(H));
   return new XMLSerializer().serializeToString(svg);
@@ -63,9 +72,11 @@ export async function paintDrawing(
 
     // The still copy: same elements in the same order, with its own animations switched off.
     const still = live.cloneNode(true) as SVGSVGElement;
-    const copies = [...still.querySelectorAll<SVGElement>("*")];
+    const copies = [still, ...still.querySelectorAll<SVGElement>("*")];
+    // Inline and important, so no rule of the drawing wins; an extra <style> would change :last-child.
+    for (const c of copies) c.style?.setProperty("animation", "none", "important");
     const moving = new Map<Element, { copy: SVGElement; props: Set<string> }>();
-    const originals = [...live.querySelectorAll("*")];
+    const originals = [live, ...live.querySelectorAll("*")];
     for (const a of animations) {
       a.pause();
       const effect = a.effect as KeyframeEffect | null;
@@ -77,9 +88,6 @@ export async function paintDrawing(
       moving.set(effect.target, entry);
     }
     if (moving.size === 0) throw new Error("Nothing moves in this drawing. Try again.");
-    const off = document.createElementNS(NS, "style");
-    off.textContent = "*{animation:none!important;transition:none!important}";
-    still.append(off);
     still.setAttribute("xmlns", NS);
 
     const canvas = document.createElement("canvas");
@@ -87,22 +95,30 @@ export async function paintDrawing(
     canvas.height = H;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error(NOT_A_DRAWING);
-    const image = new Image();
     const write = new XMLSerializer();
     const total = Math.round(seconds * FPS);
     for (let n = 0; n < total; n++) {
       for (const a of animations) a.currentTime = (n * 1000) / FPS;
       for (const [el, { copy, props }] of moving) {
         const now = view.getComputedStyle(el);
-        for (const p of props) copy.style.setProperty(p, now.getPropertyValue(p));
+        for (const p of props) copy.style.setProperty(p, now.getPropertyValue(p), "important");
       }
-      image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(write.serializeToString(still))}`;
-      await image.decode().catch(() => {
-        throw new Error(NOT_A_DRAWING);
-      });
-      ctx.fillStyle = "#000";
-      ctx.fillRect(0, 0, W, H);
-      ctx.drawImage(image, 0, 0, W, H);
+      // A new image from a blob, let go after each frame: WebKit keeps every data: URL picture with
+      // its blurs in memory (7 GB for one clip) until macOS ends the window.
+      const url = URL.createObjectURL(new Blob([write.serializeToString(still)], { type: "image/svg+xml" }));
+      const image = new Image();
+      try {
+        image.src = url;
+        await image.decode().catch(() => {
+          throw new Error(NOT_A_DRAWING);
+        });
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, W, H);
+        ctx.drawImage(image, 0, 0, W, H);
+      } finally {
+        URL.revokeObjectURL(url);
+        image.src = "";
+      }
       const jpeg = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.93));
       if (!jpeg) throw new Error(NOT_A_DRAWING);
       await onFrame(jpeg, n, total);
