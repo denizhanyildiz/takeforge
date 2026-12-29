@@ -65,6 +65,7 @@ struct Manifest {
     looks: String,
     languages: String,
     language_rules: String,
+    channel_rules: String,
     prompts: Prompts,
     limits: Limits,
     scenario: ScenarioRules,
@@ -149,6 +150,19 @@ struct ScenarioRules {
     cta_pattern: String,
 }
 
+/// What a channel is for, in the words the text models read (English).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Channel {
+    /// Its name.
+    pub name: String,
+    /// What it is for.
+    pub purpose: String,
+    /// Who watches; may be empty.
+    pub audience: String,
+    /// How its videos sound; may be empty.
+    pub style: String,
+}
+
 /// A loaded pack.
 pub struct Pack {
     /// Pack id, e.g. `youtube-short-howto`.
@@ -172,6 +186,7 @@ pub struct Pack {
     /// Languages a video can be made in; the first is the pack's own.
     pub languages: Vec<Language>,
     language_rules: String,
+    channel_rules: String,
     scenario_prompt: String,
     review_prompt: String,
     verify_prompt: String,
@@ -213,6 +228,7 @@ impl Pack {
         let looks = toml::from_str::<Looks>(&read(&m.looks)?)?.look;
         let languages = toml::from_str::<Languages>(&read(&m.languages)?)?.language;
         let language_rules = read(&m.language_rules)?;
+        let channel_rules = read(&m.channel_rules)?;
         let mut join = |files: &[String]| -> Result<String, PackError> {
             let parts = files
                 .iter()
@@ -238,6 +254,7 @@ impl Pack {
             looks,
             languages,
             language_rules,
+            channel_rules,
             scenario_prompt,
             review_prompt,
             verify_prompt,
@@ -271,6 +288,34 @@ impl Pack {
         // A cached answer in one language is never reused for another.
         self.fingerprint = format!("{id}-{}", self.fingerprint);
         Ok(())
+    }
+
+    /// Use the pack for a video of `channel`: the writer, the reviewer and the fact checker are told
+    /// what it is for. After [`Pack::speak`], so the channel has the last word on the kind of video.
+    pub fn for_channel(&mut self, channel: &Channel) {
+        let or = |text: &str| if text.is_empty() { "(not given)" } else { text }.to_owned();
+        let rules = self
+            .channel_rules
+            .trim()
+            .replace("{name}", &channel.name)
+            .replace("{purpose}", &channel.purpose)
+            .replace("{audience}", &or(&channel.audience))
+            .replace("{style}", &or(&channel.style));
+        for prompt in [
+            &mut self.scenario_prompt,
+            &mut self.review_prompt,
+            &mut self.verify_prompt,
+        ] {
+            prompt.push_str("\n\n");
+            prompt.push_str(&rules);
+        }
+        // #howto is for the writer to decide: a channel need not teach.
+        self.lint.require_hashtags(&["#shorts"]);
+        // A cached answer for one channel is never reused for another.
+        let mut hash = Sha256::new();
+        hash.update(self.fingerprint.as_bytes());
+        hash.update(rules.as_bytes());
+        self.fingerprint = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
     }
 
     /// The rules the writer follows for a scenario (the legacy `SCENARIO_GUIDE`).
@@ -424,6 +469,31 @@ mod tests {
     }
 
     #[test]
+    fn a_channel_tells_every_text_model_what_it_is_for() {
+        let science = Channel {
+            name: "Why".into(),
+            purpose: "explains everyday physics".into(),
+            audience: String::new(),
+            style: "calm and curious".into(),
+        };
+        let mut p = real_pack();
+        p.speak("tr").unwrap();
+        let before = p.cache_version();
+        p.for_channel(&science);
+        for prompt in [p.scenario_prompt(), p.review_prompt(), p.verify_prompt()] {
+            assert!(prompt.contains("- Purpose: explains everyday physics\n"));
+            assert!(prompt.contains("- Audience: (not given)\n"));
+            assert!(!prompt.contains("{style}"));
+        }
+        assert!(p.handoff_prompt("x").contains("calm and curious"));
+        assert_ne!(p.cache_version(), before);
+        let mut data =
+            json!({"title": "t", "hashtags": ["#physics"], "title_hashtags": [], "scenes": []});
+        p.lint.sanitize_hype(&mut data);
+        assert_eq!(data["hashtags"], json!(["#shorts", "#physics"]));
+    }
+
+    #[test]
     fn the_english_word_lists_leave_other_languages_alone() {
         let mut p = real_pack();
         p.speak("fr").unwrap();
@@ -493,7 +563,7 @@ mod tests {
         let after = Pack::load(&tmp).unwrap().cache_version();
         std::fs::remove_dir_all(&tmp).unwrap();
         assert_ne!(before, after);
-        assert!(before.starts_with("youtube-short-howto@0.6.8:"));
+        assert!(before.starts_with("youtube-short-howto@0.6.9:"));
     }
 
     fn walk(dir: &Path) -> Vec<PathBuf> {

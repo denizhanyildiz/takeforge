@@ -80,11 +80,17 @@ pub async fn pipeline_health(app: AppHandle, state: State<'_, AppState>) -> Resu
 /// Duplicate check for a typed topic (closest produced videos, and whether it is blocked).
 /// Native since TF-00066: reads the pipeline's topic log, no worker.
 #[tauri::command]
-pub async fn check_topic(state: State<'_, AppState>, topic: String) -> Result<Value, String> {
+pub async fn check_topic(
+    state: State<'_, AppState>,
+    channel: Option<String>,
+    topic: String,
+) -> Result<Value, String> {
     let root = pipeline_root(&state).await?;
-    tauri::async_runtime::spawn_blocking(move || jobs::check_topic(&root, &topic))
-        .await
-        .map_err(|e| format!("The check failed: {e}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        jobs::check_topic(&root, channel.as_deref(), &topic)
+    })
+    .await
+    .map_err(|e| format!("The check failed: {e}"))?
 }
 
 /// Create a job folder with a scenario template; a blocked duplicate is refused.
@@ -92,6 +98,7 @@ pub async fn check_topic(state: State<'_, AppState>, topic: String) -> Result<Va
 pub async fn create_job(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
+    channel: Option<String>,
     topic: String,
     look: Option<String>,
     language: Option<String>,
@@ -99,14 +106,16 @@ pub async fn create_job(
     let root = pipeline_root(&state).await?;
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M").to_string();
     let job = tauri::async_runtime::spawn_blocking(move || {
-        let job = jobs::create_job(&root, &topic, false, &stamp)?;
+        let channels = crate::channels::load(&root)?;
+        let channel = crate::channels::pick(&channels, channel.as_deref())
+            .ok_or("Describe your channel first.")?;
+        let job = jobs::create_job(&root, Some(&channel.id), &topic, false, &stamp)?;
         let pack = crate::looks::load_pack()?;
         if let Some(look) = look {
             crate::looks::save_look(&pack, &job, &look)?;
         }
-        if let Some(language) = language {
-            crate::looks::save_language(&pack, &job, &language)?;
-        }
+        let language = language.as_ref().unwrap_or(&channel.language);
+        crate::looks::save_language(&pack, &job, language)?;
         Ok::<_, String>(job)
     })
     .await
@@ -131,6 +140,8 @@ pub(crate) async fn pipeline_root(state: &AppState) -> Result<PathBuf, String> {
 #[tauri::command]
 pub async fn scenario_prompt(app: AppHandle, job: PathBuf) -> Result<Value, String> {
     let topic = job_topic(job.clone())?;
+    // The same for what the channel is about: its own words when nothing can translate.
+    let _ = crate::channels::brief_for(&app, &job).await;
     // Someone who only copies and pastes may have no model here that can translate.
     let english = crate::english::topic(&app, &job, &topic).await;
     let english = english.unwrap_or_else(|_| topic.clone());
@@ -689,11 +700,12 @@ pub async fn job_delete_info(
     // Walking a folder is disk work: keep it off the async runtime (PERFORMANCE.md rule 1).
     tokio::task::spawn_blocking(move || {
         let topic = jobs::topic_of(&target);
+        let channel = crate::channels::written_id(&target);
         DeleteInfo {
             bytes: jobs::dir_size(&target),
             topic_logged: topic
                 .as_deref()
-                .is_some_and(|t| jobs::topic_logged(&root, t)),
+                .is_some_and(|t| jobs::topic_logged(&root, channel.as_deref(), t)),
             topic,
         }
     })
@@ -726,6 +738,7 @@ pub async fn delete_job(
         .and_then(|r| jobs::delete_target(&r, &job).map(|t| (r, t)))
         .ok_or("That video is not in your videos folder.")?;
     let topic = jobs::topic_of(&target);
+    let channel = crate::channels::written_id(&target);
     let folder = target.clone();
     tokio::task::spawn_blocking(move || move_to_trash(&folder))
         .await
@@ -734,7 +747,7 @@ pub async fn delete_job(
     // The folder is gone; what is left is bookkeeping, and a failure there must not hide that.
     let mut notes = Vec::new();
     if let (true, Some(topic)) = (forget_topic, topic) {
-        if let Err(e) = jobs::forget_topic(&root, &topic) {
+        if let Err(e) = jobs::forget_topic(&root, channel.as_deref(), &topic) {
             notes.push(format!("its topic is still in the topic log ({e})"));
         }
     }

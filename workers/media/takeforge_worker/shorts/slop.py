@@ -116,7 +116,9 @@ def sanitize_hype(data):
     data["title"] = clean(data.get("title"))
     data["description"] = clean(data.get("description"))
     data["title_hashtags"] = _clean_hashtag_list(data.get("title_hashtags"))
-    data["hashtags"] = _clean_hashtag_list(data.get("hashtags"), required=["#shorts", "#howto"])
+    data["hashtags"] = _clean_hashtag_list(
+        data.get("hashtags"), required=["#shorts"]
+    )  # #howto: the writer decides
     for s in data.get("scenes", []):
         s["narration"] = clean(s.get("narration"))
     if data.get("outro"):

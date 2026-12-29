@@ -434,6 +434,15 @@ def plain_path(path: str) -> str:
     return path.removeprefix("\\\\?\\")
 
 
+def _channel(job: Path) -> str | None:
+    """The id of the channel the video was made for (``channel.json``, written by the app)."""
+    try:
+        value = json.loads((job / "channel.json").read_text(encoding="utf-8")).get("id")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return value if isinstance(value, str) and value else None
+
+
 class ShortsBridge:
     """Registers ``shorts.*`` methods on a :class:`Server` for one legacy checkout."""
 
@@ -1705,7 +1714,7 @@ class ShortsBridge:
         _drop_extras(job)
         if params.get("record_topic", True):
             try:
-                self._module("topics").append_topic(topic, data.get("title"))
+                self._module("topics").append_topic(topic, data.get("title"), _channel(job))
             except Exception as exc:
                 print(f"warning: topic log not updated: {exc}", file=sys.stderr)
         result = self.video({"job": str(job)})

@@ -5,11 +5,10 @@
  * over to the Scenario screen. "Need an idea?" asks the writer's model for topics that fit the
  * channel (TF-00157); picking one puts it in the box, where the same check runs.
  */
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { ArrowRightIcon, CheckCircle2Icon, SparklesIcon } from "lucide-react";
 import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
-import { Field } from "@/components/panelui/field";
 import { Input } from "@/components/panelui/input";
 import { ErrorText, ScreenHeader } from "@/components/ScreenHeader";
 import { LookPicker } from "@/components/LookPicker";
@@ -22,6 +21,7 @@ import {
   setLanguage,
   setLook,
   topicIdeas,
+  type Channel,
   type TopicCheck,
   type TopicIdea,
   type TopicMatch,
@@ -33,23 +33,22 @@ const DEBOUNCE_MS = 450;
 /** Shorter input is not checked (nothing meaningful to compare yet). */
 const MIN_CHARS = 4;
 
-/** Where "what is your channel about" is kept (localStorage). */
-const ABOUT_KEY = "takeforge.channelAbout";
-
 /** The style of the last new video, offered for the next one (localStorage). */
 const LOOK_KEY = "takeforge.look";
-/** The language of the last new video (localStorage). */
-const LANGUAGE_KEY = "takeforge.language";
 
 const percent = (score: number) => `${Math.round(score * 100)}%`;
 const label = (m: TopicMatch) => m.title || m.topic || "an earlier video";
 
 interface Props {
+  /** The open channel: the video is made for it. */
+  channel: Channel;
+  /** The channel's name and purpose, with the others to choose from. */
+  channelBar: ReactNode;
   onCreated: (job: string, topic: string) => void;
   onCancel: () => void;
 }
 
-export function Topic({ onCreated, onCancel }: Props) {
+export function Topic({ channel, channelBar, onCreated, onCancel }: Props) {
   const [topic, setTopic] = useState("");
   const [result, setResult] = useState<TopicCheck | null>(null);
   const [checking, setChecking] = useState(false);
@@ -59,22 +58,24 @@ export function Topic({ onCreated, onCancel }: Props) {
   useEffect(() => {
     getLooks().then(
       (v) => {
-        const last = (key: string, list: [string, string][], usual: string) =>
-          list.find(([id]) => id === localStorage.getItem(key))?.[0] ?? usual;
-        setChoices({
-          ...v,
-          chosen: last(LOOK_KEY, v.looks, v.chosen),
-          language: last(LANGUAGE_KEY, v.languages, v.language),
-        });
+        const last = v.looks.find(([id]) => id === localStorage.getItem(LOOK_KEY));
+        setChoices((now) => ({ ...v, chosen: now?.chosen ?? last?.[0] ?? v.chosen, language: channel.language }));
       },
-      () => {}, // without the lists a video gets the usual style, in English
+      () => {}, // without the lists a video gets the usual style, in the channel's language
     );
-  }, []);
+  }, [channel.id, channel.language]);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Increments per change so a slow, older reply never overwrites a newer one. */
   const seq = useRef(0);
 
   useEffect(() => () => clearTimeout(timer.current), []);
+  // Another channel may not have this topic yet: what is typed is checked again.
+  const checkedFor = useRef(channel.id);
+  useEffect(() => {
+    if (checkedFor.current === channel.id) return;
+    checkedFor.current = channel.id;
+    change(topic);
+  });
 
   const trimmed = topic.trim();
   const closest = result?.matches[0];
@@ -85,7 +86,7 @@ export function Topic({ onCreated, onCancel }: Props) {
     setChecking(true);
     const mine = ++seq.current;
     try {
-      const r = await checkTopic(text);
+      const r = await checkTopic(channel.id, text);
       if (mine === seq.current) setResult(r);
     } catch (e) {
       if (mine === seq.current) setError(String(e));
@@ -114,11 +115,8 @@ export function Topic({ onCreated, onCancel }: Props) {
     setCreating(true);
     setError(null);
     try {
-      const { job } = await createJob(trimmed, choices?.chosen, choices?.language);
-      if (choices) {
-        localStorage.setItem(LOOK_KEY, choices.chosen);
-        localStorage.setItem(LANGUAGE_KEY, choices.language);
-      }
+      const { job } = await createJob(channel.id, trimmed, choices?.chosen, choices?.language);
+      if (choices) localStorage.setItem(LOOK_KEY, choices.chosen);
       onCreated(job, trimmed);
     } catch (err) {
       setError(String(err));
@@ -153,9 +151,10 @@ export function Topic({ onCreated, onCancel }: Props) {
     <section className="mx-auto max-w-2xl">
       <ScreenHeader
         title="New video"
-        subtitle="What should the video teach? Write one how-to topic."
+        subtitle="What is the video about? Write one topic."
         back={{ label: "Library", onClick: onCancel }}
       />
+      <div className="mb-5">{channelBar}</div>
       <Card>
         <Card.Content>
           <form onSubmit={create} className="flex gap-2">
@@ -204,13 +203,24 @@ export function Topic({ onCreated, onCancel }: Props) {
           </Card.Content>
         </Card>
       )}
-      <Ideas onPick={change} />
+      <Ideas key={channel.id} channel={channel} onPick={change} />
     </section>
   );
 }
 
 /** The Topic step of a video that exists: its topic, which stays the same for good, its language and its style. */
-export function ChosenTopic({ job, onBack, onNext }: { job: string; onBack: () => void; onNext: () => void }) {
+export function ChosenTopic({
+  job,
+  channelBar,
+  onBack,
+  onNext,
+}: {
+  job: string;
+  /** The channel the video was made for. */
+  channelBar: ReactNode;
+  onBack: () => void;
+  onNext: () => void;
+}) {
   const [topic, setTopic] = useState("");
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -225,7 +235,8 @@ export function ChosenTopic({ job, onBack, onNext }: { job: string; onBack: () =
 
   return (
     <section className="mx-auto max-w-2xl">
-      <ScreenHeader title="Topic" subtitle="What this video teaches." back={{ label: "Library", onClick: onBack }} />
+      <ScreenHeader title="Topic" subtitle="What this video is about." back={{ label: "Library", onClick: onBack }} />
+      <div className="mb-5">{channelBar}</div>
       <Card>
         <Card.Content className="flex flex-col gap-3">
           <div className="flex gap-2">
@@ -361,22 +372,18 @@ function JobChoices({ job }: { job: string }) {
 }
 
 /** Topic suggestions for the channel. They stay until the screen closes or new ones arrive. */
-function Ideas({ onPick }: { onPick: (topic: string) => void }) {
-  const [about, setAbout] = useState(() => localStorage.getItem(ABOUT_KEY) ?? "");
+function Ideas({ channel, onPick }: { channel: Channel; onPick: (topic: string) => void }) {
   const [ideas, setIdeas] = useState<TopicIdea[]>([]);
   /** Every idea shown so far, newest first, so asking again brings new ones. */
   const seen = useRef<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function suggest(e: FormEvent) {
-    e.preventDefault();
-    if (busy || !about.trim()) return;
-    localStorage.setItem(ABOUT_KEY, about.trim());
+  async function suggest() {
     setBusy(true);
     setError(null);
     try {
-      const next = await topicIdeas(about, seen.current);
+      const next = await topicIdeas(channel.id, seen.current);
       seen.current = [...next.map((i) => i.topic), ...seen.current];
       setIdeas(next);
     } catch (err) {
@@ -391,25 +398,14 @@ function Ideas({ onPick }: { onPick: (topic: string) => void }) {
       <Card.Header>
         <Card.Title>Need an idea?</Card.Title>
         <Card.Description>
-          Your writer model (Settings → Models) suggests topics you have not made yet.
+          Your writer model (Settings → Models) suggests topics that fit this channel and that it does not have yet.
         </Card.Description>
       </Card.Header>
       <Card.Content className="flex flex-col gap-4">
-        <form onSubmit={suggest} className="flex items-end gap-2">
-          <Field className="flex-1">
-            <Field.Label>What is your channel about?</Field.Label>
-            <Input
-              value={about}
-              onChange={(e) => setAbout(e.target.value)}
-              placeholder="e.g. simple home cooking for beginners"
-              maxLength={300}
-            />
-          </Field>
-          <Button type="submit" variant="secondary" disabled={!about.trim()} loading={busy}>
-            <SparklesIcon />
-            {ideas.length ? "More ideas" : "Suggest topics"}
-          </Button>
-        </form>
+        <Button variant="secondary" className="self-start" loading={busy} onClick={() => void suggest()}>
+          <SparklesIcon />
+          {ideas.length ? "More ideas" : "Suggest topics"}
+        </Button>
         <div aria-live="polite" className="empty:hidden">
           {error && <ErrorText>{error}</ErrorText>}
           {busy && <p className="text-sm text-muted-foreground">Thinking of topics, about half a minute…</p>}

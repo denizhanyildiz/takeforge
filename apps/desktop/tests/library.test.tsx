@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import App from "@/App";
-import type { JobStep, JobSummary } from "@/lib/ipc";
+import type { Channel, JobStep, JobSummary } from "@/lib/ipc";
 import { called, core } from "./setup";
 
 const job = (id: string, title: string, step: JobStep): JobSummary => ({
@@ -14,6 +14,16 @@ const job = (id: string, title: string, step: JobStep): JobSummary => ({
   thumbnail: null,
   video: step === "done" ? `/v/output/${id}/video.mp4` : null,
   published: false,
+  channel: null,
+});
+
+const channel = (id: string, name: string): Channel => ({
+  id,
+  name,
+  purpose: "teaches cooking",
+  audience: "",
+  style: "",
+  language: "en",
 });
 
 const app = (jobs: JobSummary[], more = {}) =>
@@ -21,6 +31,7 @@ const app = (jobs: JobSummary[], more = {}) =>
     app_info: { version: "0.0.0" },
     get_pipeline_settings: { shortsRoot: "/v", python: "/v/python" },
     list_jobs: { jobs, hint: null, denied: false },
+    channels: [channel("c1", "Kitchen")],
     ...more,
   });
 
@@ -66,4 +77,62 @@ test("a repair that failed says why and keeps the question open", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Repair video" }));
   expect(await screen.findByText(/disk full/)).toBeTruthy();
   expect(screen.getByText("Repair this video?")).toBeTruthy();
+});
+
+test("each channel shows its own videos, the first one also those from before", async () => {
+  const jobs = [
+    job("20261229-1000_a", "Peel garlic", "clips"),
+    { ...job("20261228-1000_b", "Why garlic smells", "done"), channel: "c2" },
+  ];
+  localStorage.setItem("takeforge.channel", "c2");
+  app(jobs, { channels: [channel("c1", "Kitchen"), channel("c2", "Science")] });
+  const { unmount } = render(<App />);
+  await screen.findByLabelText("Search titles");
+  expect(cards()).toHaveLength(1);
+  expect(within(cards()[0]!).getByText("Why garlic smells")).toBeTruthy();
+  unmount();
+  localStorage.setItem("takeforge.channel", "gone");
+  render(<App />);
+  await screen.findByLabelText("Search titles");
+  expect(within(cards()[0]!).getByText("Peel garlic")).toBeTruthy();
+});
+
+test("without a channel it is asked for first, and then the library opens", async () => {
+  let saved: Channel[] = [];
+  const calls = app([job("20261229-1000_a", "Peel garlic", "clips")], {
+    channels: () => saved,
+    looks: { looks: [["own", "Own"]], chosen: "own", languages: [["en", "English"]], language: "en" },
+    channel_save: ({ channel }: { channel: Channel }) => {
+      saved = [{ ...channel, id: "c1" }];
+      return saved[0];
+    },
+  });
+  render(<App />);
+  await screen.findByText("Introduce your channel");
+  const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save channel" });
+  expect(save.disabled).toBe(true);
+  fireEvent.change(screen.getByPlaceholderText(/Kitchen Basics/), { target: { value: "Kitchen" } });
+  fireEvent.change(screen.getByPlaceholderText(/Teaches simple cooking/), { target: { value: "teaches cooking" } });
+  fireEvent.submit(save.form!);
+  await screen.findByLabelText("Search titles");
+  expect(cards()).toHaveLength(1);
+  expect(called(calls, "channel_save")).toEqual([
+    { channel: { id: "", name: "Kitchen", purpose: "teaches cooking", audience: "", style: "", language: "en" } },
+  ]);
+});
+
+test("the library says what the channel is for, and it can be changed there", async () => {
+  let kept = [channel("c1", "Kitchen")];
+  const calls = app([], {
+    channels: () => kept,
+    looks: { looks: [["own", "Own"]], chosen: "own", languages: [["en", "English"]], language: "en" },
+    channel_save: ({ channel }: { channel: Channel }) => (kept = [channel])[0],
+  });
+  render(<App />);
+  expect(await screen.findByText("teaches cooking")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Edit channel" }));
+  fireEvent.change(await screen.findByDisplayValue("teaches cooking"), { target: { value: "explains food science" } });
+  fireEvent.submit(screen.getByRole<HTMLButtonElement>("button", { name: "Save channel" }).form!);
+  expect(await screen.findByText("explains food science")).toBeTruthy();
+  expect(called(calls, "channel_save")).toEqual([{ channel: { ...channel("c1", "Kitchen"), purpose: "explains food science" } }]);
 });

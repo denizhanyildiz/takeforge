@@ -3,6 +3,7 @@
  * messages keep waiting) while the user moves between videos. One entry per video (or none).
  * The Rust side owns the saved transcript; this holds what is open and what is on its way.
  */
+import { openChannelId } from "@/lib/channel";
 import { useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
@@ -160,7 +161,7 @@ async function deliver(id: string, draft: Draft, choice: Choice) {
       job && !get(job).conversation
         ? await scenarioPrompt(job).then((r) => r.prompt, () => null)
         : null;
-    const conversation = await chatSend({ id, job, ...choice, text: draft.text, original: draft.original ?? null, context });
+    const conversation = await chatSend({ id, job, ...choice, text: draft.text, original: draft.original ?? null, channel: openChannelId(), context });
     update(id, () => ({ conversation, pending: null, partial: "", actions: [], asking: [], question: null }));
     const answer = conversation.messages.at(-1);
     // After a failure or Stop the queued messages wait for the user.

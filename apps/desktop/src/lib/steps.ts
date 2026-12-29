@@ -8,7 +8,7 @@ export type StepScreen = "topic" | "scenario" | "quality" | "cast" | "voice" | "
 const CARDS: Record<string, StepScreen> = {
   "Create a new video": "scenario",
   "Save the scenario": "scenario",
-  "Write the scenario again": "scenario",
+  "Write the scenario": "scenario",
   "Change the style or language": "topic",
   "Change the narrator's voice": "voice",
   "Draw a clip": "clips",

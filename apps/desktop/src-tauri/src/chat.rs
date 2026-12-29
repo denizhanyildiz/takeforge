@@ -32,7 +32,7 @@ use crate::{bridge, commands};
 /// translated, and the answers are read in the app's language.
 fn about_you(language: &str) -> String {
     format!(
-        "You are the assistant inside Takeforge, a desktop app that makes short how-to videos. You \
+        "You are the assistant inside Takeforge, a desktop app that makes short vertical videos. You \
 cannot read files or open links yourself. The user's messages are translated to English for you. \
 Answer in {language}, whatever language the messages are in, also the question and the options of \
 ask_user. What goes to other models stays in English: looks of the cast, what a clip shows, video \
@@ -806,6 +806,8 @@ pub struct Outgoing {
     text: String,
     /// The user's own words when the window had `text` translated already (the Translate button).
     original: Option<String>,
+    /// Id of the open channel, for a conversation about no video yet.
+    channel: Option<String>,
     /// Writing rules of the video, taken when a conversation begins.
     context: Option<String>,
 }
@@ -992,6 +994,23 @@ async fn turn(
             video.to_string_lossy()
         ));
     }
+    let of_job = conversation.job.as_deref().map(Path::new);
+    let channel = match of_job {
+        Some(job) => crate::channels::written_id(job),
+        None => send.channel.clone(),
+    };
+    if let Some(app) = app {
+        let root = commands::pipeline_root(&app.state()).await;
+        if let Ok(root) = root {
+            // Without its English the conversation goes on, only knowing less.
+            if let Ok(brief) = crate::channels::brief(app, &root, channel.as_deref()).await {
+                instructions.push_str(&format!(
+                    "\n\nThe channel the videos are for:\n{}",
+                    crate::channels::lines(&brief)
+                ));
+            }
+        }
+    }
     if !conversation.context.is_empty() {
         instructions.push_str("\n\nRules of the video being worked on:\n");
         instructions.push_str(&conversation.context);
@@ -1005,6 +1024,7 @@ async fn turn(
             app: app.clone(),
             permissions: &chat.permissions,
             conversation: send.id.clone(),
+            channel: channel.clone(),
             log: Default::default(),
         };
         let turn = run_local(
@@ -1078,6 +1098,7 @@ async fn turn(
                 app: app.clone(),
                 permissions: &chat.permissions,
                 conversation: send.id.clone(),
+                channel: channel.clone(),
                 log: Default::default(),
             };
             let turn = tokio::select! {

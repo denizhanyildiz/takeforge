@@ -297,6 +297,11 @@ impl Lint {
             .map_or(s.clone(), |c| c.into_owned())
     }
 
+    /// Put these hashtags into every video instead of the pack's.
+    pub(crate) fn require_hashtags(&mut self, tags: &[&str]) {
+        self.slop.required_hashtags = tags.iter().map(|t| (*t).to_owned()).collect();
+    }
+
     /// Drop hype hashtags, remove duplicates (keeping the first), and put the required ones in.
     fn clean_hashtags(&self, tags: &[Value], required: &[String]) -> Vec<Value> {
         let mut out: Vec<String> = Vec::new();
