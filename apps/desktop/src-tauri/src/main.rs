@@ -186,6 +186,8 @@ fn main() {
             #[cfg(feature = "personal-cli")]
             chat::chat_answer,
             #[cfg(feature = "personal-cli")]
+            chat::chat_drawn,
+            #[cfg(feature = "personal-cli")]
             chat::chat_list,
             #[cfg(feature = "personal-cli")]
             chat::chat_load,

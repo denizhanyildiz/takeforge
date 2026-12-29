@@ -100,7 +100,9 @@ const sentence = (text) => {
   if (/^[A-Z“{][^\n]* [^\n]*[.!?…:})]$/.test(text) && !/[<>=]|::|^\{\}[^a-z]*$/.test(text)) add(text.replace(/\{[^{}]*\}/g, "{}"));
 };
 for (const file of files(path.join(ROOT, "apps/desktop/src-tauri/src"), /\.rs$/).concat(...["core", "packs", "providers", "store"].map((c) => files(path.join(ROOT, "crates", c, "src"), /\.rs$/)))) {
-  const code = fs.readFileSync(file, "utf8").split("#[cfg(test)]")[0].replace(/^\s*\/\/.*$/gm, "");
+  const code = fs.readFileSync(file, "utf8").split("#[cfg(test)]")[0].replace(/^\s*\/\/.*$/gm, "")
+    // What a tool does is said to the model, not to the user.
+    .replace(/^\s*description: "[^"]*" \},$/gm, "");
   for (const [, text] of code.matchAll(/"((?:[^"\\]|\\[\s\S])*)"/g)) sentence(text.replace(/\\\n\s*/g, "").replace(/\\"/g, '"'));
   // Names and progress lines, which do not end like a sentence.
   for (const [, text] of code.matchAll(/\b(?:title|label)"?: "([^"]+)"/g)) add(text);

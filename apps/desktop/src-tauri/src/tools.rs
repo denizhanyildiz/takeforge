@@ -29,8 +29,11 @@ const RESULT_LIMIT: usize = 20_000;
 
 /// Added to the conversation's instructions when the tool can use these tools.
 pub const INSTRUCTIONS: &str = "You can work in the app with the takeforge tools: they list and \
-create videos, save scenarios, run the checks, approve the cast, record narration, import clips \
-and build the video. Use them when the user asks for something to be done; the app asks the user \
+create videos, save scenarios, run the checks, approve the cast, record narration, draw and import clips, build the \
+video and write its upload text. Every step can be changed at any time, also when a later one is \
+done; read the step's present state first (read_scenario, video_settings, clip_status, \
+upload_text), change only what the user asked for, and say which later steps must be made again. \
+Use them when the user asks for something to be done; the app asks the user \
 for permission itself, so do not ask again in text. Never invent the user's choices for the cast: \
 propose looks and call approve_cast, which shows them to the user. If a tool is refused, say so \
 and do not retry it. Before writing a scenario, read writing_rules for that video. Important: never end an answer with a list of \
@@ -72,6 +75,10 @@ const TOOLS: &[Tool] = &[
         description: "Whether a topic was already made or is too close to one that was." },
     Tool { name: "writing_rules", kind: Kind::Read, title: "Read the writing rules", args: &[VIDEO],
         description: "The rules and the JSON shape a scenario for this video must follow." },
+    Tool { name: "read_scenario", kind: Kind::Read, title: "Read the scenario", args: &[VIDEO],
+        description: "The saved scenario as it is now, with the findings about its wording. To change it, edit this object and send all of it to save_scenario." },
+    Tool { name: "video_settings", kind: Kind::Read, title: "Read the settings", args: &[VIDEO],
+        description: "The video's visual style and language with the ones to choose from, the narrator's voice, and the subtitles, speed and music every video gets." },
     Tool { name: "check_video", kind: Kind::Read, title: "Check a video", args: &[VIDEO],
         description: "Quality report: cast status, weak wording and realism risks." },
     Tool { name: "cast_list", kind: Kind::Read, title: "Read the cast", args: &[VIDEO],
@@ -82,6 +89,18 @@ const TOOLS: &[Tool] = &[
         description: "Which clips are imported and which are missing." },
     Tool { name: "video_status", kind: Kind::Read, title: "Read the video", args: &[VIDEO],
         description: "Whether the video is built, and what is still missing." },
+    Tool { name: "upload_text", kind: Kind::Read, title: "Read the upload text", args: &[VIDEO],
+        description: "Title, description and hashtags for YouTube of a built video, and whether it is published." },
+    Tool { name: "set_style", kind: Kind::Write, title: "Change the style or language",
+        args: &[VIDEO, ("look", "string", false), ("language", "string", false)],
+        description: "Give the video another visual style or language (ids from video_settings). Prompts made from now on use the style; after another language the scenario and the narration must be made again." },
+    Tool { name: "set_voice", kind: Kind::Write, title: "Change the narrator's voice", args: &[("voice", "string", true)],
+        description: "The voice of every narration recorded from now on: af_bella, af_heart, bf_emma (women), am_michael, am_fenrir, am_puck, bm_george (men)." },
+    Tool { name: "set_sound_and_subtitles", kind: Kind::Write, title: "Change the sound and subtitles",
+        args: &[("changes", "object", true)],
+        description: "Change some of the values video_settings gives under sound_and_subtitles, for every video built from now on: speed 0.7-1.3 (needs a new narration), words per subtitle 1-5, size 40-110, height 300-1400, highlight true/false, fill, outline and accent as #RRGGBB, musicLevel 0-0.5, music (a file the user named, or null)." },
+    Tool { name: "write_scenario", kind: Kind::Write, title: "Write the scenario again", args: &[VIDEO],
+        description: "Let the app's own writer and fact checker write the whole scenario from the topic, replacing the saved one. Takes minutes. For a change the user described, use read_scenario and save_scenario." },
     Tool { name: "create_video", kind: Kind::Write, title: "Create a new video", args: &[("topic", "string", true)],
         description: "Create the folder of a new how-to video. Returns its id." },
     Tool { name: "save_scenario", kind: Kind::Write, title: "Save the scenario",
@@ -92,8 +111,19 @@ const TOOLS: &[Tool] = &[
     Tool { name: "add_clip", kind: Kind::Write, title: "Import a clip",
         args: &[VIDEO, ("file", "string", true), ("scene", "integer", true), ("shot", "integer", false)],
         description: "Import a video file the user named as the clip of a scene." },
+    Tool { name: "draw_clip", kind: Kind::Write, title: "Draw a clip",
+        args: &[VIDEO, ("scene", "integer", true), ("show", "string", true), ("kind", "string", false), ("change", "string", false)],
+        description: "Draw an animated clip for a scene with the user's own plan. `show` says what the scene shows, `kind` is drawing (default), diagram or text, `change` says what to change in the drawing made before. Takes a minute or two. Returns the preview's file: the user sees it on the Clips step; after they agree, put it on the scene with add_clip." },
     Tool { name: "build_video", kind: Kind::Write, title: "Build the video", args: &[VIDEO],
         description: "Assemble the final video. Takes minutes." },
+    Tool { name: "save_upload_text", kind: Kind::Write, title: "Change the upload text",
+        args: &[VIDEO, ("title", "string", true), ("description", "string", true), ("hashtags", "string", true)],
+        description: "Save the YouTube title (up to 100 characters), description and hashtags of a built video. Send all three; take what should stay from upload_text." },
+    Tool { name: "make_slides", kind: Kind::Write, title: "Draw the carousel slides", args: &[VIDEO],
+        description: "Draw the scenario as picture slides for a carousel post, replacing the slides made before." },
+    Tool { name: "mark_published", kind: Kind::Write, title: "Mark as published",
+        args: &[VIDEO, ("published", "boolean", true), ("url", "string", false)],
+        description: "Note that the user published the video on YouTube, with its link if they gave one, or take the mark back. Uploads nothing." },
     Tool { name: "approve_cast", kind: Kind::Gate, title: "Approve the cast",
         args: &[VIDEO, ("answers", "object", true)],
         description: "Show the user the proposed look of every entry of cast_list (entity name to description) and approve the cast if they agree." },
@@ -252,8 +282,10 @@ impl Permissions {
 pub enum Reply {
     /// Yes or no to a permission question.
     Allow(bool),
-    /// The answer to the model's own question.
+    /// The answer to the model's own question, or the file the window made.
     Text(String),
+    /// The window could not do what the tool asked, with the reason.
+    Failed(String),
 }
 
 /// What a turn did, kept with the answer.
@@ -400,9 +432,29 @@ fn details(name: &str, args: &Value) -> Vec<String> {
                 lines.push(format!("Scene {scene}"));
             }
         }
+        "set_style" | "set_voice" | "draw_clip" | "save_upload_text" | "mark_published" => {
+            for (name, value) in args.as_object().into_iter().flatten() {
+                if name != "video" {
+                    lines.push(setting(name, value));
+                }
+            }
+        }
+        "set_sound_and_subtitles" => {
+            for (name, value) in args["changes"].as_object().into_iter().flatten() {
+                lines.push(setting(name, value));
+            }
+        }
         _ => {}
     }
     lines
+}
+
+/// `name: value`, a text without its quotes.
+fn setting(name: &str, value: &Value) -> String {
+    match value.as_str() {
+        Some(text) => format!("{name}: {text}"),
+        None => format!("{name}: {value}"),
+    }
 }
 
 /// A command result as text for the model, without the bulky drawing data.
@@ -444,6 +496,9 @@ impl Host for AppHost<'_> {
         if name == "ask_user" {
             return self.ask(args).await;
         }
+        if name == "draw_clip" {
+            wish(args)?;
+        }
         // Refuse a wrong video before asking the user about it.
         let job = match tool.args.contains(&VIDEO) {
             true => Some(job_of(&root, text(args, "video")?)?),
@@ -482,15 +537,23 @@ impl Host for AppHost<'_> {
         // worker's replies are never left unread.
         let app = self.app.clone();
         let (name_owned, args_owned) = (name.to_string(), args.clone());
-        let long = matches!(name, "make_narration" | "add_clip" | "build_video");
+        let long = matches!(
+            name,
+            "make_narration" | "add_clip" | "build_video" | "write_scenario"
+        );
         if long {
             self.permissions.set_long(&self.conversation, true);
         }
-        let ran =
-            tauri::async_runtime::spawn(
-                async move { run(app, &name_owned, &args_owned, job).await },
-            )
-            .await;
+        let ran = match (name, &job) {
+            // The window draws: it paints what the model wrote (`src/lib/sceneMaker.ts`).
+            ("draw_clip", Some(job)) => Ok(self.draw(job, args).await),
+            _ => {
+                tauri::async_runtime::spawn(
+                    async move { run(app, &name_owned, &args_owned, job).await },
+                )
+                .await
+            }
+        };
         self.permissions.set_long(&self.conversation, false);
         let ran = ran.map_err(|e| e.to_string())?;
         // Reads leave no trace, except the two that have a card to open (quality report, cast).
@@ -546,6 +609,21 @@ impl AppHost<'_> {
         }
     }
 
+    /// Let the window draw a scene and wait for the preview's file.
+    async fn draw(&self, job: &Path, args: &Value) -> Result<Value, String> {
+        let wish = wish(args)?;
+        let (request, answer) = self.permissions.wait(&self.conversation);
+        let _ = self.app.emit(
+            "chat-draw",
+            json!({ "id": self.conversation, "request": request, "job": job, "wish": wish }),
+        );
+        match answer.await {
+            Ok(Reply::Text(file)) => Ok(json!({ "file": file })),
+            Ok(Reply::Failed(why)) => Err(why),
+            _ => Err("The drawing was stopped.".into()),
+        }
+    }
+
     fn record(&self, action: String) {
         let _ = self.app.emit(
             "chat-action",
@@ -555,6 +633,20 @@ impl AppHost<'_> {
             log.actions.push(action);
         }
     }
+}
+
+/// What `draw_clip` asks of the window, checked.
+fn wish(args: &Value) -> Result<Value, String> {
+    let kind = args["kind"].as_str().unwrap_or("drawing");
+    if !matches!(kind, "drawing" | "diagram" | "text") {
+        return Err("`kind` is drawing, diagram or text.".into());
+    }
+    Ok(json!({
+        "scene": number(args, "scene").ok_or("`scene` is missing.")?,
+        "show": text(args, "show")?,
+        "kind": kind,
+        "change": args["change"].as_str().unwrap_or_default(),
+    }))
 }
 
 /// Run one allowed tool through the command the screens use.
@@ -584,6 +676,60 @@ async fn run(
                 other => other.to_string(),
             };
             commands::save_scenario(state, job()?, scenario).await
+        }
+        "read_scenario" => commands::saved_scenario(state, job()?).await,
+        "video_settings" => {
+            let looks = crate::looks::looks(app.state(), Some(job()?)).await?;
+            let style = commands::video_style(handle.clone(), state).await?;
+            Ok(json!({
+                "style": looks,
+                "voice": commands::chosen_voice(&handle),
+                "sound_and_subtitles": style,
+            }))
+        }
+        "set_style" => {
+            let (look, language) = (args["look"].as_str(), args["language"].as_str());
+            if look.is_none() && language.is_none() {
+                return Err("Give `look`, `language` or both.".into());
+            }
+            if let Some(look) = look {
+                crate::looks::set_look(app.state(), job()?, look.into()).await?;
+            }
+            if let Some(language) = language {
+                crate::looks::set_language(app.state(), job()?, language.into()).await?;
+            }
+            Ok(json!({ "saved": true }))
+        }
+        "set_voice" => {
+            crate::models::set_voice(&handle, text(args, "voice")?)?;
+            Ok(json!({ "saved": true }))
+        }
+        "set_sound_and_subtitles" => {
+            let changes = args["changes"].clone();
+            if !changes.as_object().is_some_and(|c| !c.is_empty()) {
+                return Err("`changes` must name at least one value.".into());
+            }
+            commands::save_video_style(handle, state, changes).await
+        }
+        "write_scenario" => {
+            crate::write::write_scenario(handle, state, app.state(), job()?, false).await
+        }
+        "upload_text" => commands::upload_text(handle, state, job()?).await,
+        "save_upload_text" => {
+            let text = json!({
+                "title": text(args, "title")?,
+                "description": args["description"],
+                "hashtags": args["hashtags"],
+            });
+            commands::save_upload_text(handle, state, job()?, text).await
+        }
+        "make_slides" => commands::carousel_make(handle, state, job()?).await,
+        "mark_published" => {
+            let published = args["published"]
+                .as_bool()
+                .ok_or("`published` is missing.")?;
+            let url = args["url"].as_str().map(str::to_string);
+            commands::save_published(handle, state, job()?, published, url).await
         }
         "check_video" => commands::check_job(handle, state, job()?).await,
         "cast_list" => commands::cast_entities(handle, state, job()?).await,
@@ -719,6 +865,49 @@ mod tests {
         let (_, mut left) = permissions.wait("c");
         permissions.end_turn("c");
         assert_eq!(left.try_recv(), Err(oneshot::error::TryRecvError::Closed));
+    }
+
+    #[test]
+    fn every_step_can_be_changed_and_a_change_is_asked_with_its_values() {
+        for name in [
+            "set_style",
+            "save_scenario",
+            "approve_cast",
+            "set_voice",
+            "make_narration",
+            "draw_clip",
+            "add_clip",
+            "set_sound_and_subtitles",
+            "build_video",
+            "save_upload_text",
+        ] {
+            assert!(tool(name).kind != Kind::Read, "{name}");
+        }
+        assert_eq!(
+            details(
+                "set_style",
+                &json!({ "video": "one", "look": "anime", "language": "tr" })
+            ),
+            ["Video: one", "look: anime", "language: tr"]
+        );
+        assert_eq!(
+            details(
+                "set_sound_and_subtitles",
+                &json!({ "changes": { "speed": 1.1, "highlight": false } })
+            ),
+            ["speed: 1.1", "highlight: false"]
+        );
+    }
+
+    #[test]
+    fn a_drawing_needs_a_scene_and_a_known_kind() {
+        let made = wish(&json!({ "scene": 2, "show": "steam rises" })).expect("valid");
+        assert_eq!(
+            (&made["kind"], &made["change"]),
+            (&json!("drawing"), &json!(""))
+        );
+        assert!(wish(&json!({ "show": "steam" })).is_err());
+        assert!(wish(&json!({ "scene": 1, "show": "x", "kind": "photo" })).is_err());
     }
 
     #[test]

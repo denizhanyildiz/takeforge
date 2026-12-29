@@ -62,6 +62,9 @@ import {
 } from "@/lib/ipc";
 import { runHeavy, takeFailure, useHeavyRun } from "@/lib/heavy";
 import {
+  CLIS,
+  cliModel,
+  cliModelKey,
   type Artist,
   drawMissing,
   drawScene,
@@ -91,15 +94,6 @@ const IMPORT = "clip-import";
 /** Where the choices of video model and browser are kept (localStorage). */
 const BROWSER_KEY = "takeforge.geminiBrowser";
 const SERVICE_KEY = "takeforge.videoService";
-/** Not web pages: the user's own CLI writes an animation that is drawn on this computer (TF-00094, TF-00109). */
-const CLIS = [
-  { id: "claude", label: "Claude (animation)", name: "Claude", usual: "opus" },
-  { id: "codex", label: "Codex (animation)", name: "Codex", usual: "" },
-  { id: "agy", label: "Gemini in Antigravity (animation)", name: "Antigravity", usual: "" },
-] as const;
-/** The model each CLI uses for its animations, kept on this computer. */
-const cliModelKey = (id: SceneCli) => `takeforge.sceneModel.${id}`;
-const cliModel = (c: (typeof CLIS)[number]) => localStorage.getItem(cliModelKey(c.id)) ?? c.usual;
 
 /** Files the picker offers; a drop of anything else is refused by the worker in plain words. */
 const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "webm"];

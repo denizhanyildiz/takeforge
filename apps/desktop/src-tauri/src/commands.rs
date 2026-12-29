@@ -336,7 +336,7 @@ pub async fn voice_sample(
 
 /// The narration voice from Settings → Models; "" (the legacy default) when none is saved or
 /// `project.toml` cannot be read, so a broken settings file never blocks the narration.
-fn chosen_voice(app: &AppHandle) -> String {
+pub(crate) fn chosen_voice(app: &AppHandle) -> String {
     crate::models::project_path(app)
         .and_then(|p| crate::models::load_project(&p))
         .map(|p| p.voice)

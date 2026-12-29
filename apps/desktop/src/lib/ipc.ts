@@ -698,6 +698,15 @@ export const chatSend = (message: {
   text: string;
   context: string | null;
 }) => invoke<Conversation>("chat_send", { message });
+/** A scene the model asked the window to draw. */
+export interface DrawAsk {
+  id: string;
+  request: number;
+  job: string;
+  wish: { scene: number; show: string; kind: SceneWish["kind"]; change: string };
+}
+export const chatDrawn = (id: string, request: number, file: string | null, error: string) =>
+  invoke<void>("chat_drawn", { id, request, file, error });
 export const chatStop = (id: string) => invoke<void>("chat_stop", { id });
 export const chatList = (job: string | null) => invoke<ConversationSummary[]>("chat_list", { job });
 export const chatLoad = (id: string) => invoke<Conversation | null>("chat_load", { id });

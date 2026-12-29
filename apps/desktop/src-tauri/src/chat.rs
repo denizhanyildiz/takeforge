@@ -1207,6 +1207,19 @@ pub fn chat_answer(chat: State<'_, ChatState>, id: String, request: u64, text: S
     chat.permissions.answer(&id, request, Reply::Text(text));
 }
 
+/// What the window made for a tool: the file, or why it could not.
+#[tauri::command]
+pub fn chat_drawn(
+    chat: State<'_, ChatState>,
+    id: String,
+    request: u64,
+    file: Option<String>,
+    error: String,
+) {
+    let reply = file.map_or(Reply::Failed(error), Reply::Text);
+    chat.permissions.answer(&id, request, reply);
+}
+
 /// Stop the answer being written; what arrived stays. A long step a tool started is cancelled.
 #[tauri::command]
 pub async fn chat_stop(
@@ -1216,6 +1229,7 @@ pub async fn chat_stop(
 ) -> Result<(), String> {
     if chat.permissions.long_step(&id) {
         commands::cancel_job(app.state());
+        crate::write::write_stop(app.state());
     }
     if let Some(stop) = chat.running.lock().await.get(&id) {
         stop.notify_one();

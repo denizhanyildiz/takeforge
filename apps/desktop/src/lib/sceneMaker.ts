@@ -31,6 +31,16 @@ export interface Artist {
   model: string;
 }
 
+/** Not web pages: the user's own CLI writes an animation that is drawn on this computer (TF-00094, TF-00109). */
+export const CLIS = [
+  { id: "claude", label: "Claude (animation)", name: "Claude", usual: "opus" },
+  { id: "codex", label: "Codex (animation)", name: "Codex", usual: "" },
+  { id: "agy", label: "Gemini in Antigravity (animation)", name: "Antigravity", usual: "" },
+] as const;
+/** The model each CLI uses for its animations, kept on this computer. */
+export const cliModelKey = (id: SceneCli) => `takeforge.sceneModel.${id}`;
+export const cliModel = (c: (typeof CLIS)[number]) => localStorage.getItem(cliModelKey(c.id)) ?? c.usual;
+
 /** The run that draws all missing scenes. */
 export interface DrawRun {
   job: string;
@@ -165,6 +175,25 @@ export async function drawScene(job: string, card: ClipCard, scenes: number, art
     setMaker(job, card, { percent: null });
   }
   return goOn;
+}
+
+/** Draw a scene the conversation asked for; returns the preview's file. */
+export async function drawAsked(
+  job: string,
+  wish: { scene: number; show: string; kind: Maker["kind"]; change: string },
+  by: SceneCli,
+): Promise<string> {
+  const { cards } = await clips(job);
+  const card = cards.find((c) => c.index === wish.scene);
+  if (!card) throw new Error("Make the narration first: the clip cards come from it.");
+  const now = makerOf(job, card);
+  if (now.percent !== null || now.waiting) throw new Error("This scene is being drawn already.");
+  const cli = CLIS.find((c) => c.id === by) ?? CLIS[0];
+  setMaker(job, card, { show: wish.show, kind: wish.kind, change: wish.change });
+  await drawScene(job, card, cards.length, { name: cli.name, cli: cli.id, model: cliModel(cli) });
+  const { made, error } = makerOf(job, card);
+  if (error || !made) throw new Error(error ?? "The drawing could not be made.");
+  return made.path;
 }
 
 /** The scenes a run of all missing ones would draw: no clip, no preview, and not being drawn. */
