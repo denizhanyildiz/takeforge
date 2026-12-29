@@ -188,7 +188,31 @@ export interface JobSummary {
   video: string | null;
   /** The user marked the finished video published on YouTube. */
   published: boolean;
+  /** Id of its channel; null = the first one. */
+  channel: string | null;
 }
+
+/** What videos are made for. Mirrors `Channel` in `src-tauri/src/channels.rs`. */
+export interface Channel {
+  /** Empty for a new one. */
+  id: string;
+  name: string;
+  purpose: string;
+  audience: string;
+  style: string;
+  /** Language id a new video gets. */
+  language: string;
+}
+/** Every channel, the first one first; empty before the first is described. */
+export const getChannels = async () => {
+  const channels = await invoke<Channel[]>("channels");
+  keepText(...channels.map((c) => c.name));
+  return channels;
+};
+/** Add a channel (empty id) or change one; gives it back as saved. */
+export const channelSave = (channel: Channel) => invoke<Channel>("channel_save", { channel });
+/** Refused for a channel with videos and for the last one. */
+export const channelDelete = (id: string) => invoke<void>("channel_delete", { id });
 
 /** Mirrors `JobsList` in `src-tauri/src/commands.rs`. */
 export interface JobsList {
@@ -262,8 +286,8 @@ export interface TopicIdea {
 }
 
 /** Ask the writer's model for topics that fit the channel, not made yet and not in `shown`. */
-export const topicIdeas = async (about: string, shown: string[]) => {
-  const ideas = await invoke<TopicIdea[]>("topic_ideas", { about, shown });
+export const topicIdeas = async (channel: string, shown: string[]) => {
+  const ideas = await invoke<TopicIdea[]>("topic_ideas", { channel, shown });
   keepText(...ideas.flatMap((idea) => [idea.topic, idea.why]));
   return ideas;
 };
@@ -342,9 +366,9 @@ export const writeScenario = (job: string, resume: boolean) =>
 export const writeUnfinished = (job: string) => invoke<boolean>("write_unfinished", { job });
 export const writeStop = () => invoke<void>("write_stop");
 
-export const checkTopic = (topic: string) => invoke<TopicCheck>("check_topic", { topic });
-export const createJob = (topic: string, look?: string, language?: string) =>
-  invoke<{ job: string }>("create_job", { topic, look, language });
+export const checkTopic = (channel: string, topic: string) => invoke<TopicCheck>("check_topic", { channel, topic });
+export const createJob = (channel: string, topic: string, look?: string, language?: string) =>
+  invoke<{ job: string }>("create_job", { channel, topic, look, language });
 /** What a video can have: `[id, name]` lists (the first is the usual one) and what `job` has. */
 export interface VideoChoices {
   looks: [string, string][];
@@ -704,6 +728,8 @@ export const chatSend = (message: {
   text: string;
   /** The user's own words, when `text` is translated already. */
   original: string | null;
+  /** Id of the open channel, for a conversation about no video yet. */
+  channel: string | null;
   context: string | null;
 }) => invoke<Conversation>("chat_send", { message });
 /** A scene the model asked the window to draw. */

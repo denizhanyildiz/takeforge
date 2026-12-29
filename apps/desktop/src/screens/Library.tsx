@@ -26,6 +26,7 @@ import { Chip } from "@/components/panelui/chip";
 import { Input } from "@/components/panelui/input";
 import { Spinner } from "@/components/panelui/spinner";
 import { ErrorText } from "@/components/ScreenHeader";
+import { ChannelBar } from "@/components/ChannelBar";
 import { Player } from "@/components/Player";
 import {
   deleteJob,
@@ -35,6 +36,7 @@ import {
   openPrivacySettings,
   revealJob,
   SHOW_IN_FILES,
+  type Channel,
   type DeleteInfo,
   type JobSummary,
   type PipelineSettings,
@@ -44,7 +46,14 @@ import { jobDate, STEP_BADGE } from "@/lib/jobs";
 import { Setup } from "@/screens/Setup";
 
 interface Props {
+  /** The videos of the open channel. */
   jobs: JobSummary[];
+  channels: Channel[];
+  /** The open channel, once known. */
+  channel: Channel | undefined;
+  onChannel: (id: string) => void;
+  /** A channel was added or changed. */
+  onChannelSaved: (channel: Channel) => void;
   hint: string | null;
   /** The system refused access to the videos folder: the hint links to the privacy settings. */
   denied: boolean;
@@ -63,6 +72,10 @@ const ACCESS_PROMPT_MS = 3000;
 
 export function Library({
   jobs,
+  channels,
+  channel,
+  onChannel,
+  onChannelSaved,
   hint,
   denied,
   error,
@@ -109,7 +122,7 @@ export function Library({
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-semibold tracking-tight">Library</h1>
             <p className="text-muted-foreground">
-              Every Short you made, newest first. Finished ones play here; the rest open where you left off.
+              Every Short of this channel, newest first. Finished ones play here; the rest open where you left off.
             </p>
           </div>
           <div className="flex gap-2">
@@ -123,6 +136,10 @@ export function Library({
             </Button>
           </div>
         </header>
+
+        {channel && (
+          <ChannelBar channels={channels} channel={channel} onPick={onChannel} onSaved={onChannelSaved} onDeleted={onRefresh} />
+        )}
 
         {notice && <ErrorText>{notice}</ErrorText>}
         {paths && !denied && (!paths.shortsRoot || !paths.python) && (

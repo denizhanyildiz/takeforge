@@ -182,6 +182,8 @@ pub async fn write_scenario(
     let job = jobs::job_dir(&root, &job)?;
     let topic = jobs::topic_of(&job).ok_or("This video has no topic yet.")?;
     let project = models::load_project(&models::project_path(&app)?)?;
+    // In English before the pack takes it from the file.
+    crate::channels::brief_for(&app, &job).await?;
     let pack = Arc::new(
         tauri::async_runtime::spawn_blocking({
             let job = job.clone();

@@ -31,7 +31,7 @@ def _is_list(raw):
         return False
 
 
-def append_topic(topic, title=None):
+def append_topic(topic, title=None, channel=None):
     """Append a produced video's topic to the log (idempotent: skips if already logged).
 
     A damaged log is set aside, never overwritten: it may still hold every other topic. The new
@@ -42,16 +42,18 @@ def append_topic(topic, title=None):
         os.replace(TOPICS_LOG, TOPICS_LOG.with_name(aside))
         print(f"warning: the topic log was damaged; it is kept as {aside}", file=sys.stderr)
     key = (topic or "").strip().lower()
-    if key and any((t.get("topic", "").strip().lower() == key) for t in topics):
+    # The same topic may be made once for each channel (its id; None before there were channels).
+    if key and any(
+        t.get("topic", "").strip().lower() == key and t.get("channel") == channel for t in topics
+    ):
         return topics  # already logged (e.g. re-running assemble) -> no duplicate
-    topics.append(
-        {
-            "topic": topic,
-            "title": title or "",
-            "date": date.today().isoformat(),
-            "source": "assemble",
-        }
-    )
+    entry = {
+        "topic": topic,
+        "title": title or "",
+        "date": date.today().isoformat(),
+        "source": "assemble",
+    }
+    topics.append(entry | {"channel": channel} if channel else entry)
     tmp = TOPICS_LOG.with_name(TOPICS_LOG.name + ".tmp")
     tmp.write_text(json.dumps(topics, indent=2, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, TOPICS_LOG)

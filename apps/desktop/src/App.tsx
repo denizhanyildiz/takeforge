@@ -5,19 +5,25 @@
  * a job changes, never on a timer (PERFORMANCE.md rule 5). Every call to the core goes through
  * `lib/ipc`.
  */
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { FilmIcon, PlusIcon, SettingsIcon } from "lucide-react";
 import { NavRail } from "@/components/panelui/nav-rail";
 import { Spinner } from "@/components/panelui/spinner";
 import { Toast } from "@/components/panelui/toast";
 import { LogoMark } from "@/components/Logo";
+import { ChannelBar } from "@/components/ChannelBar";
+import { Welcome } from "@/components/ChannelForm";
 import { RepairDialog } from "@/components/RepairDialog";
+import { ErrorText } from "@/components/ScreenHeader";
 import { onAgentChange } from "@/lib/chat";
+import { openChannelId, pickChannel, rememberChannel, videosOf } from "@/lib/channel";
 import {
   appInfo,
+  getChannels,
   getPipelineSettings,
   listJobs,
   type AppInfo,
+  type Channel,
   type JobSummary,
   type PipelineSettings,
 } from "@/lib/ipc";
@@ -51,7 +57,7 @@ const RECENT = 4;
 /** Stand-in summary for a job that was just created and is not in the list yet. */
 function freshJob(path: string, title: string): JobSummary {
   const id = path.split(/[\\/]/).pop() ?? path;
-  return { id, path, title, step: "scenario", clipsDone: 0, clipsTotal: 0, thumbnail: null, video: null, published: false };
+  return { id, path, title, step: "scenario", clipsDone: 0, clipsTotal: 0, thumbnail: null, video: null, published: false, channel: openChannelId() };
 }
 
 export default function App() {
@@ -63,6 +69,10 @@ export default function App() {
   const [paths, setPaths] = useState<PipelineSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  /** null until they are read, or when they cannot be. */
+  const [channels, setChannels] = useState<Channel[] | null>(null);
+  const [openId, setOpenId] = useState(openChannelId);
+  const channel = channels ? pickChannel(channels, openId) : undefined;
   const [repairing, setRepairing] = useState<JobSummary | null>(null);
 
   const loadJobs = useCallback(async () => {
@@ -75,6 +85,8 @@ export default function App() {
       setJobs(list.jobs);
       setHint(list.hint);
       setDenied(list.denied);
+      // Without a folder, or without access to it, the list says so itself.
+      setChannels(list.hint ? null : await getChannels());
     } catch (e) {
       setJobs([]);
       setError(String(e));
@@ -107,6 +119,19 @@ export default function App() {
     [loadJobs],
   );
 
+  const openChannel = useCallback((id: string) => {
+    rememberChannel(id);
+    setOpenId(id);
+  }, []);
+  /** A channel was added or changed: it is the open one now. */
+  const channelSaved = useCallback(
+    (saved: Channel) => {
+      openChannel(saved.id);
+      void loadJobs();
+    },
+    [openChannel, loadJobs],
+  );
+
   const toLibrary = () => {
     setView({ kind: "library" });
     void loadJobs();
@@ -130,16 +155,28 @@ export default function App() {
   const setScreen = (screen: StageScreen) =>
     setView((v) => (v.kind === "studio" ? { ...v, screen } : v));
 
+  const shown = videosOf(jobs, channels ?? [], channel);
   let body;
   if (view.kind === "settings") {
     body = <Settings start={view.page} onPathsChanged={loadJobs} />;
+  } else if (channels?.length === 0) {
+    body = <Welcome hasVideos={jobs.length > 0} onSaved={channelSaved} />;
   } else if (view.kind === "studio") {
     // Prefer the job's latest summary, so the stage follows changes once the list reloads.
     const job = (view.job && jobs.find((j) => j.path === view.job?.path)) ?? view.job;
+    const jobChannel = job && pickChannel(channels ?? [], job.channel);
     body = (
       <StudioView
         revision={revision}
         view={{ ...view, job }}
+        channel={channel}
+        channelBar={
+          job
+            ? jobChannel && <ChannelBar channel={jobChannel} onSaved={() => void loadJobs()} />
+            : channel && (
+                <ChannelBar channels={channels ?? []} channel={channel} onPick={openChannel} onSaved={channelSaved} onDeleted={loadJobs} />
+              )
+        }
         onScreen={setScreen}
         onOpen={openJob}
         onBack={toLibrary}
@@ -149,7 +186,11 @@ export default function App() {
   } else {
     body = (
       <Library
-        jobs={jobs}
+        jobs={shown}
+        channels={channels ?? []}
+        channel={channel}
+        onChannel={openChannel}
+        onChannelSaved={channelSaved}
         hint={hint}
         denied={denied}
         error={error}
@@ -186,9 +227,9 @@ export default function App() {
                   Library
                 </NavRail.Item>
               </NavRail.Group>
-              {jobs.length > 0 && (
+              {shown.length > 0 && (
                 <NavRail.Group label="Recent">
-                  {jobs.slice(0, RECENT).map((job) => (
+                  {shown.slice(0, RECENT).map((job) => (
                     <NavRail.Item
                       key={job.id}
                       active={openPath === job.path}
@@ -244,6 +285,10 @@ function StepDot({ job }: { job: JobSummary }) {
 }
 
 interface StudioViewProps {
+  /** The open channel, once known. */
+  channel: Channel | undefined;
+  /** What the Topic step shows of the channel. */
+  channelBar: ReactNode;
   view: Extract<View, { kind: "studio" }>;
   onScreen: (screen: StageScreen) => void;
   onOpen: (job: JobSummary) => void;
@@ -253,7 +298,7 @@ interface StudioViewProps {
 }
 
 /** The studio with the stage content for the open job and screen. */
-function StudioView({ view, onScreen, onOpen, onBack, onChanged, revision }: StudioViewProps) {
+function StudioView({ channel, channelBar, view, onScreen, onOpen, onBack, onChanged, revision }: StudioViewProps) {
   const { job, screen } = view;
   const title = job ? job.title || job.id : "New video";
 
@@ -262,9 +307,13 @@ function StudioView({ view, onScreen, onOpen, onBack, onChanged, revision }: Stu
   if (screen === "topic" || !job) {
     stage = 0;
     content = job ? (
-      <ChosenTopic key={`${job.path}:${revision}`} job={job.path} onBack={onBack} onNext={() => onScreen("scenario")} />
+      <ChosenTopic key={`${job.path}:${revision}`} job={job.path} channelBar={channelBar} onBack={onBack} onNext={() => onScreen("scenario")} />
+    ) : !channel ? (
+      <ErrorText>The Library is not ready yet. Open it to see what is missing.</ErrorText>
     ) : (
       <Topic
+        channel={channel}
+        channelBar={channelBar}
         onCreated={(path, topic) => {
           onChanged();
           onOpen(freshJob(path, topic));

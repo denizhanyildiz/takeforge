@@ -68,6 +68,8 @@ pub struct JobSummary {
     pub video: Option<PathBuf>,
     /// The user marked the finished video as published on YouTube (`published.json`).
     pub published: bool,
+    /// Id of its channel; `None` = the first one (`channels.rs`).
+    pub channel: Option<String>,
 }
 
 /// Cover pictures the legacy pipeline may write, in order of preference.
@@ -155,6 +157,7 @@ pub fn summarize(dir: &Path, clip_dir: &str) -> Option<JobSummary> {
             thumbnail: thumbnail_of(dir),
             video: None,
             published: false,
+            channel: crate::channels::written_id(dir),
         });
     };
     let scenes = scenario
@@ -215,6 +218,7 @@ pub fn summarize(dir: &Path, clip_dir: &str) -> Option<JobSummary> {
         clips_done,
         clips_total,
         thumbnail,
+        channel: crate::channels::written_id(dir),
         published: video.is_some() && dir.join("published.json").is_file(),
         video,
     })
@@ -372,16 +376,35 @@ pub fn is_known(topic: &str, videos: &[Value]) -> bool {
         .is_some_and(|s| s >= DUPLICATE_THRESHOLD)
 }
 
+/// The topic log's entries of one channel (`None` = the first). Another channel may make the same
+/// topic: its video is another one.
+pub fn made_topics(shorts_root: &Path, channel: Option<&str>) -> Vec<Value> {
+    let text = std::fs::read_to_string(shorts_root.join(TOPIC_LOG)).unwrap_or_default();
+    let mut log = takeforge_packs::topics::parse(&text);
+    log.retain(|e| in_channel(shorts_root, channel)(e));
+    log
+}
+
+/// Whether an entry of the topic log is of `channel`.
+fn in_channel(shorts_root: &Path, channel: Option<&str>) -> impl Fn(&Value) -> bool {
+    let all = crate::channels::load(shorts_root).unwrap_or_default();
+    let id_of = move |id: Option<&str>| crate::channels::pick(&all, id).map(|c| c.id.clone());
+    let wanted = id_of(channel);
+    move |entry| id_of(entry["channel"].as_str()) == wanted
+}
+
 /// Closest produced videos for `topic` and whether it is blocked as a duplicate (the legacy
 /// bridge's `duplicates`, now from the pack's topic log code).
-pub fn check_topic(shorts_root: &Path, topic: &str) -> Result<Value, String> {
+pub fn check_topic(
+    shorts_root: &Path,
+    channel: Option<&str>,
+    topic: &str,
+) -> Result<Value, String> {
     let topic = topic.trim();
     if topic.is_empty() {
         return Err("Type a topic first.".into());
     }
-    let log = std::fs::read_to_string(shorts_root.join(TOPIC_LOG))
-        .map(|t| takeforge_packs::topics::parse(&t))
-        .unwrap_or_default();
+    let log = made_topics(shorts_root, channel);
     let matches = takeforge_packs::topics::similar(topic, &log, 3);
     let top = matches
         .first()
@@ -418,11 +441,12 @@ fn slug(topic: &str) -> String {
 /// Refuses a blocked duplicate unless `force`. `stamp` is `YYYYMMDD-HHMM` in local time.
 pub fn create_job(
     shorts_root: &Path,
+    channel: Option<&str>,
     topic: &str,
     force: bool,
     stamp: &str,
 ) -> Result<PathBuf, String> {
-    let check = check_topic(shorts_root, topic)?;
+    let check = check_topic(shorts_root, channel, topic)?;
     if check["blocked"] == true && !force {
         let best = &check["matches"][0];
         let name = ["title", "topic"]
@@ -456,6 +480,9 @@ pub fn create_job(
     let file = job.join("scenario.json");
     let body = serde_json::to_string_pretty(&template(topic)).map_err(|e| e.to_string())?;
     std::fs::write(&file, body).map_err(|e| format!("Could not write the scenario: {e}"))?;
+    if let Some(id) = channel {
+        crate::channels::join(&job, id)?;
+    }
     Ok(job)
 }
 
@@ -773,9 +800,7 @@ pub fn saved_scenario(
 /// The made videos a new scenario of `job` must not repeat. A finished video is in the log itself,
 /// and writing its scenario again is not a repeat.
 pub fn topics_to_avoid(shorts_root: &Path, job: &Path, topic: &str) -> Vec<Value> {
-    let mut log = std::fs::read_to_string(shorts_root.join(TOPIC_LOG))
-        .map(|t| takeforge_packs::topics::parse(&t))
-        .unwrap_or_default();
+    let mut log = made_topics(shorts_root, crate::channels::written_id(job).as_deref());
     // `.assembling.json`: a first build that was stopped (see `summarize`).
     if job.join("video.mp4").is_file() && !job.join(".assembling.json").exists() {
         log.retain(|e| !same_topic(e, topic));
@@ -784,17 +809,20 @@ pub fn topics_to_avoid(shorts_root: &Path, job: &Path, topic: &str) -> Vec<Value
 }
 
 /// Whether the pipeline's topic log (`produced_topics.json`) lists `topic`.
-pub fn topic_logged(shorts_root: &Path, topic: &str) -> bool {
-    std::fs::read_to_string(shorts_root.join(TOPIC_LOG))
-        .ok()
-        .and_then(|text| serde_json::from_str::<Vec<Value>>(&text).ok())
-        .is_some_and(|log| log.iter().any(|e| same_topic(e, topic)))
+pub fn topic_logged(shorts_root: &Path, channel: Option<&str>, topic: &str) -> bool {
+    made_topics(shorts_root, channel)
+        .iter()
+        .any(|e| same_topic(e, topic))
 }
 
 /// Remove `topic` from the topic log, written as the legacy code writes it (pretty JSON, UTF-8),
 /// through a temporary file so a crash never leaves a half-written log. `false` when it was not
 /// listed or the log cannot be read (nothing is touched then).
-pub fn forget_topic(shorts_root: &Path, topic: &str) -> std::io::Result<bool> {
+pub fn forget_topic(
+    shorts_root: &Path,
+    channel: Option<&str>,
+    topic: &str,
+) -> std::io::Result<bool> {
     let path = shorts_root.join(TOPIC_LOG);
     let Ok(text) = std::fs::read_to_string(&path) else {
         return Ok(false);
@@ -802,7 +830,11 @@ pub fn forget_topic(shorts_root: &Path, topic: &str) -> std::io::Result<bool> {
     let Ok(log) = serde_json::from_str::<Vec<Value>>(&text) else {
         return Ok(false);
     };
-    let kept: Vec<&Value> = log.iter().filter(|e| !same_topic(e, topic)).collect();
+    let ours = in_channel(shorts_root, channel);
+    let kept: Vec<&Value> = log
+        .iter()
+        .filter(|e| !(same_topic(e, topic) && ours(e)))
+        .collect();
     if kept.len() == log.len() {
         return Ok(false);
     }
@@ -863,7 +895,14 @@ mod tests {
     #[test]
     fn a_new_job_gets_a_folder_named_by_time_and_topic_and_the_template() {
         let root = temp("create");
-        let job = create_job(&root, "  How to Peel Garlic!  ", false, "20261221-0930").unwrap();
+        let job = create_job(
+            &root,
+            None,
+            "  How to Peel Garlic!  ",
+            false,
+            "20261221-0930",
+        )
+        .unwrap();
         assert_eq!(job.file_name().unwrap(), "20261221-0930_how-to-peel-garlic");
         let t: Value =
             serde_json::from_str(&std::fs::read_to_string(job.join("scenario.json")).unwrap())
@@ -872,7 +911,8 @@ mod tests {
         assert_eq!(t["scenes"].as_array().unwrap().len(), 1);
         // The same name in the same minute gets its own folder; the first video is untouched.
         std::fs::write(job.join("scenario.json"), r#"{"topic":"kept"}"#).unwrap();
-        let second = create_job(&root, "How to Peel Garlic!", false, "20261221-0930").unwrap();
+        let second =
+            create_job(&root, None, "How to Peel Garlic!", false, "20261221-0930").unwrap();
         assert_eq!(
             second.file_name().unwrap(),
             "20261221-0930_how-to-peel-garlic-2"
@@ -891,26 +931,27 @@ mod tests {
             r#"[{"topic":"How to peel garlic","title":"Peel garlic"}]"#,
         )
         .unwrap();
-        let check = check_topic(&root, "how to peel garlic").unwrap();
+        let check = check_topic(&root, None, "how to peel garlic").unwrap();
         assert_eq!(check["blocked"], true);
-        let err = create_job(&root, "how to peel garlic", false, "20261221-0930").unwrap_err();
+        let err =
+            create_job(&root, None, "how to peel garlic", false, "20261221-0930").unwrap_err();
         assert!(
             err.contains("Too similar") && err.contains("Peel garlic"),
             "{err}"
         );
-        assert!(create_job(&root, "how to peel garlic", true, "20261221-0930").is_ok());
+        assert!(create_job(&root, None, "how to peel garlic", true, "20261221-0930").is_ok());
         assert_eq!(
-            check_topic(&root, "How to boil an egg").unwrap()["blocked"],
+            check_topic(&root, None, "How to boil an egg").unwrap()["blocked"],
             false
         );
-        assert!(check_topic(&root, "   ").is_err());
+        assert!(check_topic(&root, None, "   ").is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
     fn a_finished_video_does_not_block_its_own_new_scenario() {
         let root = temp("avoid");
-        let job = create_job(&root, "How to peel garlic", false, "20261221-1000").unwrap();
+        let job = create_job(&root, None, "How to peel garlic", false, "20261221-1000").unwrap();
         std::fs::write(
             root.join(TOPIC_LOG),
             r#"[{"topic":"How to peel garlic"},{"topic":"How to boil rice"}]"#,
@@ -933,7 +974,7 @@ mod tests {
     #[test]
     fn the_cast_is_approved_through_the_form_and_the_report_follows() {
         let root = temp("cast");
-        let job = create_job(&root, "How to peel garlic", false, "20261221-1000").unwrap();
+        let job = create_job(&root, None, "How to peel garlic", false, "20261221-1000").unwrap();
         let p = pack();
         let reply = REPLY.replace("A hand presses garlic.", "A cat sits by a knife.");
         save_scenario(&p, &root, &job, &reply).unwrap();
@@ -963,7 +1004,7 @@ mod tests {
     #[test]
     fn a_reviewer_edit_can_be_dropped_once_and_only_while_unchanged() {
         let root = temp("drop");
-        let job = create_job(&root, "How to peel garlic", false, "20261221-1000").unwrap();
+        let job = create_job(&root, None, "How to peel garlic", false, "20261221-1000").unwrap();
         let p = pack();
         save_scenario(&p, &root, &job, REPLY).unwrap();
         let path = "/scenes/1/narration";
@@ -987,7 +1028,7 @@ mod tests {
     #[test]
     fn kept_edits_come_back_until_dropped() {
         let root = temp("kept-edits");
-        let job = create_job(&root, "How to peel garlic", false, "20261221-1000").unwrap();
+        let job = create_job(&root, None, "How to peel garlic", false, "20261221-1000").unwrap();
         let p = pack();
         save_scenario(&p, &root, &job, REPLY).unwrap();
         let path = "/scenes/1/narration";
@@ -1033,7 +1074,7 @@ mod tests {
     #[test]
     fn a_pasted_reply_is_saved_with_the_job_topic_and_the_old_file_kept() {
         let root = temp("save");
-        let job = create_job(&root, "How to peel garlic", false, "20261221-1000").unwrap();
+        let job = create_job(&root, None, "How to peel garlic", false, "20261221-1000").unwrap();
         let out = save_scenario(&pack(), &root, &job, REPLY).unwrap();
         assert_eq!(out["scenario"]["topic"], "How to peel garlic");
         assert!(out["scenario"].get("casting_confirmed").is_none());
@@ -1053,7 +1094,7 @@ mod tests {
     #[test]
     fn a_bad_reply_changes_nothing_and_a_template_shows_no_scenario() {
         let root = temp("bad");
-        let job = create_job(&root, "How to peel garlic", false, "20261221-1000").unwrap();
+        let job = create_job(&root, None, "How to peel garlic", false, "20261221-1000").unwrap();
         let before = std::fs::read_to_string(job.join("scenario.json")).unwrap();
         let err = save_scenario(&pack(), &root, &job, r#"{"scenes": []}"#).unwrap_err();
         assert!(
@@ -1072,7 +1113,7 @@ mod tests {
     #[test]
     fn only_folders_inside_the_videos_folder_are_accepted() {
         let root = temp("scope");
-        let job = create_job(&root, "How to peel garlic", false, "20261221-1000").unwrap();
+        let job = create_job(&root, None, "How to peel garlic", false, "20261221-1000").unwrap();
         assert!(job_dir(&root, &job).is_ok());
         assert!(job_dir(&root, &root).is_err());
         assert!(job_dir(&root, &root.join("output")).is_err());
@@ -1439,16 +1480,24 @@ mod tests {
             r#"[{"topic":"How to froth milk","title":"A"},{"topic":"how to pull a good espresso shot","title":"B"}]"#,
         )
         .expect("write");
-        assert!(topic_logged(&root, "How to pull a good espresso shot"));
-        assert!(forget_topic(&root, "How to pull a good espresso shot").expect("forget"));
+        assert!(topic_logged(
+            &root,
+            None,
+            "How to pull a good espresso shot"
+        ));
+        assert!(forget_topic(&root, None, "How to pull a good espresso shot").expect("forget"));
         let log: Vec<Value> =
             serde_json::from_str(&std::fs::read_to_string(root.join(TOPIC_LOG)).expect("read"))
                 .expect("json");
         assert_eq!(log.len(), 1);
         assert_eq!(log[0]["topic"], "How to froth milk");
-        assert!(!topic_logged(&root, "How to pull a good espresso shot"));
+        assert!(!topic_logged(
+            &root,
+            None,
+            "How to pull a good espresso shot"
+        ));
         // Forgetting a topic that is not listed leaves the file alone.
-        assert!(!forget_topic(&root, "Something else").expect("forget"));
+        assert!(!forget_topic(&root, None, "Something else").expect("forget"));
         assert!(!root.join("produced_topics.json.tmp").exists());
     }
 }

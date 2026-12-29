@@ -9,44 +9,40 @@ use std::path::Path;
 use std::time::Instant;
 
 use serde_json::{json, Value};
+use takeforge_packs::pack::Channel as Brief;
 use takeforge_packs::{lint::Lint, topics, Pack};
 use takeforge_providers::{ChatRequest, Message, Role, SystemBlock};
 use tauri::{AppHandle, State};
 
-use crate::{english, jobs, models, usage, write, AppState};
+use crate::{channels, english, jobs, models, usage, write, AppState};
 
-/// The longest "what is your channel about" the user can send.
-const ABOUT_MAX: usize = 300;
 /// Longest topic the New video box takes.
 const TOPIC_MAX: usize = 200;
 /// How many known videos are listed to the model, newest first.
 const KNOWN_MAX: usize = 100;
 
 /// The channel's videos, made or in progress, newest first, in the topic log's shape.
-fn known_videos(root: &Path) -> Vec<Value> {
+fn known_videos(root: &Path, channel: &str) -> Vec<Value> {
+    let channels = channels::load(root).unwrap_or_default();
+    let ours = |id: Option<&str>| channels::pick(&channels, id).is_some_and(|c| c.id == channel);
     let mut known: Vec<Value> = jobs::list_jobs(root)
         .unwrap_or_default()
         .into_iter()
+        .filter(|j| ours(j.channel.as_deref()))
         .map(|j| json!({ "title": j.title }))
         .collect();
-    let log = std::fs::read_to_string(root.join(jobs::TOPIC_LOG)).unwrap_or_default();
-    known.extend(topics::parse(&log).into_iter().rev());
+    known.extend(jobs::made_topics(root, Some(channel)).into_iter().rev());
     known
 }
 
 /// The user's request as the message the model reads.
-fn request_text(about: &str, known: &[Value], language: &str) -> Result<String, String> {
-    let about = about.trim();
-    if about.is_empty() || about.chars().count() > ABOUT_MAX {
-        return Err(format!(
-            "Say what your channel is about, in up to {ABOUT_MAX} characters."
-        ));
-    }
+fn request_text(channel: &Brief, known: &[Value], language: &str) -> String {
     let list = topics::summary(&known[..known.len().min(KNOWN_MAX)]);
-    Ok(format!(
-        "The channel is about: {about}\nWrite the ideas in: {language}\n\nVideos it already has:\n{}",
+    format!(
+        "The channel:\n{}\n\nWrite the ideas in: {language}\n\nVideos it already has:\n{}",
+        channels::lines(channel),
         if list.is_empty() { "(none)" } else { &list }
-    ))
+    )
 }
 
 /// The usable ideas of a reply: hype words removed like in a scenario, with a topic, and close to no known video and no earlier idea.
@@ -70,11 +66,12 @@ fn usable(lint: &Lint, reply: &Value, mut known: Vec<Value>) -> Vec<Value> {
 pub async fn topic_ideas(
     app: AppHandle,
     state: State<'_, AppState>,
-    about: String,
+    channel: String,
     shown: Vec<String>,
 ) -> Result<Vec<Value>, String> {
     let root = crate::commands::pipeline_root(&state).await?;
-    let videos = tauri::async_runtime::spawn_blocking(move || known_videos(&root))
+    let brief = channels::brief(&app, &root, Some(&channel)).await?;
+    let videos = tauri::async_runtime::spawn_blocking(move || known_videos(&root, &channel))
         .await
         .map_err(|e| e.to_string())?;
     let known: Vec<Value> = shown
@@ -83,13 +80,7 @@ pub async fn topic_ideas(
         .map(|t| json!({ "topic": t }))
         .chain(videos)
         .collect();
-    let count = english::For {
-        run: usage::IDEAS_RUN.into(),
-        job: None,
-    };
-    request_text(&about, &known, "")?; // refuses a wrong text before it is translated
-    let about = english::to_english(&app, &about, &count).await?;
-    let user = request_text(&about, &known, english::app_language(&app))?;
+    let user = request_text(&brief, &known, english::app_language(&app));
     let project = models::load_project(&models::project_path(&app)?)?;
     let route = project
         .route(takeforge_core::Role::Drafter)
@@ -147,22 +138,22 @@ pub async fn topic_ideas(
 
 #[cfg(test)]
 mod tests {
-    use super::{models, request_text, usable, Pack};
+    use super::{models, request_text, usable, Brief, Pack};
     use serde_json::json;
 
     #[test]
-    fn the_request_lists_the_known_videos_and_needs_a_channel() {
+    fn the_request_describes_the_channel_and_lists_its_videos() {
+        let channel = Brief {
+            name: "Mug".into(),
+            purpose: "coffee at home".into(),
+            ..Brief::default()
+        };
         let known = [json!({ "title": "How to Froth Milk" })];
-        let text = request_text(" coffee at home ", &known, "Turkish").expect("valid");
-        assert!(
-            text.starts_with("The channel is about: coffee at home\nWrite the ideas in: Turkish\n")
-        );
+        let text = request_text(&channel, &known, "Turkish");
+        assert!(text.starts_with("The channel:\n- Name: Mug\n- Purpose: coffee at home\n"));
+        assert!(text.contains("\nWrite the ideas in: Turkish\n"));
         assert!(text.ends_with("- How to Froth Milk"));
-        assert!(request_text("coffee", &[], "English")
-            .expect("valid")
-            .ends_with("(none)"));
-        assert!(request_text("  ", &known, "English").is_err());
-        assert!(request_text(&"x".repeat(301), &known, "English").is_err());
+        assert!(request_text(&channel, &[], "English").ends_with("(none)"));
     }
 
     #[test]

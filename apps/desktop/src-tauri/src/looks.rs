@@ -75,12 +75,15 @@ pub(crate) fn load_pack() -> Result<Pack, String> {
     Pack::load(&models::pack_dir()).map_err(|e| format!("The pack could not be loaded: {e}"))
 }
 
-/// The pack with its rules and checks set to the language of the video in `job`.
+/// The pack with its rules and checks set to the language and the channel of the video in `job`.
 pub(crate) fn pack_for(job: &Path) -> Result<Pack, String> {
     let mut pack = load_pack()?;
     if let Some(id) = picked(job, LANGUAGE_FILE) {
         pack.speak(&id)
             .map_err(|e| format!("The pack could not be loaded: {e}"))?;
+    }
+    if let Some(channel) = crate::channels::brief_of(job) {
+        pack.for_channel(&channel);
     }
     Ok(pack)
 }

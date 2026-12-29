@@ -235,7 +235,11 @@ FAKE_LEGACY = {
         "def write_youtube(job, data):\n"
         "    (job / 'youtube.txt').write_text('TITLE:\\n' + data.get('title', ''))\n"
     ),
-    "topics.py": ("LOGGED = []\ndef append_topic(topic, title=None):\n    LOGGED.append(topic)\n"),
+    "topics.py": (
+        "LOGGED = []\n"
+        "def append_topic(topic, title=None, channel=None):\n"
+        "    LOGGED.append(topic)\n"
+    ),
     # Fake media: a "video" is a JSON file with its length and hard cuts.
     "ffmpeg_utils.py": (
         "import json\n"

@@ -99,7 +99,7 @@ const TOOLS: &[Tool] = &[
     Tool { name: "set_sound_and_subtitles", kind: Kind::Write, title: "Change the sound and subtitles",
         args: &[("changes", "object", true)],
         description: "Change some of the values video_settings gives under sound_and_subtitles, for every video built from now on: speed 0.7-1.3 (needs a new narration), words per subtitle 1-5, size 40-110, height 300-1400, highlight true/false, fill, outline and accent as #RRGGBB, musicLevel 0-0.5, music (a file the user named, or null)." },
-    Tool { name: "write_scenario", kind: Kind::Write, title: "Write the scenario again", args: &[VIDEO],
+    Tool { name: "write_scenario", kind: Kind::Write, title: "Write the scenario", args: &[VIDEO],
         description: "Let the app's own writer and fact checker write the whole scenario from the topic, replacing the saved one. Takes minutes. For a change the user described, use read_scenario and save_scenario." },
     Tool { name: "create_video", kind: Kind::Write, title: "Create a new video", args: &[("topic", "string", true)],
         description: "Create the folder of a new how-to video. Returns its id." },
@@ -474,6 +474,8 @@ pub struct AppHost<'a> {
     pub app: AppHandle,
     pub permissions: &'a Permissions,
     pub conversation: String,
+    /// The channel new videos are made for.
+    pub channel: Option<String>,
     pub log: Mutex<Log>,
 }
 
@@ -536,6 +538,7 @@ impl Host for AppHost<'_> {
         // Its own task: a command finishes even if the turn is stopped while it runs, so the
         // worker's replies are never left unread.
         let app = self.app.clone();
+        let channel = self.channel.clone();
         let (name_owned, args_owned) = (name.to_string(), args.clone());
         let long = matches!(
             name,
@@ -548,9 +551,9 @@ impl Host for AppHost<'_> {
             // The window draws: it paints what the model wrote (`src/lib/sceneMaker.ts`).
             ("draw_clip", Some(job)) => Ok(self.draw(job, args).await),
             _ => {
-                tauri::async_runtime::spawn(
-                    async move { run(app, &name_owned, &args_owned, job).await },
-                )
+                tauri::async_runtime::spawn(async move {
+                    run(app, &name_owned, &args_owned, job, channel).await
+                })
                 .await
             }
         };
@@ -664,6 +667,7 @@ async fn run(
     name: &str,
     args: &Value,
     job: Option<PathBuf>,
+    channel: Option<String>,
 ) -> Result<Value, String> {
     let state = app.state::<AppState>();
     let lock = app.state();
@@ -674,9 +678,17 @@ async fn run(
             let list = commands::list_jobs(state).await?;
             serde_json::to_value(list).map_err(|e| e.to_string())
         }
-        "check_topic" => commands::check_topic(state, text(args, "topic")?.into()).await,
+        "check_topic" => commands::check_topic(state, channel, text(args, "topic")?.into()).await,
         "create_video" => {
-            commands::create_job(handle, state, text(args, "topic")?.into(), None, None).await
+            commands::create_job(
+                handle,
+                state,
+                channel,
+                text(args, "topic")?.into(),
+                None,
+                None,
+            )
+            .await
         }
         "writing_rules" => commands::scenario_prompt(handle, job()?).await,
         "save_scenario" => {

@@ -559,7 +559,7 @@ export function Models({ onOpenKeys }: { onOpenKeys: () => void }) {
 
       <Frame>
         <Frame.Header>
-          <Frame.Title>Your channel</Frame.Title>
+          <Frame.Title>Voice, hands and place</Frame.Title>
         </Frame.Header>
         <Frame.Panel>
           <Frame.Row>

@@ -1,0 +1,306 @@
+//! Channels (TF-00203): what a video is made for. Every video belongs to one, and the ideas, the
+//! script and its checks are asked for in the words of that channel.
+//!
+//! **Owns:** `channels.json` in the engine folder (next to the videos, so both move together) and
+//! `channel.json` in a video's folder, which names its channel.
+//! **Never:** moves or changes a video: one without a `channel.json` (made before there were
+//! channels) belongs to the first channel. The looks and voices are other settings.
+//! **Invariants:** a `channels.json` that cannot be read is an error, never "no channels yet"; a
+//! channel with videos, and the last one, cannot be deleted; what the models read of a channel is
+//! in English (`english.rs`), kept beside the user's words.
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use takeforge_packs::pack::Channel as Brief;
+use tauri::{AppHandle, State};
+
+use crate::{commands, english, AppState};
+
+const FILE: &str = "channels.json";
+/// In a video's folder: `{ "id": ... }`.
+const OF_JOB: &str = "channel.json";
+const NAME_MAX: usize = 60;
+const TEXT_MAX: usize = 500;
+
+/// One channel, in the user's words.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Channel {
+    /// Empty for a new one.
+    #[serde(default)]
+    pub id: String,
+    pub name: String,
+    pub purpose: String,
+    pub audience: String,
+    pub style: String,
+    /// Language id of the pack a new video gets.
+    pub language: String,
+    /// Purpose, audience and style in English, once translated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    english: Option<[String; 3]>,
+}
+
+impl Channel {
+    /// What a model is told; the user's own words while there is no English.
+    fn brief(&self) -> Brief {
+        let [purpose, audience, style] = self.english.clone().unwrap_or_else(|| self.texts());
+        Brief {
+            name: self.name.clone(),
+            purpose,
+            audience,
+            style,
+        }
+    }
+
+    fn texts(&self) -> [String; 3] {
+        [
+            self.purpose.clone(),
+            self.audience.clone(),
+            self.style.clone(),
+        ]
+    }
+
+    /// The texts trimmed and checked.
+    fn checked(mut self) -> Result<Self, String> {
+        for text in [
+            &mut self.name,
+            &mut self.purpose,
+            &mut self.audience,
+            &mut self.style,
+        ] {
+            *text = text.trim().to_owned();
+        }
+        if self.name.is_empty() || self.purpose.is_empty() {
+            return Err("Give the channel a name and say what it is for.".into());
+        }
+        if self.name.chars().count() > NAME_MAX
+            || self.texts().iter().any(|t| t.chars().count() > TEXT_MAX)
+        {
+            return Err(format!(
+                "Keep the name under {NAME_MAX} characters and each text under {TEXT_MAX}."
+            ));
+        }
+        Ok(self)
+    }
+}
+
+/// The channels in `root`, the first one first.
+pub(crate) fn load(root: &Path) -> Result<Vec<Channel>, String> {
+    match std::fs::read_to_string(root.join(FILE)) {
+        Ok(text) => serde_json::from_str(&text).map_err(|e| {
+            format!("Your channels cannot be read ({FILE} in the engine folder is damaged; without that file you can describe them again): {e}")
+        }),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(e) => Err(format!("Your channels cannot be read: {e}")),
+    }
+}
+
+fn save(root: &Path, channels: &[Channel]) -> Result<(), String> {
+    let failed = |e: std::io::Error| format!("Could not save the channel: {e}");
+    let text = serde_json::to_string_pretty(channels).map_err(|e| failed(e.into()))?;
+    let tmp = root.join(format!("{FILE}.tmp"));
+    std::fs::write(&tmp, text)
+        .and_then(|()| std::fs::rename(&tmp, root.join(FILE)))
+        .map_err(failed)
+}
+
+/// The channel id written in the folder of a video, if any.
+pub(crate) fn written_id(job: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(job.join(OF_JOB)).ok()?;
+    let value: Value = serde_json::from_str(&text).ok()?;
+    Some(value["id"].as_str()?.to_owned())
+}
+
+/// Note which channel the new video in `job` is for.
+pub(crate) fn join(job: &Path, id: &str) -> Result<(), String> {
+    std::fs::write(job.join(OF_JOB), json!({ "id": id }).to_string())
+        .map_err(|e| format!("Could not save the choice: {e}"))
+}
+
+/// The channel with this id, else the first (a video from before the channels).
+pub(crate) fn pick<'a>(channels: &'a [Channel], id: Option<&str>) -> Option<&'a Channel> {
+    id.and_then(|id| channels.iter().find(|c| c.id == id))
+        .or(channels.first())
+}
+
+/// The engine folder of a video's folder (`<root>/output/<video>`).
+fn root_of(job: &Path) -> Option<&Path> {
+    job.parent()?.parent()
+}
+
+/// What a model is told about the channel of the video in `job`; `None` while there are none.
+pub(crate) fn brief_of(job: &Path) -> Option<Brief> {
+    let channels = load(root_of(job)?).ok()?;
+    pick(&channels, written_id(job).as_deref()).map(Channel::brief)
+}
+
+/// The brief of a channel in the lines a model reads.
+pub(crate) fn lines(brief: &Brief) -> String {
+    format!(
+        "- Name: {}\n- Purpose: {}\n- Audience: {}\n- Style: {}",
+        brief.name, brief.purpose, brief.audience, brief.style
+    )
+}
+
+/// The English of what the user wrote about a channel.
+async fn in_english(app: &AppHandle, channel: &Channel) -> Result<[String; 3], String> {
+    let count = english::For {
+        run: "call:channel".into(),
+        job: None,
+    };
+    let (purpose, audience, style) = tokio::try_join!(
+        english::to_english(app, &channel.purpose, &count),
+        english::to_english(app, &channel.audience, &count),
+        english::to_english(app, &channel.style, &count),
+    )?;
+    Ok([purpose, audience, style])
+}
+
+/// The brief of a channel in English: translated now, and kept, when that was not possible while
+/// it was saved.
+pub(crate) async fn brief(app: &AppHandle, root: &Path, id: Option<&str>) -> Result<Brief, String> {
+    let channels = load(root)?;
+    let mut channel = pick(&channels, id)
+        .cloned()
+        .ok_or("Describe your channel first.")?;
+    if channel.english.is_none() {
+        let texts = channel.texts();
+        channel.english = Some(in_english(app, &channel).await?);
+        // Read again: it may have been edited meanwhile. Best effort: else it is asked again.
+        if let Ok(mut now) = load(root) {
+            if let Some(c) = now.iter_mut().find(|c| c.id == channel.id) {
+                if c.texts() == texts {
+                    c.english.clone_from(&channel.english);
+                    let _ = save(root, &now);
+                }
+            }
+        }
+    }
+    Ok(channel.brief())
+}
+
+/// [`brief`] of the channel of the video in `job`.
+pub(crate) async fn brief_for(app: &AppHandle, job: &Path) -> Result<Brief, String> {
+    let root = root_of(job).ok_or("That is not a video folder.")?;
+    brief(app, root, written_id(job).as_deref()).await
+}
+
+/// Every channel, the first one first; empty before the first is described.
+#[tauri::command]
+pub async fn channels(state: State<'_, AppState>) -> Result<Vec<Channel>, String> {
+    load(&commands::pipeline_root(&state).await?)
+}
+
+/// Add a channel (no id) or change one. Returns it as saved.
+#[tauri::command]
+pub async fn channel_save(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    channel: Channel,
+) -> Result<Channel, String> {
+    let root = commands::pipeline_root(&state).await?;
+    let mut channel = channel.checked()?;
+    // Without a model now the first use translates it (`brief`).
+    channel.english = in_english(&app, &channel).await.ok();
+    let mut all = load(&root)?;
+    if channel.id.is_empty() {
+        channel.id = format!("c{}", chrono::Local::now().timestamp_millis());
+        all.push(channel.clone());
+    } else {
+        let slot = all.iter_mut().find(|c| c.id == channel.id);
+        *slot.ok_or("This channel does not exist any more.")? = channel.clone();
+    }
+    save(&root, &all)?;
+    Ok(channel)
+}
+
+/// Take a channel without videos away.
+#[tauri::command]
+pub async fn channel_delete(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    delete(&commands::pipeline_root(&state).await?, &id)
+}
+
+fn delete(root: &Path, id: &str) -> Result<(), String> {
+    let mut all = load(root)?;
+    if all.len() < 2 {
+        return Err("Takeforge needs at least one channel.".into());
+    }
+    let videos: Vec<PathBuf> = std::fs::read_dir(root.join("output"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|job| job.join("scenario.json").is_file())
+        .collect();
+    let used = |job: &PathBuf| pick(&all, written_id(job).as_deref()).is_some_and(|c| c.id == id);
+    if videos.iter().any(used) {
+        return Err("This channel has videos. Delete them first.".into());
+    }
+    all.retain(|c| c.id != id);
+    save(root, &all)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{brief_of, delete, join, load, save, Channel, FILE};
+
+    fn channel(id: &str, purpose: &str) -> Channel {
+        Channel {
+            id: id.into(),
+            name: id.to_uppercase(),
+            purpose: purpose.into(),
+            audience: String::new(),
+            style: String::new(),
+            language: "en".into(),
+            english: None,
+        }
+    }
+
+    #[test]
+    fn old_videos_belong_to_the_first_channel_and_a_used_channel_stays() {
+        let root = std::env::temp_dir().join(format!("takeforge-channels-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let video = |name: &str| {
+            let job = root.join("output").join(name);
+            std::fs::create_dir_all(&job).expect("dir");
+            std::fs::write(job.join("scenario.json"), "{}").expect("file");
+            job
+        };
+        let (old, new) = (video("old"), video("new"));
+        assert_eq!(load(&root), Ok(vec![]));
+        assert!(brief_of(&old).is_none());
+
+        let mut science = channel("b", "bilim");
+        science.english = Some(["science".into(), String::new(), String::new()]);
+        save(
+            &root,
+            &[channel("a", "cooking"), science, channel("c", "art")],
+        )
+        .expect("save");
+        join(&new, "b").expect("join");
+        assert_eq!(brief_of(&old).expect("brief").purpose, "cooking");
+        assert_eq!(brief_of(&new).expect("brief").purpose, "science");
+
+        assert!(delete(&root, "a").is_err(), "it has the old video");
+        assert!(delete(&root, "b").is_err());
+        assert!(delete(&root, "c").is_ok());
+        std::fs::remove_dir_all(&new).expect("remove");
+        assert!(delete(&root, "b").is_ok());
+        assert!(delete(&root, "a").is_err(), "the last one");
+
+        std::fs::write(root.join(FILE), "[{").expect("damage");
+        assert!(load(&root).is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_channel_needs_a_name_and_a_purpose() {
+        let ok = channel("", "  cooking ").checked();
+        assert!(ok.is_err(), "no name");
+        let mut named = channel("", "  cooking ");
+        named.name = " Kitchen ".into();
+        assert_eq!(named.checked().expect("valid").purpose, "cooking");
+        assert!(channel("a", &"x".repeat(501)).checked().is_err());
+    }
+}

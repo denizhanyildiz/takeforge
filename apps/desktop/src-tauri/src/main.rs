@@ -8,6 +8,7 @@
 
 #[cfg(feature = "personal-cli")]
 mod bridge;
+mod channels;
 #[cfg(feature = "personal-cli")]
 mod chat;
 mod claude_scene;
@@ -140,6 +141,9 @@ fn main() {
             commands::suggest_python,
             commands::pipeline_health,
             commands::list_jobs,
+            channels::channels,
+            channels::channel_save,
+            channels::channel_delete,
             commands::check_topic,
             commands::create_job,
             looks::looks,

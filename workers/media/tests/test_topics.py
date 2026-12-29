@@ -60,3 +60,9 @@ def test_the_hands_text_does_not_describe_a_person_in_a_scene():
     }
     assert list(uncovered(data, "gloved hands")) == ["woman"]
     assert set(uncovered(data)) == {"woman", "finger"}
+
+
+def test_the_same_topic_is_logged_once_for_each_channel(topics):
+    for channel in (None, "c1", "c1", "c2"):
+        topics.append_topic("Tea", channel=channel)
+    assert [t.get("channel") for t in topics.load_topics()] == [None, "c1", "c2"]
