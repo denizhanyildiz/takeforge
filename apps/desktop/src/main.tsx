@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { loadLanguage } from "./i18n";
 import { claudeSceneWorking } from "./lib/ipc";
+import { tellCore } from "./lib/polish";
 import "./app.css";
 
 const root = document.getElementById("root");
@@ -20,5 +21,6 @@ const start = () =>
   );
 // A window that loads again (after a language change) draws nothing: quitting need not ask.
 void claudeSceneWorking(false).catch(() => {});
+tellCore();
 // A language that cannot be loaded leaves the app in English.
 void loadLanguage().then(start, start);

@@ -525,7 +525,23 @@ pub async fn models_save(
 ) -> Result<ProjectView, String> {
     let path = project_path(&app)?;
     let base = load_project(&path)?;
-    let updated = apply(&base, &project)?;
+    let mut updated = apply(&base, &project)?;
+    // Both go into the clip prompts, which are English. Without a model that translates, the
+    // user's own words are better than none.
+    for (own, before) in [
+        (&mut updated.hands, &base.hands),
+        (&mut updated.set, &base.set),
+    ] {
+        let count = crate::english::For {
+            run: "call:channel".into(),
+            job: None,
+        };
+        if own != before {
+            if let Ok(english) = crate::english::to_english(&app, own, &count).await {
+                *own = english;
+            }
+        }
+    }
     let text = updated
         .to_toml()
         .map_err(|e| format!("Could not write the channel settings: {e}"))?;

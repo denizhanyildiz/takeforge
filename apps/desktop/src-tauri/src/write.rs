@@ -191,6 +191,7 @@ pub async fn write_scenario(
         .map_err(|e| e.to_string())??,
     );
     let providers = providers_for(&app, &project).await?;
+    let english = crate::english::topic(&app, &job, &topic).await?;
     let store = open_store(&app).await?;
     let topics = jobs::topics_to_avoid(&root, &job, &topic);
     let name = job_name(&job);
@@ -219,7 +220,7 @@ pub async fn write_scenario(
     let request = RunRequest {
         run_id: run_id.clone(),
         job: name,
-        topic,
+        topic: english,
         topics,
     };
 

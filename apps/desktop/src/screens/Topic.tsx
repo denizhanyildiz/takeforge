@@ -18,7 +18,7 @@ import {
   checkTopic,
   createJob,
   getLooks,
-  scenarioPrompt,
+  jobTopic,
   setLanguage,
   setLook,
   topicIdeas,
@@ -215,8 +215,8 @@ export function ChosenTopic({ job, onBack, onNext }: { job: string; onBack: () =
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    scenarioPrompt(job)
-      .then((r) => live && setTopic(r.topic))
+    jobTopic(job)
+      .then((topic) => live && setTopic(topic))
       .catch((e) => live && setError(String(e)));
     return () => {
       live = false;

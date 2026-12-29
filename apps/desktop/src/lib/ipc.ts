@@ -355,6 +355,9 @@ export interface VideoChoices {
 export const getLooks = (job?: string) => invoke<VideoChoices>("looks", { job });
 export const setLanguage = (job: string, language: string) => invoke<void>("set_language", { job, language });
 export const setLook = (job: string, look: string) => invoke<void>("set_look", { job, look });
+/** The topic of a video, as the user wrote it. */
+export const jobTopic = (job: string) => invoke<string>("job_topic", { job });
+
 export const scenarioPrompt = (job: string) =>
   invoke<{ job: string; topic: string; prompt: string }>("scenario_prompt", { job });
 export const saveScenario = (job: string, scenario: string) =>
@@ -653,7 +656,10 @@ export interface ToolStatus {
 
 export interface ChatMessage {
   role: "user" | "assistant";
+  /** What the model read: English for a message of the user. */
   text: string;
+  /** The user's own words, when `text` is their translation. */
+  original?: string;
   tool: CliTool;
   model: string;
   error: string | null;
@@ -696,6 +702,8 @@ export const chatSend = (message: {
   tool: CliTool;
   model: string;
   text: string;
+  /** The user's own words, when `text` is translated already. */
+  original: string | null;
   context: string | null;
 }) => invoke<Conversation>("chat_send", { message });
 /** A scene the model asked the window to draw. */
@@ -717,8 +725,11 @@ export const chatPolish = (request: {
   id: string;
   job: string | null;
   text: string;
-  mode: "spelling" | "clearer";
-  tool: CliTool;
-  model: string;
-}) => invoke<string>("chat_polish", { request });
+}, mode: "spelling" | "clearer") => invoke<string>("chat_polish", { request, mode });
+/** The text in good English, by the same small model. */
+export const chatTranslate = (request: { id: string; job: string | null; text: string }) =>
+  invoke<string>("chat_translate", { request });
+/** Which small model fixes and translates texts, and the language the app is in. */
+export const setTextChoices = (helper: { tool: CliTool; model: string }, language: string) =>
+  invoke<void>("set_text_choices", { helper, language });
 

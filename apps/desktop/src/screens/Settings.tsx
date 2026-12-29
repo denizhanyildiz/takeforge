@@ -178,8 +178,8 @@ function WritingHelper() {
         <Frame.Row>
           <Frame.Content className="whitespace-normal">
             <Frame.Description>
-              Select text in the message box and right-click to fix its spelling or make it clearer. This small
-              model does it; you see the change before it is applied.
+              Models get everything in English, so this small model translates what you write in another language. It
+              also fixes a text you select and right-click in the message box.
             </Frame.Description>
           </Frame.Content>
         </Frame.Row>

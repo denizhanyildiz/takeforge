@@ -657,7 +657,11 @@ pub fn save_scenario(
     let mut data = extract_json(pasted)?;
     let current = read_scenario_file(&job)?;
     let job_topic = current.get("topic").and_then(Value::as_str).unwrap_or("");
-    let warning = topic_mismatch(job_topic, &data);
+    // The models are given the topic in English (`english.rs`), and may answer with it.
+    let warning = topic_mismatch(job_topic, &data).filter(|_| {
+        crate::english::kept_topic(&job, job_topic)
+            .map_or(true, |english| topic_mismatch(&english, &data).is_some())
+    });
     if let Some(o) = data.as_object_mut() {
         let topic = if job_topic.is_empty() {
             o.get("topic")

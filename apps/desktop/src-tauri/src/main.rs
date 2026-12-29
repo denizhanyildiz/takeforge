@@ -15,6 +15,7 @@ mod claude_scene;
 mod cli_provider;
 mod commands;
 mod engine;
+mod english;
 mod gemini;
 mod ideas;
 mod jobs;
@@ -86,6 +87,7 @@ fn main() {
         .manage(HeavyJobLock::new())
         .manage(write::WriteRuns::default())
         .manage(gemini::GeminiState::default())
+        .manage(english::English::default())
         .setup(|app| {
             let settings_path = app.path().app_config_dir()?.join("pipeline.json");
             let settings = PipelineSettings::load_or_detect(&settings_path);
@@ -129,6 +131,7 @@ fn main() {
             models::models_test,
             usage::usage_get,
             usage::usage_video,
+            english::set_text_choices,
             write::write_scenario,
             write::write_unfinished,
             write::write_stop,
@@ -143,6 +146,7 @@ fn main() {
             looks::set_look,
             looks::set_language,
             commands::scenario_prompt,
+            commands::job_topic,
             commands::save_scenario,
             commands::saved_scenario,
             commands::repair_scenario,
@@ -181,6 +185,8 @@ fn main() {
             chat::chat_stop,
             #[cfg(feature = "personal-cli")]
             chat::chat_polish,
+            #[cfg(feature = "personal-cli")]
+            chat::chat_translate,
             #[cfg(feature = "personal-cli")]
             chat::chat_permission,
             #[cfg(feature = "personal-cli")]
