@@ -289,3 +289,5 @@ Format: `YYYY-MM-DD HH:MM | TF-NNNNN | status | PRs | note / next`
 - 2026-12-29 | TF-00187 | back in review | #212 | The tester found that WebKit kept every painted frame (7 GB for one clip, then macOS ended the window). Frames are blobs now, let go one by one: ten clips in a row stay under 150 MB. The ten smaller findings are fixed too, except that a temporary file stays when the app is killed while encoding.
 - 2026-12-29 | TF-00187 | merged | #212 | A separate tester passed it after the fix (highest memory 194 MB, also for a 20 s scene); CI green.
 - 2026-12-29 | TF-00188 | back in review | #213 | The tester found that the narrower triggers dropped the cutting sentence from cooking scenes. The old triggers are back and the sentences are neutral instead. A style the user wrote is left alone; the usual camera and the spare outro name no kitchen either.
+- 2026-12-29 | TF-00188 | tested: pass, merged | #213 at 41e863c | The separate tester passed it after one round of fixes; every GitHub check green.
+- 2026-12-29 | TF-00189 | in review | (this PR) | Version 0.1.7 for a draft release the user asked for. Publishing waits for the user's explicit OK.
