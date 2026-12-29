@@ -1350,7 +1350,7 @@
    "Hands cut a tomato on a board.",
    [
     "All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side",
-    "The free hand only steadies the food with curled fingertips and never holds a second blade; the knife moves in one continuous stroke and the food separates only along that cut"
+    "Whatever is cut separates only along that cut, in one continuous stroke; a free hand only steadies it with curled fingertips and never holds a second blade"
    ]
   ],
   [
@@ -1361,7 +1361,7 @@
    "It slices the bread. A knife and a pour at the same time.",
    [
     "There is exactly one knife in the scene; it stays in the same hand (or in the same place) for the whole clip and no second knife appears",
-    "The free hand only steadies the food with curled fingertips and never holds a second blade; the knife moves in one continuous stroke and the food separates only along that cut",
+    "Whatever is cut separates only along that cut, in one continuous stroke; a free hand only steadies it with curled fingertips and never holds a second blade",
     "Liquid leaves only through an open spout or rim in one thin continuous stream, lands inside the target and the level rises gradually without overflowing"
    ]
   ],
@@ -1370,8 +1370,8 @@
    [
     "All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side",
     "There is exactly one knife in the scene; it stays in the same hand (or in the same place) for the whole clip and no second knife appears",
-    "The free hand only steadies the food with curled fingertips and never holds a second blade; the knife moves in one continuous stroke and the food separates only along that cut",
-    "The food separates only along existing cuts; the pieces keep their combined size and no extra pieces appear"
+    "Whatever is cut separates only along that cut, in one continuous stroke; a free hand only steadies it with curled fingertips and never holds a second blade",
+    "Whatever comes apart separates only along existing cuts or joints; the pieces keep their combined size and no extra pieces appear"
    ]
   ],
   [
@@ -1379,7 +1379,7 @@
    [
     "All hands belong to ONE single person seen from the same side for the whole clip; no second person, no extra pair of hands, no hand entering from the opposite side",
     "There is exactly one knife in the scene; it stays in the same hand (or in the same place) for the whole clip and no second knife appears",
-    "The free hand only steadies the food with curled fingertips and never holds a second blade; the knife moves in one continuous stroke and the food separates only along that cut"
+    "Whatever is cut separates only along that cut, in one continuous stroke; a free hand only steadies it with curled fingertips and never holds a second blade"
    ]
   ],
   [

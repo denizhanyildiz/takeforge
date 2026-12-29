@@ -46,9 +46,8 @@ RISK_GUARDS = [
         "id": "cutting",
         "hands": False,
         "trigger": r"\b(slic\w*|cut\w*|chop\w*|dic(?:e|es|ing)|scor(?:e|es|ing)|carv\w*)\b",
-        "guard": "The free hand only steadies the food with curled fingertips and never holds a "
-        "second blade; the knife moves in one continuous stroke and the food separates "
-        "only along that cut",
+        "guard": "Whatever is cut separates only along that cut, in one continuous stroke; a free "
+        "hand only steadies it with curled fingertips and never holds a second blade",
         "seen": "2026-12-11 knife hook",
     },
     {
@@ -128,8 +127,8 @@ RISK_GUARDS = [
         "id": "splitting",
         "hands": False,
         "trigger": r"\b(pull\w* (?:it )?apart|split\w*|tear\w*|halves)\b",
-        "guard": "The food separates only along existing cuts; the pieces keep their combined "
-        "size and no extra pieces appear",
+        "guard": "Whatever comes apart separates only along existing cuts or joints; the pieces "
+        "keep their combined size and no extra pieces appear",
         "seen": "preventive",
     },
 ]

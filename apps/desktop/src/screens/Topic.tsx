@@ -153,7 +153,7 @@ export function Topic({ onCreated, onCancel }: Props) {
     <section className="mx-auto max-w-2xl">
       <ScreenHeader
         title="New video"
-        subtitle="What should the video teach? One how-to topic, in English or Turkish."
+        subtitle="What should the video teach? Write one how-to topic."
         back={{ label: "Library", onClick: onCancel }}
       />
       <Card>
