@@ -11,6 +11,7 @@ Every component must allow commercial use. Add a row in the same PR that introdu
 | tauri-apps/tauri-action (GitHub Action) | building and uploading release installers | MIT / Apache-2.0 | CI only, not shipped |
 | React 19, React DOM, Vite | UI | MIT | compiled in |
 | Tailwind CSS v4, tw-animate-css, shadcn (CSS), cn, tailwind-variants | UI styling | MIT | compiled in |
+| Vitest, happy-dom, @testing-library/react | tests of the screens | MIT | development only, not shipped |
 | PanelUI web components (copied source in `src/components/panelui/`) and its agent skill (`.claude/skills/panelui-web/`) | UI components | MIT (© 2026 Khalid Abdi) | compiled in / repo docs |
 | Base UI (`@base-ui/react`) | component primitives under PanelUI | MIT | compiled in |
 | lucide-react | icons | ISC | compiled in |

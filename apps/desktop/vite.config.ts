@@ -1,5 +1,5 @@
 import path from "node:path";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
@@ -15,4 +15,5 @@ export default defineConfig({
     // Source maps only in dev builds: they double the bundle size.
     sourcemap: false,
   },
+  test: { environment: "happy-dom", include: ["tests/**/*.test.tsx"], setupFiles: ["tests/setup.ts"], testTimeout: 20_000 },
 });
