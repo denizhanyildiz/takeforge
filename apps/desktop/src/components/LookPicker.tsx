@@ -1,6 +1,6 @@
 /**
- * Picks the visual style of a video (TF-00182): one card per style of the pack, each with the same
- * kitchen moment drawn in that style. The pictures are bundled (`assets/looks/<id>.webp`); a style
+ * Picks the visual style of a video (TF-00182): one card per style of the pack, each with an
+ * example picture. The pictures are bundled (`assets/looks/<id>.webp`); a style
  * without one says so.
  */
 import { CheckIcon } from "lucide-react";
@@ -49,6 +49,10 @@ export function LookPicker({ looks, value, disabled, onPick }: Props) {
           );
         })}
       </fieldset>
+      {/* Required by the licence of the two frames (THIRD_PARTY.md). */}
+      <p className="mt-2 text-xs text-muted-foreground">
+        3D pictures: Big Buck Bunny (CC BY 3.0) and Spring (CC BY 4.0), © Blender Foundation, cropped.
+      </p>
     </div>
   );
 }
