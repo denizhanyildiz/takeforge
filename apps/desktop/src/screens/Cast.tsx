@@ -105,7 +105,9 @@ export function Cast({ job, title, onBack, onApproved }: Props) {
     const text = answers[entity] ?? "";
     if (!text.trim()) return text;
     for (const look of [looks[entity], given[entity]]) {
-      if (look && (text === look.english || text === look.own)) return look.english;
+      if (!look || (text !== look.english && text !== look.own)) continue;
+      setLooks((now) => ({ ...now, [entity]: look }));
+      return look.english;
     }
     setTranslating(entity);
     try {

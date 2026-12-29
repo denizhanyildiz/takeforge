@@ -196,13 +196,17 @@ pub(crate) fn app_language(app: &AppHandle) -> &'static str {
     }
 }
 
-/// Words that English sentences are full of. Not one of them is a word of the app's other languages
-/// as people type them without accents: "at", "an", "not", "can", "be", "is" and "it" are Turkish or
-/// French words too.
-const COMMON: [&str; 24] = [
-    "the", "of", "with", "and", "to", "are", "for", "how", "what", "this", "that", "my", "you",
-    "your", "please", "make", "from", "by", "should", "want", "we", "have", "why", "when",
+/// Words that English sentences are full of and that no other language of the app has, also when it
+/// is typed without accents: "at", "an", "not", "can", "be", "is" and "it" are Turkish or French
+/// words too.
+const COMMON: [&str; 20] = [
+    "with", "and", "are", "for", "how", "what", "this", "that", "you", "your", "please", "make",
+    "from", "should", "want", "we", "have", "why", "when", "into",
 ];
+
+/// Common too, but Russian, French or Turkish words as well ("my", "by", "to", "the", "of"): they
+/// count only beside one of [`COMMON`].
+const SHARED: [&str; 5] = ["the", "of", "to", "my", "by"];
 
 /// Small words of the other languages, typed without accents: one of them is enough to ask.
 const FOREIGN: [&str; 57] = [
@@ -225,7 +229,8 @@ pub(crate) fn looks_english(text: &str) -> bool {
         .map(str::to_lowercase)
         .collect();
     let has = |list: &[&str]| words.iter().filter(|w| list.contains(&w.as_str())).count();
-    words.is_empty() || (has(&FOREIGN) == 0 && has(&COMMON) * 8 >= words.len())
+    let sure = has(&COMMON);
+    words.is_empty() || (sure > 0 && has(&FOREIGN) == 0 && (sure + has(&SHARED)) * 8 >= words.len())
 }
 
 /// What a call to the small model counts for in the ledger.
@@ -410,7 +415,7 @@ mod tests {
     fn english_is_told_from_the_other_languages_also_without_their_letters() {
         for text in [
             "How to peel garlic",
-            "Build the video.",
+            "Build the video for me.",
             "Propose a look for every cast entry of this video and ask me to approve them.",
             "42",
         ] {
@@ -434,6 +439,11 @@ mod tests {
             "be adam",
             "an de plus pour la video",
             "fais un the vert",
+            "fais the vert",
+            "of kisalt sunu",
+            "my hotim dobavit zvuk",
+            "ya hotel by video koroche",
+            "my by hoteli to zhe",
         ] {
             assert!(!looks_english(text), "{text}");
         }

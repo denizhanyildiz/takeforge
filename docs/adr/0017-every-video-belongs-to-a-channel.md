@@ -30,6 +30,7 @@ a different video on a channel that explains science than on one that teaches co
 - A changed channel changes the prompts, so cached answers are not reused.
 - Purpose, audience and style are translated once and kept in `channels.json` (ADR-0016).
 - A channel with videos cannot be deleted; its videos go first.
-- `channels.prev.json` holds the channels before the last change and is used when `channels.json` is
-  damaged (TF-00211). Without it the library still lists every video, with a button that puts the
-  damaged file aside to describe the channels again.
+- `channels.prev.json` holds the channels before the last change. When `channels.json` is damaged the
+  library says so, still lists every video, and offers Repair: it brings that copy back, or lets the
+  user describe the channels again, and keeps the damaged file. Never without asking, because the
+  last change is lost (TF-00211, TF-00212).

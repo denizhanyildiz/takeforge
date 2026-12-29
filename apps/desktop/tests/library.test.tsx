@@ -56,16 +56,16 @@ test("channels that cannot be read never hide the videos", async () => {
       if (damaged) throw "Your channels cannot be read, their file is damaged: x";
       return [];
     },
-    channels_reset: () => {
+    channels_repair: () => {
       damaged = false;
     },
   });
   render(<App />);
-  const again = await screen.findByRole("button", { name: "Describe the channels again" });
+  const again = await screen.findByRole("button", { name: "Repair the channels" });
   expect(cards()).toHaveLength(1);
   fireEvent.click(again);
-  await waitFor(() => expect(screen.queryByRole("button", { name: "Describe the channels again" })).toBeNull());
-  expect(called(calls, "channels_reset")).toHaveLength(1);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Repair the channels" })).toBeNull());
+  expect(called(calls, "channels_repair")).toHaveLength(1);
 });
 
 test("without videos the library says how to start", async () => {

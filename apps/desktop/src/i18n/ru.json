@@ -1229,9 +1229,10 @@
  "Search settings": "Поиск в настройках",
  "The last write did not finish. Continue writing uses the steps already done, unless the topic or a model has changed.": "Последнее написание не завершено. При продолжении используются готовые шаги, если тема или модель не изменились.",
  "Your channels cannot be read, their file is damaged: {}": "Не удаётся прочитать каналы, их файл повреждён: {}",
- "Describe the channels again": "Описать каналы заново",
  "Your channels are not damaged. Press Refresh.": "Каналы не повреждены. Нажмите «Обновить».",
- "Could not put the damaged file aside: {}": "Не удалось отложить повреждённый файл: {}",
  "There are too many damaged copies in this folder.": "В этой папке слишком много повреждённых копий.",
- "The look was saved, but not the language: {}": "Стиль сохранён, а язык нет: {}"
+ "The look was saved, but not the language: {}": "Стиль сохранён, а язык нет: {}",
+ "Repair the channels": "Восстановить каналы",
+ "Could not repair the channels: {}": "Не удалось восстановить каналы: {}",
+ "Repair brings back your channels as they were before the last change. Without such a copy you describe them again. Your videos stay as they are.": "Восстановление вернёт каналы к состоянию до последнего изменения. Без такой копии вы опишете их заново. Ваши видео останутся без изменений."
 }

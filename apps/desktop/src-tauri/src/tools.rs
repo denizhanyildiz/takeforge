@@ -15,8 +15,7 @@ use std::sync::Mutex;
 
 use crate::permission::{Decision, PermissionPolicy};
 use serde_json::{json, Map, Value};
-use takeforge_core::{HeavyJobKind, HeavyJobLock};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
@@ -275,6 +274,8 @@ impl Permissions {
         if let Ok(mut waiting) = self.waiting.lock() {
             waiting.retain(|(id, _), _| id != conversation);
         }
+        // A turn that was stopped never comes to the end of its tool.
+        self.set_long(conversation, None);
     }
 }
 
@@ -674,21 +675,6 @@ async fn run(
     let lock = app.state();
     let handle = app.clone();
     let job = || job.clone().ok_or_else(|| "`video` is missing.".to_string());
-    // The commands of the long steps refuse a second one themselves; these are quick, but would
-    // change a script under a step that is reading or writing it.
-    let _alone = match name {
-        "save_scenario" | "approve_cast" | "set_style" => {
-            let lock: State<'_, HeavyJobLock> = app.state();
-            if app.state::<crate::write::WriteRuns>().is_busy() {
-                return Err(commands::BUSY.into());
-            }
-            Some(
-                lock.try_acquire(HeavyJobKind::MediaAssembly)
-                    .ok_or(commands::BUSY)?,
-            )
-        }
-        _ => None,
-    };
     match name {
         "list_videos" => {
             let list = commands::list_jobs(state).await?;
@@ -712,6 +698,7 @@ async fn run(
                 Value::String(s) => s.clone(),
                 other => other.to_string(),
             };
+            let _alone = commands::alone(&app)?;
             commands::save_scenario(handle, state, job()?, scenario).await
         }
         "read_scenario" => commands::saved_scenario(state, job()?).await,
@@ -729,6 +716,7 @@ async fn run(
             if look.is_none() && language.is_none() {
                 return Err("Give `look`, `language` or both.".into());
             }
+            let _alone = commands::alone(&app)?;
             if let Some(look) = look {
                 crate::looks::set_look(app.state(), job()?, look.into()).await?;
             }
@@ -904,7 +892,13 @@ mod tests {
         permissions.answer("c", request, Reply::Text("two".into()));
         assert_eq!(answer.try_recv(), Ok(Reply::Text("two".into())));
         let (_, mut left) = permissions.wait("c");
+        permissions.set_long("c", Some("build_video"));
         permissions.end_turn("c");
+        assert_eq!(
+            permissions.long_step("c"),
+            None,
+            "a later Stop reaches nothing"
+        );
         assert_eq!(left.try_recv(), Err(oneshot::error::TryRecvError::Closed));
     }
 

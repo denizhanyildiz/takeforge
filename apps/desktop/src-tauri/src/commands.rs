@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::{json, Value};
 use takeforge_core::{HeavyJobKind, HeavyJobLock};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::jobs::{self, JobSummary};
 use crate::settings::{python_in, PipelineSettings};
@@ -320,7 +320,20 @@ pub async fn save_told_cast(
             }
         }
     }
-    save_cast(app, state, job, answers).await
+    // Only now: translating takes a while, and must not hold up the user's own work.
+    let _alone = alone(&app)?;
+    save_cast(app.clone(), state, job, answers).await
+}
+
+/// For the conversation's quick changes of a script: refused while a step reads or writes one, and
+/// no step starts while the guard is held. The commands of the long steps do this themselves.
+pub(crate) fn alone(app: &AppHandle) -> Result<takeforge_core::HeavyJobGuard, String> {
+    if app.state::<crate::write::WriteRuns>().is_busy() {
+        return Err(BUSY.into());
+    }
+    app.state::<HeavyJobLock>()
+        .try_acquire(HeavyJobKind::MediaAssembly)
+        .ok_or_else(|| BUSY.to_owned())
 }
 
 /// Refusal while another long job holds the heavy-job permit.

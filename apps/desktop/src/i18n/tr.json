@@ -1229,9 +1229,10 @@
  "Search settings": "Ayarlarda ara",
  "The last write did not finish. Continue writing uses the steps already done, unless the topic or a model has changed.": "Son yazma işi tamamlanmadı. Yazmaya devam edersen, konu veya model değişmediyse biten adımlar kullanılır.",
  "Your channels cannot be read, their file is damaged: {}": "Kanalların okunamıyor, dosyaları bozulmuş: {}",
- "Describe the channels again": "Kanalları yeniden tanımla",
  "Your channels are not damaged. Press Refresh.": "Kanalların bozuk değil. Yenile'ye bas.",
- "Could not put the damaged file aside: {}": "Bozuk dosya kenara alınamadı: {}",
  "There are too many damaged copies in this folder.": "Bu klasörde çok fazla bozuk kopya var.",
- "The look was saved, but not the language: {}": "Tarz kaydedildi ama dil kaydedilemedi: {}"
+ "The look was saved, but not the language: {}": "Tarz kaydedildi ama dil kaydedilemedi: {}",
+ "Repair the channels": "Kanalları onar",
+ "Could not repair the channels: {}": "Kanallar onarılamadı: {}",
+ "Repair brings back your channels as they were before the last change. Without such a copy you describe them again. Your videos stay as they are.": "Onarım, kanallarını son değişiklikten önceki hâline getirir. Böyle bir kopya yoksa onları yeniden tanımlarsın. Videoların olduğu gibi kalır."
 }

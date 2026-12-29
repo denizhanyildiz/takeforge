@@ -1229,9 +1229,10 @@
  "Search settings": "Rechercher dans les réglages",
  "The last write did not finish. Continue writing uses the steps already done, unless the topic or a model has changed.": "La dernière rédaction n'est pas terminée. Si tu continues, les étapes déjà faites sont utilisées, sauf si le sujet ou un modèle a changé.",
  "Your channels cannot be read, their file is damaged: {}": "Tes chaînes ne peuvent pas être lues, leur fichier est abîmé : {}",
- "Describe the channels again": "Décrire les chaînes à nouveau",
  "Your channels are not damaged. Press Refresh.": "Tes chaînes ne sont pas abîmées. Appuie sur Actualiser.",
- "Could not put the damaged file aside: {}": "Impossible de mettre le fichier abîmé de côté : {}",
  "There are too many damaged copies in this folder.": "Il y a trop de copies abîmées dans ce dossier.",
- "The look was saved, but not the language: {}": "Le style est enregistré, mais pas la langue : {}"
+ "The look was saved, but not the language: {}": "Le style est enregistré, mais pas la langue : {}",
+ "Repair the channels": "Réparer les chaînes",
+ "Could not repair the channels: {}": "Impossible de réparer les chaînes : {}",
+ "Repair brings back your channels as they were before the last change. Without such a copy you describe them again. Your videos stay as they are.": "La réparation remet tes chaînes comme avant le dernier changement. Sans cette copie, tu les décris à nouveau. Tes vidéos restent telles quelles."
 }

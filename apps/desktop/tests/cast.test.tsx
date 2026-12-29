@@ -93,6 +93,10 @@ test("a look put back as it was keeps its own English", async () => {
   fireEvent.click(screen.getAllByRole("button", { name: "Translate" })[0]!);
   await waitFor(() => expect(egg.value).toBe("EN beyaz"));
   fireEvent.change(egg, { target: { value: text } });
+  fireEvent.click(screen.getAllByRole("button", { name: "Translate" })[0]!);
+  await waitFor(() => expect(egg.value).toBe("a brown egg"));
+  fireEvent.click(screen.getByRole("button", { name: "Show mine" }));
+  await waitFor(() => expect(egg.value).toBe(text));
   fireEvent.change(await box("kadın"), { target: { value: "uzun" } });
   fireEvent.click(screen.getByRole("button", { name: "Approve cast" }));
   await waitFor(() => expect(onApproved).toHaveBeenCalled());
