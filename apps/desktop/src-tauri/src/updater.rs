@@ -81,9 +81,14 @@ pub async fn update_install(
     lock: State<'_, HeavyJobLock>,
     runs: State<'_, WriteRuns>,
 ) -> Result<(), String> {
-    let not_writing = || match runs.is_busy() {
-        true => Err("A scenario is being written. Install the update when it is finished."),
-        false => Ok(()),
+    let not_writing = || {
+        if runs.is_busy() {
+            Err("A scenario is being written. Install the update when it is finished.")
+        } else if crate::claude_scene::is_busy() {
+            Err("A scene is being drawn. Install the update when it is finished.")
+        } else {
+            Ok(())
+        }
     };
     not_writing()?;
     // Restarting would kill the video being made; held to the restart so none starts meanwhile.

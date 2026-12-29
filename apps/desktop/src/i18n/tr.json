@@ -681,7 +681,6 @@
  "Takeforge builds the clip cards and target scene lengths after the narration is recorded.": "Takeforge, seslendirme kaydedildikten sonra klip kartlarını ve hedef sahne sürelerini oluşturur.",
  "Takeforge can set up its own environment for voice, subtitles and video (about 1 GB, a few minutes). Your engine folder keeps its settings, music and videos.": "Takeforge ses, altyazı ve video için kendi ortamını kurabilir (yaklaşık 1 GB, birkaç dakika). Motor klasörün ayarlarını, müziklerini ve videolarını saklar.",
  "Takeforge cannot write in this video's folder ({}). Check the folder is not read-only and the disk is not full, then try again.": "Takeforge bu videonun klasörüne ({}) yazamıyor. Klasörün salt okunur olmadığını ve diskin dolu olmadığını kontrol edip tekrar dene.",
- "Takeforge draws its window again. An answer or a scenario being written and changes you did not save are lost. Your videos stay as they are.": "Takeforge penceresini yeniden çizer. O sırada yazılan bir yanıt veya senaryo ve kaydetmediğin değişiklikler kaybolur. Videoların olduğu gibi kalır.",
  "Takeforge fits every clip to its scene, joins them, adds subtitles, the narration and music, and makes the thumbnails and the upload text, on this Mac. It usually takes a few minutes.": "Takeforge bu Mac'te her klibi sahnesine uydurur, birleştirir, altyazıları, seslendirmeyi ve müziği ekler; küçük resimleri ve yükleme metnini oluşturur. Genellikle birkaç dakika sürer.",
  "Takeforge in your Documents folder": "Belgeler klasöründeki Takeforge",
  "Takeforge is not allowed to open your videos folder. Check the folder's permissions, then press Refresh.": "Takeforge'un videolar klasörünü açma izni yok. Klasör izinlerini kontrol et ve Yenile'ye bas.",
@@ -1082,5 +1081,17 @@
  "The painted frames did not arrive. Try again.": "Çizilen kareler gelmedi. Tekrar dene.",
  "The reply was not a drawing that can be shown. Try again.": "Gelen cevap gösterilebilecek bir çizim değil. Tekrar dene.",
  "What should change?": "Ne değişsin?",
- "{} is drawing the scene. This takes about a minute.": "{} sahneyi çiziyor. Bu yaklaşık bir dakika sürer."
+ "{} is drawing the scene. This takes about a minute.": "{} sahneyi çiziyor. Bu yaklaşık bir dakika sürer.",
+ "Draw the {} missing scenes": "Eksik {} sahneyi çiz",
+ "Drawing the scenes: {} of {}. You can leave this screen; keep Takeforge open.": "Sahneler çiziliyor: {} / {}. Bu ekrandan çıkabilirsin; Takeforge açık kalsın.",
+ "Keep all {} previews": "{} önizlemenin hepsini koru",
+ "Look at the previews on the scenes, then keep them all or one by one.": "Sahnelerdeki önizlemelere bak, sonra hepsini birden ya da tek tek koru.",
+ "Stopping after this scene ({} of {}).": "Bu sahneden sonra duracak ({} / {}).",
+ "The scenes of another video are being drawn. Wait for them to finish.": "Başka bir videonun sahneleri çiziliyor. Bitmesini bekle.",
+ "Uses about {} messages of your {} plan and takes a minute or two for each scene. You see every scene before you keep it.": "Yaklaşık {} mesaj kullanır ({} planından) ve her sahne bir iki dakika sürer. Her sahneyi korumadan önce görürsün.",
+ "Waiting for its turn.": "Sırasını bekliyor.",
+ "A scene is being drawn. Install the update when it is finished.": "Bir sahne çiziliyor. Bitince güncellemeyi kur.",
+ "The script or the narration changed while the scenes were drawn. Start again for the new one.": "Sahneler çizilirken senaryo ya da seslendirme değişti. Yenisi için tekrar başlat.",
+ "The preview of scene {} holds several shots: press Keep it on that scene and pick the shot.": "{}. sahnenin önizlemesinde birden fazla çekim var: o sahnede Koru düğmesine bas ve çekimi seç.",
+ "Takeforge draws its window again. An answer or a scenario being written, scenes being drawn, previews you did not keep and changes you did not save are lost. Your videos stay as they are.": "Takeforge penceresini yeniden çizer. O sırada yazılan bir yanıt veya senaryo, çizilen sahneler, korumadığın önizlemeler ve kaydetmediğin değişiklikler kaybolur. Videoların olduğu gibi kalır."
 }

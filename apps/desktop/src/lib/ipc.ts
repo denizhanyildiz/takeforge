@@ -578,6 +578,8 @@ export const claudeSceneClip = (job: string, scene: number, fps: number, frames:
   invoke<{ path: string }>("claude_scene_clip", frames, {
     headers: { job: encodeURIComponent(job), scene: String(scene), fps: String(fps) },
   });
+/** Scenes are being drawn or painted (or no more): quitting asks first, an update waits. */
+export const claudeSceneWorking = (on: boolean) => invoke<void>("claude_scene_working", { on });
 /** The video models Takeforge can open (Gemini, Flow, Sora, Runway, Luma, Kling). */
 export const videoServices = () => invoke<{ id: string; label: string }[]>("video_services");
 export interface Browser {

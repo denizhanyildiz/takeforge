@@ -8,7 +8,7 @@
 //! it, through the normal import).
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -21,6 +21,21 @@ use crate::{commands, jobs, models, write, AppState};
 const TEXT_MAX: usize = 1500;
 /// The longest earlier drawing sent back; a longer one is left out.
 const DRAWING_MAX: usize = 60_000;
+
+/// The window draws or paints scenes now (`src/lib/sceneMaker.ts` says so).
+static WORKING: AtomicBool = AtomicBool::new(false);
+
+/// Whether scenes are being drawn: quitting asks first and an update waits.
+pub fn is_busy() -> bool {
+    WORKING.load(Ordering::SeqCst)
+}
+
+/// The window began (or ended) drawing scenes. It knows best: it paints between the CLI's answer
+/// and the encoding, and goes from scene to scene.
+#[tauri::command]
+pub fn claude_scene_working(on: bool) {
+    WORKING.store(on, Ordering::SeqCst);
+}
 
 /// What the screen asks for.
 #[derive(Deserialize)]

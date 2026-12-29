@@ -681,7 +681,6 @@
  "Takeforge builds the clip cards and target scene lengths after the narration is recorded.": "Takeforge crée les cartes de clip et les durées cibles des scènes une fois la narration enregistrée.",
  "Takeforge can set up its own environment for voice, subtitles and video (about 1 GB, a few minutes). Your engine folder keeps its settings, music and videos.": "Takeforge peut configurer son propre environnement pour la voix, les sous-titres et la vidéo (environ 1 Go, quelques minutes). Ton dossier moteur garde ses réglages, sa musique et ses vidéos.",
  "Takeforge cannot write in this video's folder ({}). Check the folder is not read-only and the disk is not full, then try again.": "Takeforge ne peut pas écrire dans le dossier de cette vidéo ({}). Vérifie que le dossier n'est pas en lecture seule et que le disque n'est pas plein, puis réessaie.",
- "Takeforge draws its window again. An answer or a scenario being written and changes you did not save are lost. Your videos stay as they are.": "Takeforge redessine sa fenêtre. Une réponse ou un scénario en cours d'écriture et les changements non enregistrés sont perdus. Tes vidéos ne changent pas.",
  "Takeforge fits every clip to its scene, joins them, adds subtitles, the narration and music, and makes the thumbnails and the upload text, on this Mac. It usually takes a few minutes.": "Takeforge ajuste chaque clip à sa scène, les assemble, ajoute les sous-titres, la narration et la musique, puis crée les miniatures et le texte de mise en ligne, sur ce Mac. Ça prend en général quelques minutes.",
  "Takeforge in your Documents folder": "Takeforge dans ton dossier Documents",
  "Takeforge is not allowed to open your videos folder. Check the folder's permissions, then press Refresh.": "Takeforge n'a pas le droit d'ouvrir ton dossier de vidéos. Vérifie les autorisations du dossier, puis appuie sur Actualiser.",
@@ -1082,5 +1081,17 @@
  "The painted frames did not arrive. Try again.": "Les images ne sont pas arrivées. Réessaie.",
  "The reply was not a drawing that can be shown. Try again.": "La réponse n'était pas un dessin affichable. Réessaie.",
  "What should change?": "Que faut-il changer ?",
- "{} is drawing the scene. This takes about a minute.": "{} dessine la scène. Cela prend environ une minute."
+ "{} is drawing the scene. This takes about a minute.": "{} dessine la scène. Cela prend environ une minute.",
+ "Draw the {} missing scenes": "Dessiner les {} scènes manquantes",
+ "Drawing the scenes: {} of {}. You can leave this screen; keep Takeforge open.": "Dessin des scènes : {} sur {}. Tu peux quitter cet écran ; laisse Takeforge ouvert.",
+ "Keep all {} previews": "Garder les {} aperçus",
+ "Look at the previews on the scenes, then keep them all or one by one.": "Regarde les aperçus dans les scènes, puis garde-les tous ou un par un.",
+ "Stopping after this scene ({} of {}).": "Arrêt après cette scène ({} sur {}).",
+ "The scenes of another video are being drawn. Wait for them to finish.": "Les scènes d'une autre vidéo sont en cours de dessin. Attends qu'elles soient terminées.",
+ "Uses about {} messages of your {} plan and takes a minute or two for each scene. You see every scene before you keep it.": "Utilise environ {} messages de ton forfait {} et prend une à deux minutes par scène. Tu vois chaque scène avant de la garder.",
+ "Waiting for its turn.": "En attente de son tour.",
+ "A scene is being drawn. Install the update when it is finished.": "Une scène est en cours de dessin. Installe la mise à jour quand elle sera terminée.",
+ "The script or the narration changed while the scenes were drawn. Start again for the new one.": "Le script ou la narration a changé pendant le dessin des scènes. Recommence pour la nouvelle version.",
+ "The preview of scene {} holds several shots: press Keep it on that scene and pick the shot.": "L'aperçu de la scène {} contient plusieurs plans : appuie sur Garder dans cette scène et choisis le plan.",
+ "Takeforge draws its window again. An answer or a scenario being written, scenes being drawn, previews you did not keep and changes you did not save are lost. Your videos stay as they are.": "Takeforge redessine sa fenêtre. La réponse ou le script en cours d'écriture, les scènes en cours de dessin, les aperçus que tu n'as pas gardés et les modifications non enregistrées sont perdus. Tes vidéos restent telles quelles."
 }

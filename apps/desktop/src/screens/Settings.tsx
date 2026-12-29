@@ -77,8 +77,8 @@ function AppLanguage() {
         <AlertDialog.Content tone="warning" finalFocus={list}>
           <AlertDialog.Title>Change the language now?</AlertDialog.Title>
           <AlertDialog.Description>
-            Takeforge draws its window again. An answer or a scenario being written and changes you did not save are
-            lost. Your videos stay as they are.
+            Takeforge draws its window again. An answer or a scenario being written, scenes being drawn, previews you
+            did not keep and changes you did not save are lost. Your videos stay as they are.
           </AlertDialog.Description>
           <AlertDialog.Footer>
             <AlertDialog.Cancel />
