@@ -262,7 +262,7 @@ function StudioView({ view, onScreen, onOpen, onBack, onChanged, revision }: Stu
   if (screen === "topic" || !job) {
     stage = 0;
     content = job ? (
-      <ChosenTopic key={job.path} job={job.path} onBack={onBack} onNext={() => onScreen("scenario")} />
+      <ChosenTopic key={`${job.path}:${revision}`} job={job.path} onBack={onBack} onNext={() => onScreen("scenario")} />
     ) : (
       <Topic
         onCreated={(path, topic) => {

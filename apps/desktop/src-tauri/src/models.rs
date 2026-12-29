@@ -536,6 +536,36 @@ pub async fn models_save(
     Ok(view_of(&updated))
 }
 
+/// The narrator voices the screens offer (`src/lib/voices.ts`).
+const VOICES: [&str; 7] = [
+    "af_bella",
+    "af_heart",
+    "bf_emma",
+    "am_michael",
+    "am_fenrir",
+    "am_puck",
+    "bm_george",
+];
+
+/// Save another narrator, chosen in the conversation.
+#[cfg(feature = "personal-cli")]
+pub(crate) fn set_voice(app: &tauri::AppHandle, voice: &str) -> Result<(), String> {
+    if !VOICES.contains(&voice) {
+        return Err(format!(
+            "Choose one of these voices: {}.",
+            VOICES.join(", ")
+        ));
+    }
+    let path = project_path(app)?;
+    let mut project = load_project(&path)?;
+    project.voice = voice.to_owned();
+    project
+        .to_toml()
+        .map_err(|e| e.to_string())
+        .and_then(|text| write_atomic(&path, &text).map_err(|e| e.to_string()))
+        .map_err(|e| format!("Could not save the channel settings: {e}"))
+}
+
 /// Test one route with the cheapest real request: listing the provider's models.
 #[tauri::command]
 pub async fn models_test(

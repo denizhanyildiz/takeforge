@@ -7,6 +7,7 @@ import { useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
   chatAnswer,
+  chatDrawn,
   chatList,
   chatLoad,
   chatPermission,
@@ -17,7 +18,9 @@ import {
   type Ask,
   type CliTool,
   type Conversation,
+  type DrawAsk,
   type Permission,
+  type SceneCli,
 } from "@/lib/ipc";
 
 export interface Choice {
@@ -47,6 +50,8 @@ export interface ChatState {
 const states = new Map<string, ChatState>();
 const listeners = new Set<() => void>();
 let listening = false;
+/** Who draws the scenes the conversation asks for. */
+let drawer: SceneCli = "claude";
 
 const fresh = (): ChatState => ({
   id: crypto.randomUUID(),
@@ -109,6 +114,17 @@ function ensureListening() {
   listen<Ask>("chat-question", ({ payload }) => {
     update(payload.id, () => ({ question: payload }));
   }).catch(failed);
+  listen<DrawAsk>("chat-draw", ({ payload }) => {
+    const { id, request, job, wish } = payload;
+    // The tool that answers draws too; a local model leaves it to Claude.
+    import("@/lib/sceneMaker")
+      .then((m) => m.drawAsked(job, wish, drawer))
+      .then(
+        (file) => chatDrawn(id, request, file, ""),
+        (e) => chatDrawn(id, request, null, e instanceof Error ? e.message : String(e)),
+      )
+      .catch(() => undefined); // the turn ended meanwhile
+  }).catch(failed);
   listen<AgentChange>("agent-changed", ({ payload }) => {
     // A video made from a conversation about no video takes the conversation with it.
     const key = keyOf(payload.id);
@@ -122,6 +138,7 @@ function ensureListening() {
 }
 
 async function deliver(id: string, text: string, choice: Choice) {
+  drawer = choice.tool === "antigravity" ? "agy" : choice.tool === "codex" ? "codex" : "claude";
   update(id, () => ({ pending: text, partial: "", actions: [], failure: null }));
   try {
     // The video may have changed hands since the message was written.
