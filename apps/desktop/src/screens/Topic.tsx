@@ -65,6 +65,7 @@ export function Topic({ channel, channelBar, onCreated, onCancel }: Props) {
     );
   }, [channel.id, channel.language]);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const field = useRef<HTMLInputElement>(null);
   /** Increments per change so a slow, older reply never overwrites a newer one. */
   const seq = useRef(0);
 
@@ -159,6 +160,7 @@ export function Topic({ channel, channelBar, onCreated, onCancel }: Props) {
         <Card.Content>
           <form onSubmit={create} className="flex gap-2">
             <Input
+              ref={field}
               value={topic}
               onChange={(e: ChangeEvent<HTMLInputElement>) => change(e.currentTarget.value)}
               placeholder="e.g. How to poach an egg"
@@ -177,6 +179,14 @@ export function Topic({ channel, channelBar, onCreated, onCancel }: Props) {
           </div>
         </Card.Content>
       </Card>
+      <Ideas
+        key={channel.id}
+        channel={channel}
+        onPick={(idea) => {
+          change(idea);
+          field.current?.focus(); // scrolls it into view: the list can be longer than the window
+        }}
+      />
       {choices && (
         <LanguageCard
           choices={choices}
@@ -203,7 +213,6 @@ export function Topic({ channel, channelBar, onCreated, onCancel }: Props) {
           </Card.Content>
         </Card>
       )}
-      <Ideas key={channel.id} channel={channel} onPick={change} />
     </section>
   );
 }

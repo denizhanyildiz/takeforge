@@ -676,7 +676,9 @@ pub(crate) async fn listed_models(
     match run_to_end(
         command(program, &args, cwd),
         &never,
-        Duration::from_secs(15),
+        // The chat and the Models page wait for this. A list takes about 2 s; `agy` started from a
+        // window sometimes never answers, and the tool works without its list.
+        Duration::from_secs(6),
     )
     .await
     {

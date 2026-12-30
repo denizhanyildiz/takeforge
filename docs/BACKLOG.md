@@ -1,6 +1,6 @@
 # Backlog
 
-**Next free TF number: TF-00213** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
+**Next free TF number: TF-00214** (TF-00015–00023 and TF-00030 are assigned below; TF-00024–00029, TF-00031–00042 used; TF-00043–00044 assigned below for fixes/records)
 (Check before use: `gh pr list --state all --limit 1000 --json headRefName -q '.[].headRefName' | grep -o 'TF-[0-9]*' | sort | tail -1` — take the highest +1 if it is higher than the line above, and update this line in your PR.)
 
 **Resume here (2026-12-30):** M1, M2, M3, M5 (free parts) and M6 are done; M4 was removed (ADR-0013). v0.1.5 (TF-00175–00177: the crash while clips play, and scenarios the accuracy check refused) is published on the user's OK and `main` points at it. v0.1.6 (TF-00178–00185) is published and `main` points at it. v0.1.7 (TF-00186–00189) is published on the user's OK and `main` points at it. v0.1.8 (TF-00190–00191) is published on the user's OK and `main` points at it. v0.1.9 (TF-00192–00193) is published on the user's OK and `main` points at it. v0.1.10 (TF-00194–00212: the user's list of 2026-12-29 and what they added on the 30th) is a **draft**: it is published, and `main` moved, only on the user's OK. The user asked to stop there; TF-00204, TF-00206 and TF-00093 wait for them. Open, needs the user: Google sign-in and a clip download in the Gemini window; live runs of the Codex CLI route (not installed here). TF-00093 (local video models): user undecided; TF-00074 (live API-key checks) is parked. Known limit: narration stops the worker when the media tools' path is too long for espeak (about 160 characters for `espeak-ng-data`; on a Mac a home folder path of about 40 characters or more).
@@ -352,6 +352,7 @@ Open questions for the user are listed with the ADR (TF-00052): which cloud mode
 | TF-00210 | Version 0.1.10 (TF-00194–00212), as a draft. | The user publishes it. |
 | TF-00211 | What the tester found in TF-00200–00209: Turkish taken for English, a damaged list of channels hiding the videos, Stop in the chat reaching other work, and others. | Tests for each; tester passes; merged. |
 | TF-00212 | What the tester found in TF-00211: damaged channels are repaired with a button and never silently, and small ones. | Tests for each; tester passes; merged. |
+| TF-00213 | What a full test of the app in its real window found, from a new channel to a finished video (user's wish, 2026-12-30). | Tests for each; a video made from start to end; tester passes; merged. |
 
 See [ARCHITECTURE.md §10](ARCHITECTURE.md): media port + first-run setup wizard (M3), MCP host for third-party servers (M4), Windows parity + signed installers (M5), extras (M6).
 
