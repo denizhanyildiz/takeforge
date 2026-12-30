@@ -655,7 +655,10 @@ export default function Clips({ job, onChanged, onVoice, onNext }: Props) {
               stage={importing?.stage ?? null}
               onChoose={() => void chooseFile(card)}
               serviceName={serviceName}
-              claude={cli ? { job, scenes: data.cards.length, cli: cli.id, model: cliModel(cli), name: cli.name, onKeep: (path: string) => startImport(card, path) } : null}
+              job={job}
+              scenes={data.cards.length}
+              cli={cli}
+              onKeep={(path) => startImport(card, path)}
               onGemini={() => geminiOpen(browser, job, card.index, service).catch((e) => setError(String(e)))}
               onCancel={() => {
                 stopBatch = true;
@@ -846,8 +849,11 @@ interface CardProps {
   /** The worker's latest stage of that import, if any. */
   stage: string | null;
   onChoose: () => void;
-  /** Set when Claude (animation) is the video model: the scene is made here, then kept. */
-  claude: { job: string; scenes: number; cli: SceneCli; model: string; name: string; onKeep: (path: string) => void } | null;
+  job: string;
+  scenes: number;
+  /** Set when a CLI (animation) is the video model: the scene is made here, then kept. */
+  cli: (typeof CLIS)[number] | null;
+  onKeep: (path: string) => void;
   /** The chosen video model's short name, for the button. */
   serviceName: string;
   /** Opens the video model; in Takeforge's window its next download is imported onto this scene. */
@@ -855,7 +861,10 @@ interface CardProps {
   onCancel: () => void;
 }
 
-function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, claude, serviceName, onGemini, onCancel }: CardProps) {
+function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, job, scenes, cli, onKeep, serviceName, onGemini, onCancel }: CardProps) {
+  // The conversation can draw a scene whatever video model is chosen here: show that one too.
+  const { made, percent, by, error } = useMaker(job, card);
+  const artist = cli ?? (made || percent !== null || error ? CLIS.find((c) => c.name === by) : undefined);
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyBlocked, setCopyBlocked] = useState(false);
@@ -923,9 +932,10 @@ function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, claude,
       <Card.Content className="flex gap-4">
         <div className="min-w-0 flex-1 space-y-3">
           {card.narration && <p translate="no" className="text-sm italic text-muted-foreground">“{card.narration}”</p>}
-          {claude ? (
-            <ClaudeMaker card={card} job={claude.job} scenes={claude.scenes} cli={claude.cli} model={claude.model} name={claude.name} busy={busy} onKeep={claude.onKeep} />
-          ) : (
+          {artist && (
+            <ClaudeMaker card={card} job={job} scenes={scenes} cli={artist.id} model={cliModel(artist)} name={artist.name} busy={busy} onKeep={onKeep} />
+          )}
+          {!cli && (
           <div className="rounded-lg border bg-muted/30 p-3">
             {copyBlocked ? (
               <>

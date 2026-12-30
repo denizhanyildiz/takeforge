@@ -8,6 +8,7 @@ drops the resulting clips as `veo_clips/NN.mp4`, and the bridge assembles them."
 import json
 import re
 
+from .casting import without_absent
 from .config import (
     VEO_ASPECT,
     VEO_CAMERA,
@@ -41,7 +42,7 @@ _NO_HANDS = re.compile(r"\bno hands\b", re.I)
 def hands_line(prompt, hands=None):
     """Fixed presenter-hands description for scenes that show hands (else empty)."""
     p = prompt or ""
-    if not _HAS_HANDS.search(p) or _NO_HANDS.search(p):
+    if not _HAS_HANDS.search(without_absent(p)) or _NO_HANDS.search(p):
         return ""
     desc = (hands or VEO_HANDS or "").strip().rstrip(".")
     return f" The hands are {desc}; exactly these same hands in every scene." if desc else ""
@@ -59,11 +60,12 @@ def cast_line(prompt, bible=None):
     writer can say just "the tomato" and the model still gets the approved description."""
     p = prompt or ""
     low = p.lower()
+    shown = without_absent(p)
     items = []
     for key, desc in (bible or {}).items():
         if key.lower() in ("setting", "hands") or not isinstance(desc, str):
             continue
-        if not re.search(rf"\b{re.escape(key)}(?:e?s)?\b", p, re.I):
+        if not re.search(rf"\b{re.escape(key)}(?:e?s)?\b", shown, re.I):
             continue
         d = desc.strip().rstrip(".")
         core = re.sub(r"^(a|an|the)\s+", "", d, flags=re.I).lower()

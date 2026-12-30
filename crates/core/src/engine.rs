@@ -305,23 +305,35 @@ impl TextEngine {
             max_output_tokens: max_tokens,
             ..ChatRequest::default()
         };
-        let fits = |text: &str| {
-            serde_json::from_str::<Value>(fence_free(text))
-                .is_ok_and(|v| validate_schema(schema, &v).is_ok())
+        let read = |text: &str| -> Result<Value, String> {
+            let value: Value = serde_json::from_str(fence_free(text))
+                .map_err(|e| format!("the reply is not valid JSON ({e})"))?;
+            validate_schema(schema, &value)?;
+            Ok(value)
         };
+        let fits = |text: &str| read(text).is_ok();
         let reply = metered
-            .run_step(provider, step, max_tokens, request, &fits)
+            .run_step(provider, step, max_tokens, request.clone(), &fits)
             .await?;
-        let value: Value =
-            serde_json::from_str(fence_free(&reply.text)).map_err(|e| EngineError::Invalid {
-                step,
-                problems: vec![format!("the reply is not valid JSON ({e})")],
-            })?;
-        validate_schema(schema, &value).map_err(|p| EngineError::Invalid {
+        let problem = match read(&reply.text) {
+            Ok(value) => return Ok(value),
+            Err(problem) => problem,
+        };
+        // One stray quote would throw a whole draft away: ask once more, saying what was wrong.
+        let mut again = request;
+        if let Some(message) = again.messages.last_mut() {
+            message.content.push_str(&format!(
+                "\n\nYour last reply could not be used: {problem}. Reply with the complete JSON \
+                 only, and escape every double quote inside a text."
+            ));
+        }
+        let reply = metered
+            .run_step(provider, step, max_tokens, again, &fits)
+            .await?;
+        read(&reply.text).map_err(|problem| EngineError::Invalid {
             step,
-            problems: vec![p],
-        })?;
-        Ok(value)
+            problems: vec![problem],
+        })
     }
 
     fn lint(&self, scenario: &Value) -> Value {
@@ -864,16 +876,30 @@ mod tests {
         )
         .await;
         r.verifier.push_raw("Sorry, I cannot do that.");
+        r.verifier.push_raw("Sorry, I still cannot do that.");
         let err = r.engine.run(&request("t")).await.unwrap_err();
         assert!(matches!(err, EngineError::Invalid { step: "verify", .. }));
         assert_eq!(
             r.store.run_get("r1").await.unwrap().unwrap().status,
             "failed"
         );
-        // The unusable reply was not cached, so the retry asks again; the draft is kept.
+        // The unusable replies were not cached, so the retry asks again; the draft is kept.
         r.verifier.push(ok());
         assert!(r.engine.run(&request("t")).await.is_ok());
-        assert_eq!((r.drafter.calls(), r.verifier.calls()), (1, 2));
+        assert_eq!((r.drafter.calls(), r.verifier.calls()), (1, 3));
+    }
+
+    #[tokio::test]
+    async fn a_reply_that_cannot_be_read_is_asked_for_once_more() {
+        let r = rig("review_policy = \"never\"", vec![], vec![ok()], vec![]).await;
+        r.drafter
+            .push_raw(r#"{"topic": "How a "smart" jar opens"}"#);
+        r.drafter.push(scenario(true));
+        r.engine.run(&request("t")).await.unwrap();
+        let asked = r.drafter.asked();
+        assert_eq!(asked.len(), 2);
+        assert!(!asked[0].contains("could not be used"));
+        assert!(asked[1].contains("not valid JSON"));
     }
 
     #[tokio::test]

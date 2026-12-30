@@ -14,6 +14,8 @@ product gets better over time without depending on who/what writes the scenario.
 
 import re
 
+from .casting import without_absent
+
 _NO_HANDS = re.compile(r"\bno hands\b", re.I)
 _TOOL = re.compile(
     r"\b(knife|spoon|whisk|spatula|fork|scissors|peeler|ladle|tongs|"
@@ -143,7 +145,7 @@ def scene_guards(prompt):
     no_hands = bool(_NO_HANDS.search(p))
     out = []
     for r in RISK_GUARDS:
-        m = r["_re"].search(p)
+        m = r["_re"].search(without_absent(p) if r["hands"] else p)
         if not m or (r["hands"] and no_hands):
             continue
         text = r["guard"]
@@ -174,7 +176,7 @@ def lint_risks(prompt):
             "out of frame' - otherwise the model invents a second person"
         )
     if (
-        _NO_HANDS.search(p) is None
+        not re.search(r"\bno (?:hands|people|persons?)\b", p, re.I)
         and re.search(r"\b(sits?|stands?|rests?|lies?)\b", p, re.I)
         and not re.search(r"\bhands?\b", p, re.I)
     ):

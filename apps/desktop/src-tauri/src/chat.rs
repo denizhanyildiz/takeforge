@@ -158,6 +158,8 @@ pub struct ChatState {
     running: Mutex<HashMap<String, Arc<Notify>>>,
     setup: Mutex<Option<Arc<Notify>>>,
     permissions: Permissions,
+    /// The scene a conversation is having drawn, so that its Stop reaches the tool that draws.
+    drawing: std::sync::Mutex<HashMap<String, Arc<Notify>>>,
 }
 
 impl ChatState {
@@ -168,6 +170,54 @@ impl ChatState {
             running: Mutex::default(),
             setup: Mutex::default(),
             permissions: Permissions::default(),
+            drawing: std::sync::Mutex::default(),
+        }
+    }
+
+    /// Run a drawing conversation `id` asked for; `None` when that conversation was stopped or its
+    /// answer has ended, which drops the drawing and with it the tool's process.
+    pub(crate) async fn until_stopped<T>(
+        &self,
+        id: &str,
+        drawing: impl std::future::Future<Output = T>,
+    ) -> Option<T> {
+        let stop = Arc::new(Notify::new());
+        if let Ok(mut all) = self.drawing.lock() {
+            all.insert(id.to_owned(), stop.clone());
+        }
+        // Looked up after the entry is in: Stop may have come before the drawing did.
+        let asked = self.running.lock().await.contains_key(id);
+        let done = if asked {
+            tokio::select! {
+                done = drawing => Some(done),
+                () = stop.notified() => None,
+            }
+        } else {
+            None
+        };
+        if let Ok(mut all) = self.drawing.lock() {
+            // A later drawing of this conversation may have its own entry here.
+            if all.get(id).is_some_and(|now| Arc::ptr_eq(now, &stop)) {
+                all.remove(id);
+            }
+        }
+        done
+    }
+
+    /// The answer of conversation `id` is over, and so is what it was still having drawn.
+    async fn ended(&self, id: &str) {
+        self.running.lock().await.remove(id);
+        self.stop_drawing(id);
+    }
+
+    fn stop_drawing(&self, id: &str) {
+        if let Some(stop) = self
+            .drawing
+            .lock()
+            .ok()
+            .and_then(|all| all.get(id).cloned())
+        {
+            stop.notify_one();
         }
     }
 
@@ -641,7 +691,9 @@ pub(crate) async fn listed_models(
     match run_to_end(
         command(program, &args, cwd),
         &never,
-        Duration::from_secs(15),
+        // The chat and the Models page wait for this. A list takes about 2 s; `agy` started from a
+        // window sometimes never answers, and the tool works without its list.
+        Duration::from_secs(6),
     )
     .await
     {
@@ -852,7 +904,7 @@ pub async fn chat_send(
             english
         }
         Err(e) => {
-            chat.running.lock().await.remove(&id);
+            chat.ended(&id).await;
             return Err(e);
         }
     };
@@ -861,7 +913,7 @@ pub async fn chat_send(
     })
     .await;
     chat.permissions.end_turn(&id);
-    chat.running.lock().await.remove(&id);
+    chat.ended(&id).await;
     Ok(result?)
 }
 
@@ -1234,6 +1286,7 @@ pub async fn chat_stop(
         Some(_) => commands::cancel_job(app.state()),
         None => {}
     }
+    chat.stop_drawing(&id);
     if let Some(stop) = chat.running.lock().await.get(&id) {
         stop.notify_one();
     }
@@ -1398,6 +1451,29 @@ printf '%s\n' '{"type":"result","is_error":false}'
         assert_eq!(seen, turn.text);
         assert_eq!(turn.session.as_deref(), Some("s-9"));
         assert_eq!(turn.error, None);
+    }
+
+    #[tokio::test]
+    async fn stop_reaches_the_drawing_of_its_own_conversation_only() {
+        let chat = ChatState::new(PathBuf::new());
+        for id in ["a", "b"] {
+            let mut running = chat.running.lock().await;
+            running.insert(id.into(), Arc::new(Notify::new()));
+        }
+        let stopped = tokio::join!(
+            chat.until_stopped("a", std::future::pending::<()>()),
+            chat.until_stopped("b", async {
+                chat.stop_drawing("a");
+                chat.stop_drawing("none");
+                tokio::task::yield_now().await;
+                "drawn"
+            }),
+        );
+        assert_eq!(stopped, (None, Some("drawn")));
+        // Stop came first: the drawing does not start.
+        chat.ended("a").await;
+        assert_eq!(chat.until_stopped("a", async { "drawn" }).await, None);
+        assert!(chat.drawing.lock().is_ok_and(|all| all.is_empty()));
     }
 
     #[cfg(unix)]

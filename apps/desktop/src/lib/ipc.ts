@@ -636,7 +636,7 @@ export interface SceneWish {
   change: string;
 }
 /** Ask the user's own CLI to draw a scene; returns its reply (see `drawScene.ts`). */
-export const claudeSceneDraw = (wish: SceneWish) => invoke<string>("claude_scene_draw", { wish });
+export const claudeSceneDraw = (wish: SceneWish, chat?: string) => invoke<string>("claude_scene_draw", { wish, chat });
 /** Turn the painted frames (JPEGs one after another) into the scene's preview clip. */
 export const claudeSceneClip = (job: string, scene: number, fps: number, frames: ArrayBuffer) =>
   invoke<{ path: string }>("claude_scene_clip", frames, {

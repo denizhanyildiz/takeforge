@@ -16,6 +16,7 @@ use serde_json::{json, Value};
 use takeforge_providers::{ChatRequest, Message, Role, SystemBlock};
 use tauri::{ipc, AppHandle, State};
 
+use crate::chat::ChatState;
 use crate::{commands, english, jobs, models, usage, write, AppState};
 
 /// The longest text the user can send in one field.
@@ -131,8 +132,26 @@ fn look_of(job: &Path) -> String {
 }
 
 /// Ask the user's CLI to draw the scene; returns its reply for the window to check and paint.
+/// `chat` is the conversation that asked for it, whose Stop ends it.
 #[tauri::command]
 pub async fn claude_scene_draw(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    talks: State<'_, ChatState>,
+    wish: Wish,
+    chat: Option<String>,
+) -> Result<String, String> {
+    let drawing = draw(app, state, wish);
+    match chat {
+        Some(id) => talks
+            .until_stopped(&id, drawing)
+            .await
+            .unwrap_or_else(|| Err("The drawing was stopped.".into())),
+        None => drawing.await,
+    }
+}
+
+async fn draw(
     app: AppHandle,
     state: State<'_, AppState>,
     mut wish: Wish,

@@ -135,8 +135,9 @@ async function fresh(job: string, card: ClipCard): Promise<ClipCard | null> {
 
 /** Draw one scene into its preview. False = another scene would fail too: the CLI gave no answer
  * (signed out, plan used up) or the clip could not be made. A drawing that cannot be shown is only
- * bad luck. What went wrong is kept on the scene. */
-export async function drawScene(job: string, card: ClipCard, scenes: number, artist: Artist): Promise<boolean> {
+ * bad luck. What went wrong is kept on the scene. `chat` is the conversation that asked for it, whose
+ * Stop ends the drawing. */
+export async function drawScene(job: string, card: ClipCard, scenes: number, artist: Artist, chat?: string): Promise<boolean> {
   const { show, kind, change, made } = makerOf(job, card);
   setMaker(job, card, { percent: -1, waiting: false, error: null, by: artist.name });
   broke = null;
@@ -155,7 +156,7 @@ export async function drawScene(job: string, card: ClipCard, scenes: number, art
       model: artist.model,
       previous: made?.drawing,
       change: made ? change : "",
-    });
+    }, chat);
     goOn = true;
     const drawing = readDrawing(reply);
     const frames: Blob[] = [];
@@ -182,6 +183,7 @@ export async function drawAsked(
   job: string,
   wish: { scene: number; show: string; kind: Maker["kind"]; change: string },
   by: SceneCli,
+  chat: string,
 ): Promise<string> {
   const { cards } = await clips(job);
   const card = cards.find((c) => c.index === wish.scene);
@@ -190,7 +192,7 @@ export async function drawAsked(
   if (now.percent !== null || now.waiting) throw new Error("This scene is being drawn already.");
   const cli = CLIS.find((c) => c.id === by) ?? CLIS[0];
   setMaker(job, card, { show: wish.show, kind: wish.kind, change: wish.change });
-  await drawScene(job, card, cards.length, { name: cli.name, cli: cli.id, model: cliModel(cli) });
+  await drawScene(job, card, cards.length, { name: cli.name, cli: cli.id, model: cliModel(cli) }, chat);
   const { made, error } = makerOf(job, card);
   if (error || !made) throw new Error(error ?? "The drawing could not be made.");
   return made.path;

@@ -90,6 +90,8 @@ pub struct Casting {
     setting_attributes: Vec<String>,
     /// (word, category index, pattern), longest word first.
     lexicon: Vec<(String, usize, Regex)>,
+    /// "No people", "no hands or pets": things a prompt keeps out of the picture.
+    absent: Regex,
 }
 
 fn word_re(word: &str) -> Result<Regex, CastingError> {
@@ -133,7 +135,17 @@ impl Casting {
         }
         // Longest first, so 'paper towel' is not also counted as 'towel'. Stable, like Python's sort.
         lexicon.sort_by_key(|(w, _, _)| std::cmp::Reverse(w.chars().count()));
+        let words: Vec<String> = lexicon.iter().map(|(w, _, _)| regex::escape(w)).collect();
+        let thing = format!(
+            r"(?:(?:other|visible|human|extra|additional|more)\s+)*(?:{})(?:e?s)?",
+            words.join("|")
+        );
+        let absent = Regex::new(&format!(
+            r"\b(?:no|without)\s+{thing}(?:(?:,\s+{thing})*,?\s+n?or\s+{thing})*\b"
+        ))
+        .map_err(|_| CastingError::Word("no ...".into()))?;
         Ok(Self {
+            absent,
             default_hands: f.default_hands,
             default_set: f.default_set,
             categories: f.category,
@@ -147,9 +159,11 @@ impl Casting {
         self.categories.iter().find(|c| c.name == name)
     }
 
-    /// `(word, category)` for every castable thing a text mentions, in the order found.
+    /// `(word, category)` for every castable thing a text shows, in the order found. "No people"
+    /// shows none, and asking for their look would put them into the clip.
     pub fn entities_in(&self, text: &str) -> Vec<(String, String)> {
-        let mut t = text.to_lowercase();
+        let text = text.to_lowercase();
+        let mut t = self.absent.replace_all(&text, " ").into_owned();
         let mut found = Vec::new();
         for (w, cat, re) in &self.lexicon {
             if self.ignore.contains(w) || !re.is_match(&t) {
@@ -365,6 +379,28 @@ mod tests {
                 .into();
             assert_eq!(miss, case["uncovered"], "{case}");
         }
+    }
+
+    #[test]
+    fn what_a_prompt_keeps_out_of_the_picture_is_not_cast() {
+        let c = casting();
+        let words = |text: &str| -> Vec<String> {
+            c.entities_in(text).into_iter().map(|(w, _)| w).collect()
+        };
+        assert!(words("A pump runs. No people.").is_empty());
+        assert!(words("No people, no hands. No visible hands or pets.").is_empty());
+        assert_eq!(
+            words("No people, one hand holds a jar with no lid."),
+            ["hand", "jar"]
+        );
+        assert!(words("No people, hands or pets. Without people or hands.").is_empty());
+        assert!(words("No  man, woman, or child. No human hands.").is_empty());
+        // What follows a list that has ended is really there.
+        assert_eq!(words("No lid and hands hold the pot."), ["hand", "pot"]);
+        assert_eq!(words("A person waves. No other people."), ["person"]);
+        let data =
+            json!({"scenes": [{"veo_prompt": "A pump runs. No hands."}], "visual_bible": {}});
+        assert!(c.cast_list(&data, "gloved hands").is_empty());
     }
 
     #[test]

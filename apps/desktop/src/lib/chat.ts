@@ -131,7 +131,7 @@ function ensureListening() {
     const { id, request, job, wish } = payload;
     // The tool that answers draws too; a local model leaves it to Claude.
     import("@/lib/sceneMaker")
-      .then((m) => m.drawAsked(job, wish, drawer))
+      .then((m) => m.drawAsked(job, wish, drawer, id))
       .then(
         (file) => chatDrawn(id, request, file, ""),
         (e) => chatDrawn(id, request, null, e instanceof Error ? e.message : String(e)),

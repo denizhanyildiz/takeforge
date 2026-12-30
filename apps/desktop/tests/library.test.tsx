@@ -49,6 +49,33 @@ test("the library shows every video and finds one by its title", async () => {
   expect(within(cards()[0]!).getByText("Froth milk")).toBeTruthy();
 });
 
+test("a title is found without its accents", async () => {
+  app([job("20261229-1000_a", "Televizyon Nasıl Üretilir?", "done"), job("20261228-1000_b", "Froth milk", "done")]);
+  render(<App />);
+  fireEvent.change(await screen.findByLabelText("Search titles"), { target: { value: "nasil uretilir" } });
+  await waitFor(() => expect(cards()).toHaveLength(1));
+  expect(within(cards()[0]!).getByText("Televizyon Nasıl Üretilir?")).toBeTruthy();
+});
+
+test("the menu of a card shows, moves and deletes its video", async () => {
+  const calls = app([job("20261229-1000_a", "Peel garlic", "done")], {
+    channels: [{ ...channel("c1", "Kitchen"), libraries: [{ id: "l1", name: "Breakfast" }] }],
+    job_library: null,
+    job_delete_info: { bytes: 2e6, topicLogged: true },
+    delete_job: null,
+  });
+  render(<App />);
+  const choose = async (item: string) => {
+    fireEvent.click(await screen.findByLabelText("Options for Peel garlic"));
+    fireEvent.click(await screen.findByText(item));
+  };
+  await choose("Move to Breakfast");
+  await waitFor(() => expect(called(calls, "job_library")).toEqual([{ job: "/v/output/20261229-1000_a", library: "l1" }]));
+  await choose("Delete…");
+  fireEvent.click(await screen.findByRole("button", { name: "Delete video" }));
+  await waitFor(() => expect(called(calls, "delete_job")).toEqual([{ job: "/v/output/20261229-1000_a", forgetTopic: true }]));
+});
+
 test("channels that cannot be read never hide the videos", async () => {
   let damaged = true;
   const calls = app([job("20261229-1000_a", "Peel garlic", "clips")], {

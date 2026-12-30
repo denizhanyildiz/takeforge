@@ -46,6 +46,7 @@ import {
   type LibraryName,
   type PipelineSettings,
 } from "@/lib/ipc";
+import { plain } from "@/i18n";
 import { saveVideoCopy } from "@/lib/saveCopy";
 import { jobDate, STEP_BADGE } from "@/lib/jobs";
 import { Setup } from "@/screens/Setup";
@@ -115,7 +116,7 @@ export function Library({
   }, [loading]);
 
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = plain(query.trim());
     return jobs.filter((j) => {
       const done = j.step === "done";
       const byStep =
@@ -123,7 +124,7 @@ export function Library({
         (filter.includes("done") && done) ||
         (filter.includes("publish") && done && !j.published) ||
         (filter.includes("progress") && !done);
-      return byStep && (q === "" || (j.title || j.id).toLowerCase().includes(q));
+      return byStep && (q === "" || plain(j.title || j.id).includes(q));
     });
   }, [jobs, filter, query]);
 

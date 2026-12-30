@@ -3,7 +3,7 @@
  * They check what a user sees and which command a button calls; the commands have their own tests.
  */
 import { cleanup, configure } from "@testing-library/react";
-import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { clearMocks, mockConvertFileSrc, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach } from "vitest";
 
 // A lazily loaded screen can take a moment on a busy CI machine.
@@ -19,6 +19,7 @@ type Answers = Record<string, unknown | ((args: Record<string, unknown>) => unkn
 /** Answer the app's commands from `answers`; a command without one fails, as an unknown one would. */
 export function core(answers: Answers): Call[] {
   const calls: Call[] = [];
+  mockConvertFileSrc("macos");
   mockIPC(
     (cmd, payload) => {
       const args = (payload ?? {}) as Record<string, unknown>;
