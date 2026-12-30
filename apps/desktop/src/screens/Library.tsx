@@ -12,7 +12,6 @@ import {
   FolderIcon,
   FolderInputIcon,
   MoreVerticalIcon,
-  PencilIcon,
   PlayIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -29,9 +28,9 @@ import { Input } from "@/components/panelui/input";
 import { Spinner } from "@/components/panelui/spinner";
 import { ErrorText } from "@/components/ScreenHeader";
 import { ChannelBar } from "@/components/ChannelBar";
+import { LibraryButtons } from "@/components/LibraryDialog";
 import { Player } from "@/components/Player";
 import {
-  channelSave,
   deleteJob,
   fileUrl,
   IS_MAC,
@@ -105,7 +104,6 @@ export function Library({
   const [playing, setPlaying] = useState<JobSummary | null>(null);
   const [deleting, setDeleting] = useState<JobSummary | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [removing, setRemoving] = useState(false);
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
@@ -128,10 +126,10 @@ export function Library({
     });
   }, [jobs, filter, query]);
 
-  /** The other libraries of the channel, where a video can go. */
+  /** The other libraries of the channel for videos, where one can go. */
   const moveTo: { id: string | null; name: string }[] = [
     ...(library ? [{ id: null, name: "Videos" }] : []),
-    ...(channel?.libraries ?? []).filter((l) => l.id !== library?.id),
+    ...(channel?.libraries ?? []).filter((l) => l.id !== library?.id && !l.kind),
   ];
 
   const open = (job: JobSummary) => (job.video ? setPlaying(job) : onOpenJob(job));
@@ -147,15 +145,14 @@ export function Library({
             </p>
           </div>
           <div className="flex gap-2">
-            {library && (
-              <>
-                <Button size="icon" variant="ghost" aria-label="Rename library" onClick={onRenameLibrary}>
-                  <PencilIcon />
-                </Button>
-                <Button size="icon" variant="ghost" aria-label="Delete library" onClick={() => setRemoving(true)}>
-                  <Trash2Icon />
-                </Button>
-              </>
+            {channel && library && (
+              <LibraryButtons
+                channel={channel}
+                library={library}
+                onRename={onRenameLibrary}
+                onSaved={onChannelSaved}
+                onError={setNotice}
+              />
             )}
             <Button variant="outline" onClick={onRefresh} loading={loading}>
               <RefreshCwIcon />
@@ -259,29 +256,6 @@ export function Library({
         )}
       </section>
       <Player job={playing} onClose={() => setPlaying(null)} />
-      {channel && library && (
-        <AlertDialog open={removing} onOpenChange={setRemoving}>
-          <AlertDialog.Content tone="warning">
-            <AlertDialog.Title>Delete this library?</AlertDialog.Title>
-            <AlertDialog.Description>
-              Only the library “{library.name}” goes. Its videos move to the channel's first library, Videos.
-            </AlertDialog.Description>
-            <AlertDialog.Footer>
-              <AlertDialog.Cancel />
-              <AlertDialog.Action
-                onClick={() =>
-                  channelSave({ ...channel, libraries: channel.libraries.filter((l) => l.id !== library.id) }).then(
-                    onChannelSaved,
-                    (e) => setNotice(String(e)),
-                  )
-                }
-              >
-                Delete library
-              </AlertDialog.Action>
-            </AlertDialog.Footer>
-          </AlertDialog.Content>
-        </AlertDialog>
-      )}
       <DeleteDialog
         job={deleting}
         onClose={() => setDeleting(null)}

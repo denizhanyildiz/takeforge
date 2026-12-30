@@ -10,7 +10,7 @@ export const STEPS = [
   { kind: "ideas", label: "Topic", color: "chart-1" },
   { kind: "writing", label: "Scenario", color: "chart-2" },
   { kind: "checking", label: "Review", color: "chart-3" },
-  { kind: "drawing", label: "Clips", color: "chart-4" },
+  { kind: "drawing", label: "Clips and pictures", color: "chart-4" },
   { kind: "chat", label: "Chat", color: "chart-5" },
   { kind: "translation", label: "Translation", color: "chart-6" },
   { kind: "text_fix", label: "Text fixes", color: "chart-7" },

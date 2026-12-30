@@ -43,12 +43,12 @@ test("each video of the channel shows its tokens per step, and one can be opened
   core({ usage_report: ledger });
   const opened: string[] = [];
   render(<Dashboard jobs={jobs} problem={null} loading={false} channels={channels} channel={channels[0]} onOpenJob={(j) => opened.push(j.id)} />);
-  await screen.findByText("Tokens per video");
+  await screen.findByText("Tokens per item");
   // Video and library, Total, Scenario, Clips.
   expect(row("Peel garlic")).toEqual(["Peel garlicVideos", "4,500", "1,500", "3,000"]);
   expect(row("Froth milk")).toEqual(["Froth milkTips", "700", "700", "–"]);
   expect(screen.queryByRole("button", { name: "Boil an egg" })).toBeNull();
-  expect(screen.getByText("2 of 2 videos used tokens")).toBeTruthy();
+  expect(screen.getByText("2 of 2 items used tokens")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Peel garlic" }));
   expect(opened).toEqual(["a"]);
 });
@@ -56,14 +56,14 @@ test("each video of the channel shows its tokens per step, and one can be opened
 test("the report follows the chosen library and channel", async () => {
   core({ usage_report: ledger });
   render(<Dashboard jobs={jobs} problem={null} loading={false} channels={channels} channel={channels[0]} onOpenJob={() => {}} />);
-  await screen.findByText("Tokens per video");
+  await screen.findByText("Tokens per item");
   await pick("Library", "Tips");
   await waitFor(() => expect(screen.queryByRole("button", { name: "Peel garlic" })).toBeNull());
   expect(row("Froth milk")).toEqual(["Froth milk", "700", "700"]);
   await pick("Channel", "All channels");
   await screen.findByRole("button", { name: "Boil an egg" });
   expect(screen.getByText("Kitchen · Tips", { selector: "td span" })).toBeTruthy();
-  expect(screen.getByText("Another 16 tokens went to videos that are not in the list and to work that led to no video.")).toBeTruthy();
+  expect(screen.getByText("Another 16 tokens went to videos and pictures that are not in the list and to work that led to none.")).toBeTruthy();
 });
 
 test("without any use the report says so", async () => {

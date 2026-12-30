@@ -1,5 +1,5 @@
 /**
- * Dashboard (TF-00204): the tokens the videos of a channel and its libraries used, by step:
+ * Dashboard (TF-00204): the tokens the videos (and pictures, TF-00206) of a channel and its libraries used, by step:
  * totals, a flow from the libraries (or, for a single library, its
  * videos) to the steps, the last 30 days, and a table of every video. The numbers are the core's
  * estimates, so the screen says "approximate". Read again only when the core says they changed.
@@ -45,8 +45,11 @@ function time(ms: number): string {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
+/** A video, picture or GIF. */
+type Item = Pick<JobSummary, "id" | "path" | "title" | "channel" | "library">;
+
 interface Props {
-  jobs: JobSummary[];
+  jobs: Item[];
   /** Why the videos cannot be listed; without the list the tokens belong to nobody. */
   problem: string | null;
   /** The list is still being read. */
@@ -55,14 +58,14 @@ interface Props {
   channels: Channel[];
   /** The open channel: the report starts with it. */
   channel: Channel | undefined;
-  onOpenJob: (job: JobSummary) => void;
+  onOpenJob: (job: Item) => void;
 }
 
-/** A library with its videos. */
+/** A library with what is in it. */
 interface Shelf {
   id: string;
   name: string;
-  jobs: JobSummary[];
+  jobs: Item[];
 }
 
 export function Dashboard({ jobs, problem, loading, channels, channel, onOpenJob }: Props) {
@@ -169,7 +172,7 @@ export function Dashboard({ jobs, problem, loading, channels, channel, onOpenJob
       <section className="mx-auto flex max-w-6xl flex-col">
         <ScreenHeader
           title="Dashboard"
-          subtitle="Where the tokens of your videos went, step by step. The numbers are approximate."
+          subtitle="Where the tokens of your videos and pictures went, step by step. The numbers are approximate."
           action={
             channels.length > 0 && (
               <div className="flex flex-wrap gap-2">
@@ -216,7 +219,7 @@ export function Dashboard({ jobs, problem, loading, channels, channel, onOpenJob
           !error && <Spinner className="mx-auto my-16 size-5 text-muted-foreground" />
         ) : total.tokens === 0 ? (
           <p className="rounded-2xl border border-dashed p-6 text-muted-foreground">
-            No tokens used here yet. They show as soon as an AI works on one of these videos.
+            No tokens used here yet. They show as soon as an AI works on something here.
           </p>
         ) : (
           <div className="flex flex-col gap-5">
@@ -238,12 +241,12 @@ export function Dashboard({ jobs, problem, loading, channels, channel, onOpenJob
                   <Kpi.Icon>
                     <FilmIcon />
                   </Kpi.Icon>
-                  <Kpi.Title>Average per video</Kpi.Title>
+                  <Kpi.Title>Average per item</Kpi.Title>
                 </Kpi.Header>
                 <Kpi.Content>
                   <Kpi.Value>{short(Math.round(total.tokens / videos.length))}</Kpi.Value>
                 </Kpi.Content>
-                <Kpi.Footer>{`${videos.length} of ${report.count} videos used tokens`}</Kpi.Footer>
+                <Kpi.Footer>{`${videos.length} of ${report.count} items used tokens`}</Kpi.Footer>
               </Kpi>
               {top && (
                 <Kpi surface>
@@ -275,7 +278,7 @@ export function Dashboard({ jobs, problem, loading, channels, channel, onOpenJob
 
             <Frame variant="band">
               <Frame.Header>
-                <Frame.Title>{byLibrary ? "From the libraries to the steps" : "From the videos to the steps"}</Frame.Title>
+                <Frame.Title>{byLibrary ? "From the libraries to the steps" : "From the items to the steps"}</Frame.Title>
                 <Frame.Action>All time</Frame.Action>
               </Frame.Header>
               <Frame.Panel className="p-5">
@@ -352,14 +355,14 @@ export function Dashboard({ jobs, problem, loading, channels, channel, onOpenJob
 
             <Frame variant="band">
               <Frame.Header>
-                <Frame.Title>Tokens per video</Frame.Title>
+                <Frame.Title>Tokens per item</Frame.Title>
                 <Frame.Action>Most tokens first</Frame.Action>
               </Frame.Header>
               <Frame.Panel>
                 <Table framed density="compact">
                   <Table.Header>
                     <Table.Row>
-                      <Table.Head>Video</Table.Head>
+                      <Table.Head>Name</Table.Head>
                       <Table.Head align="end">Total</Table.Head>
                       {used.map((s) => (
                         <Table.Head key={s.kind} align="end">
@@ -405,7 +408,7 @@ export function Dashboard({ jobs, problem, loading, channels, channel, onOpenJob
                 </Table>
                 {videos.length > LISTED && (
                   <Button variant="ghost" className="m-2 self-center" onClick={() => setAll(!all)}>
-                    {all ? "Show fewer videos" : `Show all ${videos.length} videos`}
+                    {all ? "Show fewer" : `Show all ${videos.length}`}
                   </Button>
                 )}
               </Frame.Panel>
@@ -420,7 +423,7 @@ export function Dashboard({ jobs, problem, loading, channels, channel, onOpenJob
               tokens.
             </p>
             {!picked && report.elsewhere > 0 && (
-              <p>{`Another ${exact(report.elsewhere)} tokens went to videos that are not in the list and to work that led to no video.`}</p>
+              <p>{`Another ${exact(report.elsewhere)} tokens went to videos and pictures that are not in the list and to work that led to none.`}</p>
             )}
           </div>
         )}

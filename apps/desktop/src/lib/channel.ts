@@ -16,7 +16,7 @@ export const pickChannel = (channels: Channel[], id: string | null) =>
   channels.find((c) => c.id === id) ?? channels[0];
 
 /** The videos of one channel; those from before there were channels are the first one's. */
-export const videosOf = (jobs: JobSummary[], channels: Channel[], channel: Channel | undefined) =>
+export const videosOf = <J extends Pick<JobSummary, "channel">>(jobs: J[], channels: Channel[], channel: Channel | undefined) =>
   channel ? jobs.filter((j) => pickChannel(channels, j.channel)?.id === channel.id) : jobs;
 
 /** Id of the open library of the open channel; null = its first one. */

@@ -65,15 +65,18 @@ const subscribe = (onChange: () => void) => {
   listeners.add(onChange);
   return () => listeners.delete(onChange);
 };
-/** What the Rust side was told last: it asks before quitting while scenes are drawn or painted. */
-let working = false;
+/** Who draws now; the Rust side is told whether anybody does: it asks before quitting then. */
+const drawing = new Set<string>();
+export function setDrawing(who: string, on: boolean) {
+  const before = drawing.size > 0;
+  if (on) drawing.add(who);
+  else drawing.delete(who);
+  const now = drawing.size > 0;
+  if (now !== before) claudeSceneWorking(now).catch(() => {}); // only the question before quitting would be missing
+}
 const tell = () => {
   version++;
-  const now = run !== null || [...makers.values()].some((m) => m.percent !== null);
-  if (now !== working) {
-    working = now;
-    claudeSceneWorking(now).catch(() => {}); // only the question before quitting would be missing
-  }
+  setDrawing("scenes", run !== null || [...makers.values()].some((m) => m.percent !== null));
   listeners.forEach((l) => l());
 };
 

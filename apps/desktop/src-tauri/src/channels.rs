@@ -5,6 +5,7 @@
 //! `channel.json` in a video's folder, which names its channel and its library in it (TF-00205).
 //! **Never:** moves or changes a video: one without a `channel.json` (made before there were
 //! channels) belongs to the first channel. The looks and voices are other settings.
+//! A library holds videos, or only pictures or GIFs (TF-00206, `pictures.rs`), and keeps its kind.
 //! **Invariants:** a `channels.json` that cannot be read is an error, never "no channels yet", and
 //! is only replaced when the user repairs it, with the damaged file kept; a
 //! channel with videos, and the last one, cannot be deleted; what the models read of a channel is
@@ -17,7 +18,7 @@ use serde_json::{json, Value};
 use takeforge_packs::pack::Channel as Brief;
 use tauri::{AppHandle, State};
 
-use crate::{commands, english, jobs, AppState};
+use crate::{commands, english, jobs, pictures, AppState};
 
 const FILE: &str = "channels.json";
 /// The channels before the last change: what a repair brings back.
@@ -27,14 +28,34 @@ const OF_JOB: &str = "channel.json";
 const NAME_MAX: usize = 60;
 const TEXT_MAX: usize = 500;
 
+/// What a library holds.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    #[default]
+    Video,
+    Picture,
+    Gif,
+}
+
+impl Kind {
+    #[allow(clippy::trivially_copy_pass_by_ref)] // the shape serde asks for
+    fn is_video(&self) -> bool {
+        *self == Self::Video
+    }
+}
+
 /// A library of a channel besides its first, which has no entry and holds every video that names no
-/// library, or one that is gone. So taking a library away never loses a video.
+/// library, or one that is gone. So taking a library away never loses a video. One of pictures or
+/// GIFs is only taken away when it is empty.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Library {
     /// Empty for a new one.
     #[serde(default)]
     id: String,
     name: String,
+    #[serde(default, skip_serializing_if = "Kind::is_video")]
+    kind: Kind,
 }
 
 /// One channel, in the user's words.
@@ -163,6 +184,32 @@ pub(crate) fn pick<'a>(channels: &'a [Channel], id: Option<&str>) -> Option<&'a 
         .or(channels.first())
 }
 
+/// What the library with this id in a channel holds; `None` when the channel has no such library.
+pub(crate) fn library_kind(root: &Path, channel: &str, library: &str) -> Option<Kind> {
+    let channels = load(root).ok()?;
+    let channel = channels.iter().find(|c| c.id == channel)?;
+    let library = channel.libraries.iter().find(|l| l.id == library)?;
+    Some(library.kind)
+}
+
+/// Refuse a change that would leave pictures without a library: one that has some must stay, as
+/// what it is.
+fn keeps_pictures(root: &Path, before: &Channel, after: &Channel) -> Result<(), String> {
+    for old in before.libraries.iter().filter(|l| !l.kind.is_video()) {
+        let stays = after
+            .libraries
+            .iter()
+            .any(|l| l.id == old.id && l.kind == old.kind);
+        if !stays && pictures::any(root, &before.id, Some(&old.id)) {
+            return Err(format!(
+                "The library “{}” is not empty. Delete what is in it first.",
+                old.name
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// The engine folder of a video's folder (`<root>/output/<video>`).
 fn root_of(job: &Path) -> Option<&Path> {
     job.parent()?.parent()
@@ -267,6 +314,9 @@ pub async fn channel_save(
         }
     }
     let before = load(&root)?.into_iter().find(|c| c.id == channel.id);
+    if let Some(before) = &before {
+        keeps_pictures(&root, before, &channel)?;
+    }
     channel.english = match before.filter(|b| b.texts() == channel.texts()) {
         Some(same) => same.english,
         // Without a model now the first use translates it (`brief`).
@@ -300,8 +350,17 @@ fn move_to(root: &Path, job: &Path, library: Option<&str>) -> Result<(), String>
     let channels = load(root)?;
     let channel =
         pick(&channels, written_id(job).as_deref()).ok_or("Describe your channel first.")?;
-    if library.is_some_and(|id| channel.libraries.iter().all(|l| l.id != id)) {
-        return Err("This library does not exist any more.".into());
+    let holds = |id: &str| {
+        channel
+            .libraries
+            .iter()
+            .find(|l| l.id == id)
+            .map(|l| l.kind)
+    };
+    match library.map(holds) {
+        None | Some(Some(Kind::Video)) => {}
+        Some(Some(_)) => return Err("This library is not for videos.".into()),
+        Some(None) => return Err("This library does not exist any more.".into()),
     }
     let text = json!({ "id": channel.id, "library": library }).to_string();
     std::fs::write(job.join(OF_JOB), text).map_err(|e| format!("Could not save the choice: {e}"))
@@ -329,6 +388,9 @@ fn delete(root: &Path, id: &str) -> Result<(), String> {
     if videos.iter().any(used) {
         return Err("This channel has videos. Delete them first.".into());
     }
+    if pictures::any(root, id, None) {
+        return Err("This channel has pictures. Delete them first.".into());
+    }
     all.retain(|c| c.id != id);
     save(root, &all)
 }
@@ -336,7 +398,8 @@ fn delete(root: &Path, id: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        brief_of, delete, join, library_of, load, move_to, repair, save, Channel, Library, FILE,
+        brief_of, delete, join, keeps_pictures, library_of, load, move_to, repair, save, Channel,
+        Kind, Library, FILE,
     };
 
     fn channel(id: &str, purpose: &str) -> Channel {
@@ -370,6 +433,7 @@ mod tests {
         science.libraries = vec![Library {
             id: "l1".into(),
             name: "Physics".into(),
+            kind: Kind::Video,
         }];
         science.english = Some(["science".into(), String::new(), String::new()]);
         save(
@@ -420,6 +484,42 @@ mod tests {
         assert!(repair(&root).is_ok());
         assert_eq!(load(&root), Ok(vec![]));
         assert!(old.is_dir());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_library_of_pictures_takes_no_video_and_stays_while_it_has_some() {
+        let root = std::env::temp_dir().join(format!("takeforge-kinds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let video = root.join("output").join("one");
+        std::fs::create_dir_all(&video).expect("dir");
+        std::fs::write(video.join("scenario.json"), "{}").expect("file");
+        let mut before = channel("a", "cooking");
+        before.libraries = serde_json::from_str(
+            r#"[{"id":"v","name":"Old"},{"id":"g","name":"Loops","kind":"gif"}]"#,
+        )
+        .expect("a file from before the kinds, and one with them");
+        assert_eq!(before.libraries[0].kind, Kind::Video);
+        save(&root, &[before.clone(), channel("b", "art")]).expect("save");
+        assert!(move_to(&root, &video, Some("v")).is_ok());
+        assert!(move_to(&root, &video, Some("g")).is_err());
+
+        let mut without = before.clone();
+        without.libraries.pop();
+        assert!(keeps_pictures(&root, &before, &without).is_ok(), "empty");
+        let picture = root.join("pictures").join("p");
+        std::fs::create_dir_all(&picture).expect("dir");
+        let about =
+            r#"{"idea":"x","kind":"gif","shape":"square","seconds":3,"channel":"a","library":"g"}"#;
+        std::fs::write(picture.join("picture.json"), about).expect("file");
+        assert!(keeps_pictures(&root, &before, &before).is_ok());
+        assert!(keeps_pictures(&root, &before, &without).is_err());
+        let mut other = before.clone();
+        other.libraries[1].kind = Kind::Picture;
+        assert!(keeps_pictures(&root, &before, &other).is_err());
+        std::fs::remove_dir_all(&video).expect("remove");
+        assert!(delete(&root, "a").is_err(), "it has a GIF");
+        assert!(delete(&root, "b").is_ok());
         let _ = std::fs::remove_dir_all(&root);
     }
 
