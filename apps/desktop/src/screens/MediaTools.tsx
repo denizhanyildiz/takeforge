@@ -102,7 +102,7 @@ export function MediaTools({
       <Frame.Panel>
         <Frame.Row>
           <Frame.Content className="whitespace-normal">
-            <Frame.Title as="p">{inUse ? "Takeforge's own media tools are in use" : own ? "Installed" : "Not installed"}</Frame.Title>
+            <Frame.Title as="p">{!env && !error ? "Checking…" : inUse ? "Takeforge's own media tools are in use" : own ? "Installed" : "Not installed"}</Frame.Title>
             {env?.supported !== false && <Frame.Description className="in-data-[slot=frame-content]:overflow-visible in-data-[slot=frame-content]:text-clip in-data-[slot=frame-content]:whitespace-normal">
               {inUse
                 ? "Voice, subtitles and video run in Takeforge's own environment, with its own FFmpeg if this computer has none."

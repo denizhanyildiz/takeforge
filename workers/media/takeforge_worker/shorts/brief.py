@@ -8,6 +8,7 @@ drops the resulting clips as `veo_clips/NN.mp4`, and the bridge assembles them."
 import json
 import re
 
+from .casting import without_absent
 from .config import (
     VEO_ASPECT,
     VEO_CAMERA,
@@ -59,11 +60,12 @@ def cast_line(prompt, bible=None):
     writer can say just "the tomato" and the model still gets the approved description."""
     p = prompt or ""
     low = p.lower()
+    shown = without_absent(p)
     items = []
     for key, desc in (bible or {}).items():
         if key.lower() in ("setting", "hands") or not isinstance(desc, str):
             continue
-        if not re.search(rf"\b{re.escape(key)}(?:e?s)?\b", p, re.I):
+        if not re.search(rf"\b{re.escape(key)}(?:e?s)?\b", shown, re.I):
             continue
         d = desc.strip().rstrip(".")
         core = re.sub(r"^(a|an|the)\s+", "", d, flags=re.I).lower()

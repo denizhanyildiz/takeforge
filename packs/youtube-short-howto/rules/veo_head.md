@@ -1,9 +1,10 @@
 veo_prompt (what Gemini/Veo will generate for this scene):
 - Two or three short English sentences, max ~60 words: the CONCRETE subject and the exact
-  physical ACTION of this step as real-looking motion, plus the end state.
+  physical ACTION of this step as real-looking motion. The LAST sentence is always the end
+  state: "The clip ends with ...".
   Good: "one hand tilts a plain clear glass mason jar of white milk over a black ceramic mug
   of coffee on a marble counter. A thin stream of milk pours from the jar's open mouth into
-  the mug. The jar ends upright on the counter beside the mug."
+  the mug. The clip ends with the jar upright on the counter beside the mug."
   Bad: "milk poured into coffee, a spoon holding back the foam then sliding it on top"
   (two tools at once, abstract verb, no hands counted, spoon ends up inside the glass).
 - Always name the main subject explicitly every scene (never "it"), with its real look.

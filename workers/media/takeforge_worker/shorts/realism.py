@@ -174,7 +174,7 @@ def lint_risks(prompt):
             "out of frame' - otherwise the model invents a second person"
         )
     if (
-        _NO_HANDS.search(p) is None
+        not re.search(r"\bno (?:hands|people|persons?)\b", p, re.I)
         and re.search(r"\b(sits?|stands?|rests?|lies?)\b", p, re.I)
         and not re.search(r"\bhands?\b", p, re.I)
     ):

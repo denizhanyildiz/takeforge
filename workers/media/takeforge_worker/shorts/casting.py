@@ -292,9 +292,18 @@ _LEXICON = sorted(
 )  # multi-word phrases first
 
 
+_THING = rf"(?:other |visible )*(?:{'|'.join(re.escape(w) for w, _ in _LEXICON)})(?:e?s)?"
+_ABSENT = re.compile(rf"\bno {_THING}(?:,? (?:or|nor|and) (?:no )?{_THING})*\b", re.I)
+
+
+def without_absent(text):
+    """The text without what it keeps out of the picture ("No people", "no hands or pets")."""
+    return _ABSENT.sub(" ", text or "")
+
+
 def entities_in(text):
-    """{word: category} for every castable entity mentioned in a text."""
-    t = (text or "").lower()
+    """{word: category} for every castable entity a text shows."""
+    t = without_absent(text).lower()
     found = {}
     for w, cat in _LEXICON:
         rx = _word_re(w)

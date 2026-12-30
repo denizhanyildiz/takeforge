@@ -158,6 +158,8 @@ pub struct ChatState {
     running: Mutex<HashMap<String, Arc<Notify>>>,
     setup: Mutex<Option<Arc<Notify>>>,
     permissions: Permissions,
+    /// The scene a conversation is having drawn, so that its Stop reaches the tool that draws.
+    drawing: std::sync::Mutex<HashMap<String, Arc<Notify>>>,
 }
 
 impl ChatState {
@@ -168,6 +170,39 @@ impl ChatState {
             running: Mutex::default(),
             setup: Mutex::default(),
             permissions: Permissions::default(),
+            drawing: std::sync::Mutex::default(),
+        }
+    }
+
+    /// Run a drawing conversation `id` asked for; `None` when that conversation was stopped, which
+    /// drops the drawing and with it the tool's process.
+    pub(crate) async fn until_stopped<T>(
+        &self,
+        id: &str,
+        drawing: impl std::future::Future<Output = T>,
+    ) -> Option<T> {
+        let stop = Arc::new(Notify::new());
+        if let Ok(mut all) = self.drawing.lock() {
+            all.insert(id.to_owned(), stop.clone());
+        }
+        let done = tokio::select! {
+            done = drawing => Some(done),
+            () = stop.notified() => None,
+        };
+        if let Ok(mut all) = self.drawing.lock() {
+            all.remove(id);
+        }
+        done
+    }
+
+    fn stop_drawing(&self, id: &str) {
+        if let Some(stop) = self
+            .drawing
+            .lock()
+            .ok()
+            .and_then(|all| all.get(id).cloned())
+        {
+            stop.notify_one();
         }
     }
 
@@ -1234,6 +1269,7 @@ pub async fn chat_stop(
         Some(_) => commands::cancel_job(app.state()),
         None => {}
     }
+    chat.stop_drawing(&id);
     if let Some(stop) = chat.running.lock().await.get(&id) {
         stop.notify_one();
     }
@@ -1401,6 +1437,22 @@ printf '%s\n' '{"type":"result","is_error":false}'
     }
 
     #[cfg(unix)]
+    #[tokio::test]
+    async fn stop_reaches_the_drawing_of_its_own_conversation_only() {
+        let chat = ChatState::new(PathBuf::new());
+        let stopped = tokio::join!(
+            chat.until_stopped("a", std::future::pending::<()>()),
+            chat.until_stopped("b", async {
+                chat.stop_drawing("a");
+                chat.stop_drawing("none");
+                tokio::task::yield_now().await;
+                "drawn"
+            }),
+        );
+        assert_eq!(stopped, (None, Some("drawn")));
+        assert!(chat.drawing.lock().is_ok_and(|all| all.is_empty()));
+    }
+
     #[tokio::test]
     async fn stop_ends_the_process_and_keeps_what_arrived() {
         let dir = dir("stop");

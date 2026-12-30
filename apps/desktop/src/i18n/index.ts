@@ -52,3 +52,7 @@ export const translating = () => translate !== null;
 
 /** `text` in the app's language; as it is when there is no translation. */
 export const t = (text: string) => (translate ? translate(text) : text);
+
+/** For comparing: small letters without accents, so "gorunus" finds "Görünüş". */
+export const plain = (text: string) =>
+  text.toLocaleLowerCase(appLanguage()).normalize("NFD").replace(/\p{M}/gu, "").replaceAll("ı", "i");

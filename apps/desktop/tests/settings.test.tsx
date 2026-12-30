@@ -54,3 +54,17 @@ test("changes on two pages made while searching both stay", async () => {
   search("template");
   expect(screen.getByLabelText<HTMLInputElement>("Template name").value).toBe("ideas");
 });
+
+test("the media tools are not called missing before they were looked for", async () => {
+  let found = (_: unknown) => {};
+  core({
+    app_info: { version: "1.2.3" },
+    get_pipeline_settings: { shortsRoot: "/v", python: "/own/python" },
+    media_env_status: () => new Promise((done) => (found = done)),
+  });
+  render(<Settings onPathsChanged={() => {}} />);
+  expect(await screen.findByText("Media tools")).toBeTruthy();
+  expect(screen.queryByText("Not installed")).toBeNull();
+  found({ python: "/own/python", base: null, canDownload: true, supported: true });
+  expect(await screen.findByText("Takeforge's own media tools are in use")).toBeTruthy();
+});

@@ -20,7 +20,7 @@ import { ConnectedModels } from "@/screens/ConnectedModels";
 import { MediaTools } from "@/screens/MediaTools";
 import { Models } from "@/screens/Models";
 import { Style } from "@/screens/Style";
-import { APP_LANGUAGES, appLanguage, setAppLanguage, t } from "@/i18n";
+import { APP_LANGUAGES, appLanguage, plain, setAppLanguage, t } from "@/i18n";
 import { useHeavyRun } from "@/lib/heavy";
 import { deleteTemplate, saveTemplate, savedTemplates } from "@/lib/slash";
 import { savedHelper, saveHelper, type Helper } from "@/lib/polish";
@@ -296,10 +296,6 @@ const PAGES: { id: Page; label: string }[] = [
   { id: "templates", label: "Prompt templates" },
   { id: "updates", label: "Updates" },
 ];
-
-/** For comparing: small letters without accents, so "gorunus" finds "Görünüş". */
-const plain = (text: string) =>
-  text.toLocaleLowerCase(appLanguage()).normalize("NFD").replace(/\p{M}/gu, "").replaceAll("ı", "i");
 
 /**
  * Leaves only the settings that have every word of `query` on screen. It reads the drawn text, so it
