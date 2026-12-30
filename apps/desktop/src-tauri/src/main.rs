@@ -132,6 +132,7 @@ fn main() {
             models::models_test,
             usage::usage_get,
             usage::usage_video,
+            usage::usage_report,
             english::cast_look,
             english::set_text_choices,
             write::write_scenario,

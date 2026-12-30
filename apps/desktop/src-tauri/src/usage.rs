@@ -1,5 +1,5 @@
-//! Usage meter (TF-00068, TF-00200): what the token ledger says, per model, per recent run and
-//! per video, and the rows of the calls made outside a run of the text steps.
+//! Usage meter (TF-00068, TF-00200, TF-00204): what the token ledger says, per model, per recent
+//! run, per video and for the reports, and the rows of the calls made outside a run of the text steps.
 //!
 //! **Owns:** reading the ledger for the screens; [`record`] for ideas, drawings, the chat and the
 //! small model (the metered provider layer writes the rest). **Never:** guesses a price: a call
@@ -168,6 +168,37 @@ pub async fn usage_video(
     let store = crate::write::open_store(&app).await?;
     let steps = store.ledger_by_step(&job_name(&job)).await;
     Ok(parts_of(steps.map_err(|e| e.to_string())?))
+}
+
+/// What one kind of work used for one video on one day.
+#[derive(Serialize)]
+pub struct DayPart {
+    /// Folder name of the video; empty for calls that led to none.
+    job: String,
+    /// `YYYY-MM-DD`, local.
+    day: String,
+    #[serde(flatten)]
+    part: PartUse,
+}
+
+/// Everything the ledger has, for the reports to sum by channel, library, video, step and day.
+#[tauri::command]
+pub async fn usage_report(app: tauri::AppHandle) -> Result<Vec<DayPart>, String> {
+    let store = crate::write::open_store(&app).await?;
+    let days = store.ledger_by_day().await.map_err(|e| e.to_string())?;
+    Ok(days
+        .into_iter()
+        .map(|d| DayPart {
+            job: d.job,
+            day: d.day,
+            part: PartUse {
+                kind: kind_of(&d.step.step_id).to_owned(),
+                tokens: d.step.tokens,
+                calls: d.step.calls,
+                ms: d.step.duration_ms,
+            },
+        })
+        .collect())
 }
 
 /// Totals per model and the latest runs, from the ledger.
