@@ -1,6 +1,7 @@
 /**
  * App shell: PanelUI NavRail (new video, library, recent videos, settings) and the active view —
- * the Library grid, the Studio (conversation + stage), the Dashboard or Settings. Views are switched by state
+ * the Library grid, the Studio (conversation + stage), a library of pictures or one of its pictures
+ * (TF-00206), the Dashboard or Settings. Views are switched by state
  * (no router). The shell owns the jobs list: it loads once at start and again on Refresh or when
  * a job changes, never on a timer (PERFORMANCE.md rule 5). Every call to the core goes through
  * `lib/ipc`.
@@ -13,7 +14,7 @@ import { Toast } from "@/components/panelui/toast";
 import { LogoMark } from "@/components/Logo";
 import { ChannelBar } from "@/components/ChannelBar";
 import { ChannelDialog, Welcome } from "@/components/ChannelForm";
-import { LibraryDialog, type Naming } from "@/components/LibraryDialog";
+import { LibraryDialog, libraryIcon, type Naming } from "@/components/LibraryDialog";
 import { RepairDialog } from "@/components/RepairDialog";
 import { ErrorText } from "@/components/ScreenHeader";
 import { onAgentChange } from "@/lib/chat";
@@ -30,12 +31,14 @@ import {
   appInfo,
   getChannels,
   repairChannels,
+  getPictures,
   getPipelineSettings,
   jobLibrary,
   listJobs,
   type AppInfo,
   type Channel,
   type JobSummary,
+  type Picture as PictureInfo,
   type PipelineSettings,
 } from "@/lib/ipc";
 import { STEP_BADGE, stageIndex } from "@/lib/jobs";
@@ -52,6 +55,8 @@ const Cast = lazy(() => import("@/screens/Cast").then((m) => ({ default: m.Cast 
 const Voice = lazy(() => import("@/screens/Voice"));
 const Clips = lazy(() => import("@/screens/Clips"));
 const Video = lazy(() => import("@/screens/Video"));
+const Pictures = lazy(() => import("@/screens/Pictures").then((m) => ({ default: m.Pictures })));
+const Picture = lazy(() => import("@/screens/Picture").then((m) => ({ default: m.Picture })));
 const Dashboard = lazy(() => import("@/screens/Dashboard").then((m) => ({ default: m.Dashboard })));
 const Settings = lazy(() => import("@/screens/Settings").then((m) => ({ default: m.Settings })));
 
@@ -61,6 +66,8 @@ type StageScreen = "topic" | "scenario" | "quality" | "cast" | "voice" | "clips"
 type View =
   | { kind: "library" }
   | { kind: "dashboard" }
+  /** A picture; null = a new one for the open library. `opened` goes up to start the screen afresh. */
+  | { kind: "picture"; path: string | null; opened: number }
   | { kind: "settings"; page?: "engine" | "models" }
   | { kind: "studio"; screen: StageScreen; job: JobSummary | null };
 
@@ -73,7 +80,7 @@ function freshJob(path: string, title: string): JobSummary {
   return { id, path, title, step: "scenario", clipsDone: 0, clipsTotal: 0, thumbnail: null, video: null, published: false, channel: openChannelId(), library: openLibraryId() };
 }
 
-/** Put a new video into the open library; if that fails it is in the first one. */
+/** Put a new video into the open library; if that fails, or it is not for videos, it is in the first one. */
 async function intoOpenLibrary(job: string) {
   const library = openLibraryId();
   if (library) await jobLibrary(job, library).catch(() => {});
@@ -83,6 +90,8 @@ export default function App() {
   const [view, setView] = useState<View>({ kind: "library" });
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [jobs, setJobs] = useState<JobSummary[]>([]);
+  const [pictures, setPictures] = useState<PictureInfo[]>([]);
+  const [pictureError, setPictureError] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
   const [paths, setPaths] = useState<PipelineSettings | null>(null);
@@ -119,6 +128,15 @@ export default function App() {
               // The videos are still there without them.
               setChannelError(String(e));
               return null;
+            }),
+      );
+      setPictureError(null);
+      setPictures(
+        list.hint
+          ? []
+          : await getPictures().catch((e) => {
+              setPictureError(String(e));
+              return [];
             }),
       );
     } catch (e) {
@@ -191,11 +209,32 @@ export default function App() {
     setView({ kind: "studio", screen, job });
   };
 
+  const openPicture = (path: string | null) =>
+    setView((v) => ({ kind: "picture", path, opened: v.kind === "picture" ? v.opened + 1 : 0 }));
+  /** A picture was made, drawn or changed. */
+  const pictureChanged = (saved: PictureInfo) => {
+    setPictures((all) =>
+      all.some((p) => p.path === saved.path) ? all.map((p) => (p.path === saved.path ? saved : p)) : [saved, ...all],
+    );
+  };
+  /** The new picture on the screen has its folder now. Not for one drawn meanwhile, which may end
+   *  while the user types the idea of another. */
+  const pictureCreated = (made: PictureInfo) => {
+    pictureChanged(made);
+    setView((v) => (v.kind === "picture" && v.path === null ? { ...v, path: made.path } : v));
+  };
+  const newVideo = () => {
+    // A library of pictures takes no video: it goes to the first one, and so does Back.
+    if (channel && library?.kind) openChannel(channel.id, null);
+    setView({ kind: "studio", screen: "topic", job: null });
+  };
+
   const setScreen = (screen: StageScreen) =>
     setView((v) => (v.kind === "studio" ? { ...v, screen } : v));
 
   const shown = videosOf(jobs, channels ?? [], channel);
   const inLibrary = channel ? shown.filter((j) => pickLibrary(channel, j.library)?.id === library?.id) : shown;
+  const picture = view.kind === "picture" ? (pictures.find((p) => p.path === view.path) ?? null) : null;
   let body;
   if (view.kind === "settings") {
     body = <Settings start={view.page} onPathsChanged={loadJobs} />;
@@ -204,12 +243,32 @@ export default function App() {
   } else if (view.kind === "dashboard") {
     body = (
       <Dashboard
-        jobs={jobs}
+        jobs={[...jobs, ...pictures.map((p) => ({ ...p, title: p.idea }))]}
         problem={error ?? hint}
         loading={loading && jobs.length === 0}
         channels={channels ?? []}
         channel={channel}
-        onOpenJob={openJob}
+        onOpenJob={({ path }) => {
+          const job = jobs.find((j) => j.path === path);
+          if (job) return openJob(job);
+          const found = pictures.find((p) => p.path === path);
+          if (!found) return;
+          openChannel(found.channel, found.library);
+          openPicture(path);
+        }}
+      />
+    );
+  } else if (view.kind === "picture" && channel && library?.kind) {
+    body = (
+      <Picture
+        key={view.opened}
+        picture={picture}
+        channel={channel.id}
+        library={library}
+        onBack={toLibrary}
+        onNew={() => openPicture(null)}
+        onCreated={pictureCreated}
+        onChanged={pictureChanged}
       />
     );
   } else if (view.kind === "studio") {
@@ -225,13 +284,29 @@ export default function App() {
           job
             ? jobChannel && <ChannelBar channel={jobChannel} onSaved={() => void loadJobs()} />
             : channel && (
-                <ChannelBar channels={channels ?? []} channel={channel} library={library?.id ?? null} onPick={openChannel} onSaved={channelSaved} />
+                <ChannelBar channels={channels ?? []} channel={channel} library={library?.kind ? null : (library?.id ?? null)} onPick={openChannel} onSaved={channelSaved} />
               )
         }
         onScreen={setScreen}
         onOpen={openJob}
         onBack={toLibrary}
         onChanged={loadJobs}
+      />
+    );
+  } else if (channel && library?.kind) {
+    body = (
+      <Pictures
+        key={library.id}
+        pictures={pictures.filter((p) => p.channel === channel.id && p.library === library.id)}
+        problem={error ?? pictureError}
+        loading={loading}
+        channel={channel}
+        library={library}
+        onRenameLibrary={() => setNaming({ channel, library })}
+        onChannelSaved={channelSaved}
+        onRefresh={() => void loadJobs()}
+        onNew={() => openPicture(null)}
+        onOpen={(p) => openPicture(p.path)}
       />
     );
   } else {
@@ -250,7 +325,7 @@ export default function App() {
         onRepairChannels={() => repairChannels().then(loadJobs, (e) => setChannelError(String(e)))}
         loading={loading}
         onRefresh={loadJobs}
-        onNewVideo={() => setView({ kind: "studio", screen: "topic", job: null })}
+        onNewVideo={newVideo}
         onOpenJob={openJob}
         onOpenSettings={(page) => setView({ kind: "settings", page })}
         paths={paths}
@@ -273,7 +348,7 @@ export default function App() {
                 <NavRail.Item
                   active={view.kind === "studio" && view.job === null}
                   icon={<PlusIcon />}
-                  onClick={() => setView({ kind: "studio", screen: "topic", job: null })}
+                  onClick={newVideo}
                 >
                   New video
                 </NavRail.Item>
@@ -293,7 +368,7 @@ export default function App() {
               {channels && channels.length > 0 && (
                 <NavRail.Group label="Channels">
                   {channels.map((c) => {
-                    const here = view.kind === "library" && c.id === channel?.id;
+                    const here = (view.kind === "library" || view.kind === "picture") && c.id === channel?.id;
                     return (
                       <NavRail.Item key={c.id} icon={<TvIcon />} label={c.name} onClick={() => showLibrary(c, null)}>
                         {c.name}
@@ -305,7 +380,7 @@ export default function App() {
                             <NavRail.Item
                               key={l.id}
                               active={here && library?.id === l.id}
-                              icon={<FolderIcon />}
+                              icon={l.kind ? libraryIcon(l.kind) : <FolderIcon />}
                               onClick={() => showLibrary(c, l.id)}
                             >
                               {l.name}
@@ -338,7 +413,8 @@ export default function App() {
                 </NavRail.Group>
               )}
             </NavRail.Content>
-            <NavRail.Footer>
+            {/* Down to the edge: else a long list shows under it. */}
+            <NavRail.Footer className="-bottom-2 -mb-2 pb-2">
               <NavRail.Item
                 active={view.kind === "settings"}
                 icon={<SettingsIcon />}

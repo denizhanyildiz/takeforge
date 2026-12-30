@@ -1603,6 +1603,29 @@ def test_missing_frames_write_nothing(fake_bridge, tmp_path):
     assert not (job / "claude_scenes").exists()
 
 
+def test_painted_frames_become_a_gif_only_in_the_pictures_folder(fake_bridge, tmp_path):
+    bridge, job = fake_bridge
+    frames = tmp_path / "frames.mjpeg"
+    frames.write_bytes(b"jpegs\xff\xd9")
+    folder = bridge.root / "pictures" / "20261231-020000_a-cat"
+    folder.mkdir(parents=True)
+    params = {"picture": str(folder), "frames": str(frames), "fps": 15}
+    assert bridge.picture_gif(params)["path"] == str(folder / "new.gif")
+    assert [f.name for f in folder.iterdir()] == ["new.gif"]
+    for wrong in (job, folder.parent, folder / ".." / ".."):
+        with pytest.raises(BridgeError, match="not in the pictures folder"):
+            bridge.picture_gif({**params, "picture": str(wrong)})
+    with pytest.raises(BridgeError, match="did not arrive"):
+        bridge.picture_gif({**params, "fps": 0})
+
+
+def test_a_gif_is_refused_before_its_drawing_without_ffmpeg(fake_bridge, monkeypatch):
+    bridge, _ = fake_bridge
+    monkeypatch.setattr("shutil.which", lambda _name: None)
+    with pytest.raises(BridgeError, match="Install media tools"):
+        bridge.gif_ready({})
+
+
 def test_the_pipeline_code_is_takeforges_own_and_reads_data_from_the_folder(tmp_path):
     """TF-00096: the modules come from takeforge_worker.shorts; the folder only gives data."""
     (tmp_path / "settings.json").write_text('{"voice": "af_bella"}')

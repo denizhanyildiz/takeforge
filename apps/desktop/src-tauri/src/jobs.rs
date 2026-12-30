@@ -265,32 +265,46 @@ pub fn copy_video(shorts_root: &Path, job: &Path, target: &Path) -> Result<(), S
     if !video.is_file() {
         return Err("This video is not built yet.".into());
     }
+    copy_out(&video, job.parent().unwrap_or(&job), target)
+}
+
+/// Copy a finished `file` to `target`, a name with the same ending outside `inside_of`, the folder
+/// all such files are in. See [`copy_video`].
+pub(crate) fn copy_out(file: &Path, inside_of: &Path, target: &Path) -> Result<(), String> {
+    let ending = file.extension().unwrap_or_default();
     if !target
         .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("mp4"))
+        .is_some_and(|e| e.eq_ignore_ascii_case(ending))
     {
-        return Err("Give the copy a name that ends in .mp4.".into());
+        return Err(format!(
+            "Give the copy a name that ends in .{}.",
+            ending.to_string_lossy()
+        ));
     }
     let folder = target
         .parent()
         .and_then(|p| p.canonicalize().ok())
         .ok_or("That folder was not found. Choose another place.")?;
-    let inside = |path: &Path| job.parent().is_some_and(|output| path.starts_with(output));
+    // Resolved like the target, or the two never match on Windows or behind a link.
+    let inside_of = inside_of
+        .canonicalize()
+        .map_err(|_| "That folder was not found. Choose another place.")?;
+    let inside = |path: &Path| path.starts_with(&inside_of);
     // The second check follows a link at the target itself.
     if inside(&folder) || target.canonicalize().is_ok_and(|t| inside(&t)) {
-        return Err("Choose a place outside Takeforge's videos folder.".into());
+        return Err("Choose a place outside Takeforge's own folder.".into());
     }
     // A new name is written directly: macOS lets the app write the file the user picked in the
     // save dialog, but may ask about any other file in that folder.
     let copied = if target.symlink_metadata().is_err() {
-        std::fs::copy(&video, target).map(|_| ()).inspect_err(|_| {
+        std::fs::copy(file, target).map(|_| ()).inspect_err(|_| {
             let _ = std::fs::remove_file(target); // half a video helps nobody
         })
     } else {
-        replace_with_copy(&video, &folder, target)
+        replace_with_copy(file, &folder, target)
     };
     copied.map_err(|e| {
-        format!("The video could not be saved there ({e}). Check that the disk is not full, or choose another place.")
+        format!("The copy could not be saved there ({e}). Check that the disk is not full, or choose another place.")
     })
 }
 
@@ -430,7 +444,7 @@ pub fn check_topic(
 }
 
 /// The folder-name part of a topic: letters and digits, dashes between, at most 50 characters.
-fn slug(topic: &str) -> String {
+pub(crate) fn slug(topic: &str) -> String {
     let mut out = String::new();
     for c in topic.to_lowercase().chars() {
         if c.is_ascii_alphanumeric() {

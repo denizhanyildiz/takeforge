@@ -26,6 +26,7 @@ interface Props {
 }
 
 export function ChannelBar({ channel, onSaved, channels = [], onPick, library = null, onDeleted }: Props) {
+  const libraries = channel.libraries.filter((l) => !l.kind);
   const [editing, setEditing] = useState<Channel | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,9 +71,9 @@ export function ChannelBar({ channel, onSaved, channels = [], onPick, library = 
               {channel.name}
             </p>
           )}
-          {onPick && channel.libraries.length > 0 && (
+          {onPick && libraries.length > 0 && (
             <Select
-              items={[{ value: "", label: "Videos" }, ...channel.libraries.map((l) => ({ value: l.id, label: l.name }))]}
+              items={[{ value: "", label: "Videos" }, ...libraries.map((l) => ({ value: l.id, label: l.name }))]}
               value={library ?? ""}
               onValueChange={(v) => v !== null && onPick(channel.id, String(v) || null)}
             >
@@ -81,7 +82,7 @@ export function ChannelBar({ channel, onSaved, channels = [], onPick, library = 
               </Select.Trigger>
               <Select.Content>
                 <Select.Item value="">Videos</Select.Item>
-                {channel.libraries.map((l) => (
+                {libraries.map((l) => (
                   <Select.Item key={l.id} value={l.id}>
                     {l.name}
                   </Select.Item>

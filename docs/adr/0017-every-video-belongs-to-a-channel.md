@@ -34,3 +34,4 @@ a different video on a channel that explains science than on one that teaches co
   library says so, still lists every video, and offers Repair: it brings that copy back, or lets the
   user describe the channels again, and keeps the damaged file. Never without asking, because the
   last change is lost (TF-00211, TF-00212).
+- Libraries of pictures and GIFs: ADR-0018.

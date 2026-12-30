@@ -807,7 +807,7 @@ pub async fn delete_job(
 
 /// Put a folder in the OS Trash. On macOS the file manager call is used, which needs no
 /// permission prompt (the Finder route would ask to control Finder).
-fn move_to_trash(path: &Path) -> Result<(), trash::Error> {
+pub(crate) fn move_to_trash(path: &Path) -> Result<(), trash::Error> {
     #[cfg(target_os = "macos")]
     {
         use trash::macos::{DeleteMethod, TrashContextExtMacos};
@@ -822,7 +822,7 @@ fn move_to_trash(path: &Path) -> Result<(), trash::Error> {
 }
 
 /// Ask the OS file manager to show `path`. Spawns and does not wait (no process kept).
-fn reveal(path: &Path) -> std::io::Result<()> {
+pub(crate) fn reveal(path: &Path) -> std::io::Result<()> {
     use std::process::Command;
     let mut cmd = if cfg!(target_os = "macos") {
         let mut c = Command::new("open");
@@ -859,18 +859,20 @@ fn without_verbatim(path: &Path) -> PathBuf {
     }
 }
 
-/// Let the webview load pictures and videos from the pipeline's `output/` folder.
+/// Let the webview load pictures and videos from the pipeline's `output/` and `pictures/`.
 ///
-/// The asset protocol starts with an empty scope (tauri.conf.json); only this folder is added,
+/// The asset protocol starts with an empty scope (tauri.conf.json); only these folders are added,
 /// read-only, when settings are loaded or saved. Hidden folders inside it (the clip import's
 /// `.import/` previews) are included: on macOS and Linux the scope hides dot-folders unless
 /// `requireLiteralLeadingDot` is off in tauri.conf.json.
 pub fn allow_output(app: &AppHandle, settings: &PipelineSettings) {
     use tauri::Manager;
     if let Some(root) = &settings.shorts_root {
-        let _ = app
-            .asset_protocol_scope()
-            .allow_directory(root.join("output"), true);
+        for folder in ["output", crate::pictures::FOLDER] {
+            let _ = app
+                .asset_protocol_scope()
+                .allow_directory(root.join(folder), true);
+        }
     }
 }
 

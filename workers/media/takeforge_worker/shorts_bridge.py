@@ -453,6 +453,8 @@ class ShortsBridge:
         self.native = True
         for name in (
             "claude_scene",
+            "gif_ready",
+            "picture_gif",
             "health",
             "topics",
             "check",
@@ -1140,14 +1142,7 @@ class ShortsBridge:
         scene = params.get("scene")
         if isinstance(scene, bool) or not isinstance(scene, int) or not 1 <= scene <= 99:
             raise BridgeError("Pick the scene to make first.")
-        fps = params.get("fps")
-        frames = Path(str(self._require(params, "frames")))
-        if fps not in range(10, 61) or not frames.is_file() or not frames.stat().st_size:
-            raise BridgeError("The painted frames did not arrive. Try again.")
-        with frames.open("rb") as f:
-            f.seek(-min(2, frames.stat().st_size), 2)
-            if f.read() != b"\xff\xd9":  # the end mark of a JPEG: else the last frames were cut off
-                raise BridgeError("The painted frames did not arrive. Try again.")
+        frames, fps = self._frames(params)
         out_dir = job / CLAUDE_DIR
         if out_dir.is_symlink():
             raise BridgeError("The claude_scenes folder of this video is a link; remove it first.")
@@ -1169,6 +1164,46 @@ class ShortsBridge:
         finally:
             (out_dir / part).unlink(missing_ok=True)
         return {"path": str(out_dir / name)}
+
+    def _frames(self, params: dict[str, Any]) -> tuple[Path, int]:
+        """The file with the JPEGs the window painted, whole, and how many a second has."""
+        fps = params.get("fps")
+        frames = Path(str(self._require(params, "frames")))
+        if fps not in range(10, 61) or not frames.is_file() or not frames.stat().st_size:
+            raise BridgeError("The painted frames did not arrive. Try again.")
+        with frames.open("rb") as f:
+            f.seek(-min(2, frames.stat().st_size), 2)
+            if f.read() != b"\xff\xd9":  # the end mark of a JPEG: else the last frames were cut off
+                raise BridgeError("The painted frames did not arrive. Try again.")
+        return frames, fps
+
+    def gif_ready(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Say so when a GIF cannot be made here, before a drawing for one is asked for."""
+        if shutil.which("ffmpeg") is None:
+            raise BridgeError(
+                "FFmpeg is missing. Open Settings → Video engine and press Install media tools."
+            )
+        return {}
+
+    def picture_gif(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Turn the painted frames of a GIF (TF-00206) into ``new.gif`` in its folder, which the
+        app keeps as the next version. It loops for ever, with colours picked for it."""
+        folder = Path(plain_path(str(self._require(params, "picture"))))
+        linked = folder.is_symlink() or folder.is_junction()
+        if linked or folder.resolve().parent != (self.root / "pictures").resolve():
+            raise BridgeError("That picture is not in the pictures folder.")
+        frames, fps = self._frames(params)
+        part, name = "part.gif", "new.gif"
+        colours = "split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer:bayer_scale=4"
+        args = ["-f", "mjpeg", "-framerate", str(fps), "-i", str(frames)]
+        try:
+            self._module("ffmpeg_utils").ffmpeg(
+                [*args, "-filter_complex", colours, "-loop", "0", part], cwd=str(folder)
+            )
+            (folder / part).replace(folder / name)
+        finally:
+            (folder / part).unlink(missing_ok=True)
+        return {"path": str(folder / name)}
 
     def carousel(self, params: dict[str, Any]) -> dict[str, Any]:
         """Draw the scenario as carousel slides into ``<job>/carousel/slide-NN.png`` (TF-00114),

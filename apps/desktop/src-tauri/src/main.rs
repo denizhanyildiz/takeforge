@@ -26,6 +26,7 @@ mod media_env;
 mod models;
 #[cfg(feature = "personal-cli")]
 mod permission;
+mod pictures;
 mod quit;
 mod settings;
 #[cfg(feature = "personal-cli")]
@@ -222,6 +223,14 @@ fn main() {
             claude_scene::claude_scene_clip,
             claude_scene::claude_scene_working,
             ideas::topic_ideas,
+            pictures::pictures,
+            pictures::picture_idea,
+            pictures::picture_draw,
+            pictures::picture_keep,
+            pictures::picture_choose,
+            pictures::picture_reveal,
+            pictures::picture_copy,
+            pictures::picture_delete,
             media_env::media_env_status,
             media_env::media_env_install,
             engine::engine_create,

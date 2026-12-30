@@ -207,7 +207,10 @@ export interface LibraryName {
   /** Empty for a new one. */
   id: string;
   name: string;
+  /** Not there for a library of videos. */
+  kind?: PictureKind;
 }
+export type PictureKind = "picture" | "gif";
 
 /** What videos are made for. Mirrors `Channel` in `src-tauri/src/channels.rs`. */
 export interface Channel {
@@ -285,6 +288,44 @@ export const deleteJob = (job: string, forgetTopic: boolean) =>
   invoke<string | null>("delete_job", { job, forgetTopic });
 /** URL the webview can load for a file in the videos folder (Tauri asset protocol). */
 export const fileUrl = (path: string) => convertFileSrc(path);
+
+export type PictureShape = "square" | "portrait" | "tall" | "wide";
+/** A picture or GIF (TF-00206); mirrors `Picture` in `src-tauri/src/pictures.rs`. */
+export interface Picture {
+  id: string;
+  path: string;
+  idea: string;
+  kind: PictureKind;
+  shape: PictureShape;
+  seconds: number;
+  channel: string;
+  library: string;
+  /** File name of the version the user wants; the newest without it. */
+  chosen?: string;
+  /** The painted files, oldest first. */
+  versions: string[];
+}
+const readable = (picture: Picture) => {
+  keepText(picture.idea);
+  return picture;
+};
+/** Every picture and GIF, newest first. */
+export const getPictures = async () => (await invoke<Picture[]>("pictures")).map(readable);
+/** Start a picture (null path) or change the idea of one. */
+export const pictureIdea = async (
+  wish: Pick<Picture, "idea" | "shape" | "seconds" | "channel" | "library"> & { path: string | null },
+) => readable(await invoke<Picture>("picture_idea", { wish }));
+/** Ask the user's own CLI for the drawing; it goes on from the chosen version. */
+export const pictureDraw = (path: string, cli: string, model: string, change: string) =>
+  invoke<string>("picture_draw", { path, cli, model, change });
+/** Keep a painted PNG, or the frames of a GIF, as the next version. */
+export const pictureKeep = async (path: string, fps: number, painted: ArrayBuffer) =>
+  readable(await invoke<Picture>("picture_keep", painted, { headers: { job: encodeURIComponent(path), fps: String(fps) } }));
+export const pictureChoose = async (path: string, version: string) =>
+  readable(await invoke<Picture>("picture_choose", { path, version }));
+export const pictureReveal = (path: string) => invoke<void>("picture_reveal", { path });
+export const pictureCopy = (path: string, target: string) => invoke<void>("picture_copy", { path, target });
+export const pictureDelete = (path: string) => invoke<void>("picture_delete", { path });
 
 /** One produced video close to a typed topic (from `check_topic`). */
 export interface TopicMatch {

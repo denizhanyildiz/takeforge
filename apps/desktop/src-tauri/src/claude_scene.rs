@@ -20,9 +20,9 @@ use crate::chat::ChatState;
 use crate::{commands, english, jobs, models, usage, write, AppState};
 
 /// The longest text the user can send in one field.
-const TEXT_MAX: usize = 1500;
+pub(crate) const TEXT_MAX: usize = 1500;
 /// The longest earlier drawing sent back; a longer one is left out.
-const DRAWING_MAX: usize = 60_000;
+pub(crate) const DRAWING_MAX: usize = 60_000;
 
 /// The window draws or paints scenes now (`src/lib/sceneMaker.ts` says so).
 static WORKING: AtomicBool = AtomicBool::new(false);
@@ -113,7 +113,7 @@ fn request_text(wish: &Wish, scenario: &Value, look: &str) -> Result<String, Str
 }
 
 /// The route of a CLI the user picked.
-fn route_of(cli: &str) -> Result<&'static str, String> {
+pub(crate) fn route_of(cli: &str) -> Result<&'static str, String> {
     match cli {
         "claude" => Ok("cli:claude"),
         "codex" => Ok("cli:codex"),
@@ -163,21 +163,34 @@ async fn draw(
     wish.change = english::to_english(&app, &wish.change, &count).await?;
     let scenario = jobs::read_scenario_file(&job).unwrap_or_default();
     let user = request_text(&wish, &scenario, &look_of(&job))?;
-    let rules = std::fs::read_to_string(models::pack_dir().join("rules/claude_scene.md"))
-        .map_err(|e| format!("The pack could not be read (rules/claude_scene.md): {e}"))?;
-    let provider = write::cli_provider(&app, route)?;
+    ask(&app, &job, route, wish.model, "rules/claude_scene.md", user).await
+}
+
+/// Ask a CLI for one drawing by the pack's `rules` and count its tokens for the video or picture
+/// in `job`.
+pub(crate) async fn ask(
+    app: &AppHandle,
+    job: &Path,
+    route: &'static str,
+    model: String,
+    rules: &str,
+    user: String,
+) -> Result<String, String> {
+    let rules = std::fs::read_to_string(models::pack_dir().join(rules))
+        .map_err(|e| format!("The pack could not be read ({rules}): {e}"))?;
+    let provider = write::cli_provider(app, route)?;
     let call = usage::Call {
-        run: format!("call:{}", usage::job_name(&job)),
-        job: Some(&job),
+        run: format!("call:{}", usage::job_name(job)),
+        job: Some(job),
         step: "drawing",
         provider: route,
-        model: &wish.model.clone(),
+        model: &model.clone(),
         started: Instant::now(),
     };
     let reply = provider
         .complete(ChatRequest {
             // Checked against the tool's own list when its arguments are built (`turn_args`).
-            model: wish.model,
+            model,
             system: vec![SystemBlock {
                 text: rules,
                 cacheable: true,
@@ -192,8 +205,34 @@ async fn draw(
         })
         .await
         .map_err(|e| e.to_string())?;
-    usage::record(&app, call, reply.usage).await;
+    usage::record(app, call, reply.usage).await;
     Ok(reply.text)
+}
+
+/// A header of a request that carries painted frames; empty when it is not there.
+pub(crate) fn header<'a>(request: &'a ipc::Request<'_>, name: &str) -> &'a str {
+    let value = request.headers().get(name).and_then(|v| v.to_str().ok());
+    value.unwrap_or_default()
+}
+
+/// The folder such a request is for. A header holds ASCII only: the path is percent-encoded, read
+/// back as a query value.
+pub(crate) fn job_of(request: &ipc::Request<'_>) -> String {
+    tauri::Url::parse(&format!("job:/?path={}", header(request, "job")))
+        .ok()
+        .and_then(|u| u.query_pairs().next().map(|(_, v)| v.into_owned()))
+        .unwrap_or_default()
+}
+
+/// A new place for painted frames on their way to the worker. Numbered, so two encodings at the
+/// same time never share a file.
+pub(crate) fn frames_file() -> PathBuf {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    std::env::temp_dir().join(format!(
+        "takeforge-scene-{}-{}.mjpeg",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ))
 }
 
 /// Turn the painted frames (JPEGs one after another, the request's body) into the scene's
@@ -207,27 +246,10 @@ pub async fn claude_scene_clip(
     let ipc::InvokeBody::Raw(frames) = request.body() else {
         return Err("The painted frames did not arrive. Try again.".into());
     };
-    let header = |name: &str| {
-        request
-            .headers()
-            .get(name)
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or_default()
-    };
-    // A header holds ASCII only: the path is percent-encoded, read back as a query value.
-    let job = tauri::Url::parse(&format!("job:/?path={}", header("job")))
-        .ok()
-        .and_then(|u| u.query_pairs().next().map(|(_, v)| v.into_owned()))
-        .unwrap_or_default();
-    let scene: u32 = header("scene").parse().unwrap_or(0);
-    let fps: u32 = header("fps").parse().unwrap_or(0);
-    // Numbered, so two videos encoding the same scene never share a file.
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let file = std::env::temp_dir().join(format!(
-        "takeforge-scene-{}-{}.mjpeg",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
+    let job = job_of(&request);
+    let scene: u32 = header(&request, "scene").parse().unwrap_or(0);
+    let fps: u32 = header(&request, "fps").parse().unwrap_or(0);
+    let file = frames_file();
     let made = async {
         tokio::fs::write(&file, frames)
             .await
