@@ -54,7 +54,7 @@ export function Picture({ picture, channel, library, onBack, onNew, onChanged }:
   const kind = picture?.kind ?? library.kind ?? "picture";
   const reached = !picture ? 0 : picture.versions.length > 0 ? 2 : 1;
   return (
-    <section aria-label="Stage" className="flex min-w-0 flex-1 flex-col">
+    <section aria-label="Stage" className="flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex h-20 shrink-0 items-center border-b px-8">
         <Steps value={stage} onValueChange={setStage} className="mx-auto w-full max-w-2xl" aria-label="Progress">
           {PICTURE_STEPS[kind].map((name, i) => (
@@ -316,7 +316,7 @@ function DrawStep({
               />
             ) : (
               !problem && (
-                <span>Claude, Codex or Antigravity draws it on your own plan. Connect one of them in Settings → Models first.</span>
+                <span>Claude, Codex or Antigravity draws it on your own plan. Connect one of them in Settings → Connected models first.</span>
               )
             )}
           </div>
@@ -403,5 +403,5 @@ function SaveStep({
 }
 
 const Preview = ({ file, idea }: { file: string; idea: string }) => (
-  <img src={fileUrl(file)} alt={idea} className="max-h-[55vh] w-fit max-w-full self-center rounded-xl border object-contain" />
+  <img src={fileUrl(file)} alt={idea} className="max-h-[45vh] max-w-full self-center rounded-xl border" />
 );

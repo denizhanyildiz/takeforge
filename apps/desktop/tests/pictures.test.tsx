@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test } from "vitest";
 import App from "@/App";
 import type { Channel, LibraryName, Picture } from "@/lib/ipc";
+import { jobDate } from "@/lib/jobs";
 import { videoFileName } from "@/lib/saveCopy";
 import { called, core } from "./setup";
 
@@ -103,4 +104,9 @@ test("a finished picture shows the chosen version, and another can be chosen", a
 test("a copy is named after the idea", () => {
   expect(videoFileName('Tea: "Good morning"', "png", "picture")).toBe("Tea Good morning.png");
   expect(videoFileName("???", "gif", "picture")).toBe("picture.gif");
+});
+
+test("the date is read from the folder of a video and of a picture", () => {
+  expect(jobDate("20261231-020059_a-cat")).toBe(jobDate("20261231-0200_a-cat"));
+  expect(jobDate("20261231-0200_a-cat")).not.toBe("");
 });

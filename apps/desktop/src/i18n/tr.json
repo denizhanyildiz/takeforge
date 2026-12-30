@@ -1272,7 +1272,6 @@
  "Average per item": "Öge başına ortalama",
  "Being drawn. This takes a minute or two; you can leave this screen.": "Çiziliyor. Bir iki dakika sürer; bu ekrandan ayrılabilirsin.",
  "Choose a place outside Takeforge's own folder.": "Takeforge'un kendi klasörü dışında bir yer seç.",
- "Claude, Codex or Antigravity draws it on your own plan. Connect one of them in Settings → Models first.": "Claude, Codex veya Antigravity senin kendi planınla çizer. Önce Ayarlar → Modeller'den birini bağla.",
  "Clips and pictures": "Klipler ve resimler",
  "Could not create the picture's folder: {}": "Resmin klasörü oluşturulamadı: {}",
  "Could not move the picture to the Trash: {}": "Resim Çöp Sepeti'ne taşınamadı: {}",
@@ -1344,5 +1343,6 @@
  "e.g. A cup of tea on a wooden table in the morning light, with the words “Good morning”": "örn. Sabah ışığında ahşap masada bir bardak çay, üstünde “Günaydın” yazsın",
  "e.g. A kettle on the stove, steam rises and the lid rattles": "örn. Ocakta bir çaydanlık, buhar yükseliyor ve kapağı tıngırdıyor",
  "{} of {} items used tokens": "{} / {} öge token kullandı",
- "{} seconds": "{} saniye"
+ "{} seconds": "{} saniye",
+ "Claude, Codex or Antigravity draws it on your own plan. Connect one of them in Settings → Connected models first.": "Claude, Codex veya Antigravity senin kendi planınla çizer. Önce Ayarlar → Bağlı modeller'den birini bağla."
 }

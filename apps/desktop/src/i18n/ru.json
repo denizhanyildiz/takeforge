@@ -1272,7 +1272,6 @@
  "Average per item": "В среднем на единицу",
  "Being drawn. This takes a minute or two; you can leave this screen.": "Рисуется. Это займёт минуту-две; этот экран можно закрыть.",
  "Choose a place outside Takeforge's own folder.": "Выберите место вне папки Takeforge.",
- "Claude, Codex or Antigravity draws it on your own plan. Connect one of them in Settings → Models first.": "Рисует Claude, Codex или Antigravity по вашему тарифу. Сначала подключите один из них в разделе «Настройки → Модели».",
  "Clips and pictures": "Клипы и картинки",
  "Could not create the picture's folder: {}": "Не удалось создать папку картинки: {}",
  "Could not move the picture to the Trash: {}": "Не удалось переместить картинку в корзину: {}",
@@ -1344,5 +1343,6 @@
  "e.g. A cup of tea on a wooden table in the morning light, with the words “Good morning”": "напр. Чашка чая на деревянном столе в утреннем свете и слова «Доброе утро»",
  "e.g. A kettle on the stove, steam rises and the lid rattles": "напр. Чайник на плите, идёт пар, и крышка дребезжит",
  "{} of {} items used tokens": "Токены использовали: {} из {}",
- "{} seconds": "{} с"
+ "{} seconds": "{} с",
+ "Claude, Codex or Antigravity draws it on your own plan. Connect one of them in Settings → Connected models first.": "Рисует Claude, Codex или Antigravity по вашему тарифу. Сначала подключите один из них в Настройки → Подключённые модели."
 }

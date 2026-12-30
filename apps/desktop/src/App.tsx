@@ -357,7 +357,7 @@ export default function App() {
               {channels && channels.length > 0 && (
                 <NavRail.Group label="Channels">
                   {channels.map((c) => {
-                    const here = view.kind === "library" && c.id === channel?.id;
+                    const here = (view.kind === "library" || view.kind === "picture") && c.id === channel?.id;
                     return (
                       <NavRail.Item key={c.id} icon={<TvIcon />} label={c.name} onClick={() => showLibrary(c, null)}>
                         {c.name}
@@ -402,7 +402,8 @@ export default function App() {
                 </NavRail.Group>
               )}
             </NavRail.Content>
-            <NavRail.Footer>
+            {/* Down to the edge: else a long list shows under it. */}
+            <NavRail.Footer className="-bottom-2 -mb-2 pb-2">
               <NavRail.Item
                 active={view.kind === "settings"}
                 icon={<SettingsIcon />}

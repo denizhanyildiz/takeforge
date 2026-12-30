@@ -1272,7 +1272,6 @@
  "Average per item": "Media por elemento",
  "Being drawn. This takes a minute or two; you can leave this screen.": "Se está dibujando. Tarda un minuto o dos; puedes salir de esta pantalla.",
  "Choose a place outside Takeforge's own folder.": "Elige un lugar fuera de la carpeta de Takeforge.",
- "Claude, Codex or Antigravity draws it on your own plan. Connect one of them in Settings → Models first.": "Claude, Codex o Antigravity lo dibuja con tu propio plan. Conecta antes uno en Ajustes → Modelos.",
  "Clips and pictures": "Clips e imágenes",
  "Could not create the picture's folder: {}": "No se pudo crear la carpeta de la imagen: {}",
  "Could not move the picture to the Trash: {}": "No se pudo mover la imagen a la papelera: {}",
@@ -1344,5 +1343,6 @@
  "e.g. A cup of tea on a wooden table in the morning light, with the words “Good morning”": "p. ej. Una taza de té en una mesa de madera a la luz de la mañana, con las palabras “Buenos días”",
  "e.g. A kettle on the stove, steam rises and the lid rattles": "p. ej. Una tetera al fuego, sale vapor y la tapa tiembla",
  "{} of {} items used tokens": "{} de {} elementos usaron tokens",
- "{} seconds": "{} segundos"
+ "{} seconds": "{} segundos",
+ "Claude, Codex or Antigravity draws it on your own plan. Connect one of them in Settings → Connected models first.": "Claude, Codex o Antigravity lo dibuja con tu propio plan. Conecta antes uno en Ajustes → Modelos conectados."
 }

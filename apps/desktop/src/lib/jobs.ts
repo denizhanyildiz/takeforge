@@ -42,9 +42,9 @@ export function stageIndex(step: JobStep): number {
   }
 }
 
-/** Date and time from the `YYYYMMDD-HHMM_` folder prefix; empty if the name has none. */
+/** Date and time from the `YYYYMMDD-HHMM_` (a picture's has seconds too) folder prefix; empty if the name has none. */
 export function jobDate(id: string): string {
-  const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})_/.exec(id);
+  const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(?:\d{2})?_/.exec(id);
   if (!m) return "";
   const [y, mo, d, h, mi] = m.slice(1).map(Number) as [number, number, number, number, number];
   const date = new Date(y, mo - 1, d, h, mi);
