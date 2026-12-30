@@ -292,8 +292,13 @@ _LEXICON = sorted(
 )  # multi-word phrases first
 
 
-_THING = rf"(?:other |visible )*(?:{'|'.join(re.escape(w) for w, _ in _LEXICON)})(?:e?s)?"
-_ABSENT = re.compile(rf"\bno {_THING}(?:,? (?:or|nor|and) (?:no )?{_THING})*\b", re.I)
+_THING = (
+    r"(?:(?:other|visible|human|extra|additional|more)\s+)*"
+    rf"(?:{'|'.join(re.escape(w) for w, _ in _LEXICON)})(?:e?s)?"
+)
+_ABSENT = re.compile(
+    rf"\b(?:no|without)\s+{_THING}(?:(?:,\s+{_THING})*,?\s+n?or\s+{_THING})*\b", re.I
+)
 
 
 def without_absent(text):

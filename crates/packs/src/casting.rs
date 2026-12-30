@@ -136,9 +136,12 @@ impl Casting {
         // Longest first, so 'paper towel' is not also counted as 'towel'. Stable, like Python's sort.
         lexicon.sort_by_key(|(w, _, _)| std::cmp::Reverse(w.chars().count()));
         let words: Vec<String> = lexicon.iter().map(|(w, _, _)| regex::escape(w)).collect();
-        let thing = format!(r"(?:other |visible )*(?:{})(?:e?s)?", words.join("|"));
+        let thing = format!(
+            r"(?:(?:other|visible|human|extra|additional|more)\s+)*(?:{})(?:e?s)?",
+            words.join("|")
+        );
         let absent = Regex::new(&format!(
-            r"\bno {thing}(?:,? (?:or|nor|and) (?:no )?{thing})*\b"
+            r"\b(?:no|without)\s+{thing}(?:(?:,\s+{thing})*,?\s+n?or\s+{thing})*\b"
         ))
         .map_err(|_| CastingError::Word("no ...".into()))?;
         Ok(Self {
@@ -390,6 +393,10 @@ mod tests {
             words("No people, one hand holds a jar with no lid."),
             ["hand", "jar"]
         );
+        assert!(words("No people, hands or pets. Without people or hands.").is_empty());
+        assert!(words("No  man, woman, or child. No human hands.").is_empty());
+        // What follows a list that has ended is really there.
+        assert_eq!(words("No lid and hands hold the pot."), ["hand", "pot"]);
         assert_eq!(words("A person waves. No other people."), ["person"]);
         let data =
             json!({"scenes": [{"veo_prompt": "A pump runs. No hands."}], "visual_bible": {}});

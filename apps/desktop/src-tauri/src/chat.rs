@@ -174,8 +174,8 @@ impl ChatState {
         }
     }
 
-    /// Run a drawing conversation `id` asked for; `None` when that conversation was stopped, which
-    /// drops the drawing and with it the tool's process.
+    /// Run a drawing conversation `id` asked for; `None` when that conversation was stopped or its
+    /// answer has ended, which drops the drawing and with it the tool's process.
     pub(crate) async fn until_stopped<T>(
         &self,
         id: &str,
@@ -185,14 +185,29 @@ impl ChatState {
         if let Ok(mut all) = self.drawing.lock() {
             all.insert(id.to_owned(), stop.clone());
         }
-        let done = tokio::select! {
-            done = drawing => Some(done),
-            () = stop.notified() => None,
+        // Looked up after the entry is in: Stop may have come before the drawing did.
+        let asked = self.running.lock().await.contains_key(id);
+        let done = if asked {
+            tokio::select! {
+                done = drawing => Some(done),
+                () = stop.notified() => None,
+            }
+        } else {
+            None
         };
         if let Ok(mut all) = self.drawing.lock() {
-            all.remove(id);
+            // A later drawing of this conversation may have its own entry here.
+            if all.get(id).is_some_and(|now| Arc::ptr_eq(now, &stop)) {
+                all.remove(id);
+            }
         }
         done
+    }
+
+    /// The answer of conversation `id` is over, and so is what it was still having drawn.
+    async fn ended(&self, id: &str) {
+        self.running.lock().await.remove(id);
+        self.stop_drawing(id);
     }
 
     fn stop_drawing(&self, id: &str) {
@@ -889,7 +904,7 @@ pub async fn chat_send(
             english
         }
         Err(e) => {
-            chat.running.lock().await.remove(&id);
+            chat.ended(&id).await;
             return Err(e);
         }
     };
@@ -898,7 +913,7 @@ pub async fn chat_send(
     })
     .await;
     chat.permissions.end_turn(&id);
-    chat.running.lock().await.remove(&id);
+    chat.ended(&id).await;
     Ok(result?)
 }
 
@@ -1438,10 +1453,13 @@ printf '%s\n' '{"type":"result","is_error":false}'
         assert_eq!(turn.error, None);
     }
 
-    #[cfg(unix)]
     #[tokio::test]
     async fn stop_reaches_the_drawing_of_its_own_conversation_only() {
         let chat = ChatState::new(PathBuf::new());
+        for id in ["a", "b"] {
+            let mut running = chat.running.lock().await;
+            running.insert(id.into(), Arc::new(Notify::new()));
+        }
         let stopped = tokio::join!(
             chat.until_stopped("a", std::future::pending::<()>()),
             chat.until_stopped("b", async {
@@ -1452,9 +1470,13 @@ printf '%s\n' '{"type":"result","is_error":false}'
             }),
         );
         assert_eq!(stopped, (None, Some("drawn")));
+        // Stop came first: the drawing does not start.
+        chat.ended("a").await;
+        assert_eq!(chat.until_stopped("a", async { "drawn" }).await, None);
         assert!(chat.drawing.lock().is_ok_and(|all| all.is_empty()));
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn stop_ends_the_process_and_keeps_what_arrived() {
         let dir = dir("stop");

@@ -14,6 +14,8 @@ product gets better over time without depending on who/what writes the scenario.
 
 import re
 
+from .casting import without_absent
+
 _NO_HANDS = re.compile(r"\bno hands\b", re.I)
 _TOOL = re.compile(
     r"\b(knife|spoon|whisk|spatula|fork|scissors|peeler|ladle|tongs|"
@@ -143,7 +145,7 @@ def scene_guards(prompt):
     no_hands = bool(_NO_HANDS.search(p))
     out = []
     for r in RISK_GUARDS:
-        m = r["_re"].search(p)
+        m = r["_re"].search(without_absent(p) if r["hands"] else p)
         if not m or (r["hands"] and no_hands):
             continue
         text = r["guard"]

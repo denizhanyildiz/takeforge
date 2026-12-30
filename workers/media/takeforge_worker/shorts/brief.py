@@ -42,7 +42,7 @@ _NO_HANDS = re.compile(r"\bno hands\b", re.I)
 def hands_line(prompt, hands=None):
     """Fixed presenter-hands description for scenes that show hands (else empty)."""
     p = prompt or ""
-    if not _HAS_HANDS.search(p) or _NO_HANDS.search(p):
+    if not _HAS_HANDS.search(without_absent(p)) or _NO_HANDS.search(p):
         return ""
     desc = (hands or VEO_HANDS or "").strip().rstrip(".")
     return f" The hands are {desc}; exactly these same hands in every scene." if desc else ""

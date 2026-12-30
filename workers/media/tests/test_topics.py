@@ -63,10 +63,16 @@ def test_the_hands_text_does_not_describe_a_person_in_a_scene():
 
 
 def test_what_a_prompt_keeps_out_of_the_picture_is_not_cast():
-    from takeforge_worker.shorts.brief import cast_line
+    from takeforge_worker.shorts.brief import cast_line, hands_line
     from takeforge_worker.shorts.casting import entities_in
+    from takeforge_worker.shorts.realism import scene_guards
 
     assert entities_in("No people, no hands. No visible hands or pets.") == {}
+    assert entities_in("No people, hands or pets. No  man, woman, or child. No human hands.") == {}
+    assert list(entities_in("No lid and hands hold the pot.")) == ["hand", "pot"]
+    for text in ("No people or hands.", "No visible hands."):
+        assert hands_line(text, "slim") == "" and scene_guards(text) == []
+    assert "slim" in hands_line("No people, one hand waves.", "slim")
     assert list(entities_in("No people, one hand holds a jar.")) == ["hand", "jar"]
     bible = {"people": "two old men", "pump": "a green pump"}
     assert "old men" in cast_line("People wait.", bible)

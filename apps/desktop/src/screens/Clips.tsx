@@ -863,8 +863,8 @@ interface CardProps {
 
 function SceneClipCard({ card, dropOver, busy, working, stage, onChoose, job, scenes, cli, onKeep, serviceName, onGemini, onCancel }: CardProps) {
   // The conversation can draw a scene whatever video model is chosen here: show that one too.
-  const { made, percent, by } = useMaker(job, card);
-  const artist = cli ?? (made || percent !== null ? CLIS.find((c) => c.name === by) : undefined);
+  const { made, percent, by, error } = useMaker(job, card);
+  const artist = cli ?? (made || percent !== null || error ? CLIS.find((c) => c.name === by) : undefined);
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyBlocked, setCopyBlocked] = useState(false);
