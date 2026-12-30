@@ -285,7 +285,11 @@ pub(crate) fn copy_out(file: &Path, inside_of: &Path, target: &Path) -> Result<(
         .parent()
         .and_then(|p| p.canonicalize().ok())
         .ok_or("That folder was not found. Choose another place.")?;
-    let inside = |path: &Path| path.starts_with(inside_of);
+    // Resolved like the target, or the two never match on Windows or behind a link.
+    let inside_of = inside_of
+        .canonicalize()
+        .map_err(|_| "That folder was not found. Choose another place.")?;
+    let inside = |path: &Path| path.starts_with(&inside_of);
     // The second check follows a link at the target itself.
     if inside(&folder) || target.canonicalize().is_ok_and(|t| inside(&t)) {
         return Err("Choose a place outside Takeforge's own folder.".into());

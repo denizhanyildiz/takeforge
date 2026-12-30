@@ -605,4 +605,22 @@ mod tests {
             assert_eq!(svg_in(reply), None, "{reply}");
         }
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_never_replaces_a_version_also_behind_a_link() {
+        let real = root("picture-copy");
+        let link = real.join("link");
+        std::os::unix::fs::symlink(&real, &link).expect("link");
+        let folder = link.join(FOLDER);
+        let dir = folder.join("20261231-020000_a");
+        std::fs::create_dir_all(&dir).expect("dir");
+        std::fs::write(dir.join("v001.png"), "one").expect("one");
+        std::fs::write(dir.join("v002.png"), "two").expect("two");
+        let copy = |to: &Path| jobs::copy_out(&dir.join("v002.png"), &folder, to);
+        assert!(copy(&dir.join("v001.png")).is_err());
+        assert_eq!(std::fs::read(dir.join("v001.png")).expect("kept"), b"one");
+        copy(&link.join("out.png")).expect("outside the pictures folder");
+        let _ = std::fs::remove_dir_all(real);
+    }
 }
