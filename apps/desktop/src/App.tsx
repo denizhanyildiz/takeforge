@@ -1,12 +1,12 @@
 /**
  * App shell: PanelUI NavRail (new video, library, recent videos, settings) and the active view —
- * the Library grid, the Studio (conversation + stage) or Settings. Views are switched by state
+ * the Library grid, the Studio (conversation + stage), the Dashboard or Settings. Views are switched by state
  * (no router). The shell owns the jobs list: it loads once at start and again on Refresh or when
  * a job changes, never on a timer (PERFORMANCE.md rule 5). Every call to the core goes through
  * `lib/ipc`.
  */
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
-import { FilmIcon, FolderIcon, PlusIcon, SettingsIcon, TvIcon } from "lucide-react";
+import { ChartColumnIcon, FilmIcon, FolderIcon, PlusIcon, SettingsIcon, TvIcon } from "lucide-react";
 import { NavRail } from "@/components/panelui/nav-rail";
 import { Spinner } from "@/components/panelui/spinner";
 import { Toast } from "@/components/panelui/toast";
@@ -52,6 +52,7 @@ const Cast = lazy(() => import("@/screens/Cast").then((m) => ({ default: m.Cast 
 const Voice = lazy(() => import("@/screens/Voice"));
 const Clips = lazy(() => import("@/screens/Clips"));
 const Video = lazy(() => import("@/screens/Video"));
+const Dashboard = lazy(() => import("@/screens/Dashboard").then((m) => ({ default: m.Dashboard })));
 const Settings = lazy(() => import("@/screens/Settings").then((m) => ({ default: m.Settings })));
 
 /** What the stage shows for the open job. */
@@ -59,6 +60,7 @@ type StageScreen = "topic" | "scenario" | "quality" | "cast" | "voice" | "clips"
 
 type View =
   | { kind: "library" }
+  | { kind: "dashboard" }
   | { kind: "settings"; page?: "engine" | "models" }
   | { kind: "studio"; screen: StageScreen; job: JobSummary | null };
 
@@ -199,6 +201,17 @@ export default function App() {
     body = <Settings start={view.page} onPathsChanged={loadJobs} />;
   } else if (channels?.length === 0) {
     body = <Welcome hasVideos={jobs.length > 0} onSaved={channelSaved} />;
+  } else if (view.kind === "dashboard") {
+    body = (
+      <Dashboard
+        jobs={jobs}
+        problem={error ?? hint}
+        loading={loading && jobs.length === 0}
+        channels={channels ?? []}
+        channel={channel}
+        onOpenJob={openJob}
+      />
+    );
   } else if (view.kind === "studio") {
     // Prefer the job's latest summary, so the stage follows changes once the list reloads.
     const job = (view.job && jobs.find((j) => j.path === view.job?.path)) ?? view.job;
@@ -269,6 +282,13 @@ export default function App() {
                     Library
                   </NavRail.Item>
                 )}
+                <NavRail.Item
+                  active={view.kind === "dashboard"}
+                  icon={<ChartColumnIcon />}
+                  onClick={() => setView({ kind: "dashboard" })}
+                >
+                  Dashboard
+                </NavRail.Item>
               </NavRail.Group>
               {channels && channels.length > 0 && (
                 <NavRail.Group label="Channels">

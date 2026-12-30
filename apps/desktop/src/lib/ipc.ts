@@ -115,6 +115,14 @@ export interface PartUse {
 }
 export const usageVideo = (job: string) => invoke<PartUse[]>("usage_video", { job });
 
+/** What one kind of work used for one video on one day; `job` is empty for calls that led to no video. */
+export interface DayPart extends PartUse {
+  job: string;
+  /** `YYYY-MM-DD`, local. */
+  day: string;
+}
+export const usageReport = () => invoke<DayPart[]>("usage_report");
+
 export const appInfo = () => invoke<AppInfo>("app_info");
 
 /** A newer build offered by the release feed (TF-00125). */

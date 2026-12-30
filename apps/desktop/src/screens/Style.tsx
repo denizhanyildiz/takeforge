@@ -200,7 +200,7 @@ function Preview({ style }: { style: VideoStyle }) {
   const spoken = Math.min(1, words.length - 1);
   return (
     <figure className="flex w-[180px] flex-col gap-2">
-      <div className="relative h-[320px] overflow-hidden rounded-lg border bg-linear-to-b from-chart-3/60 to-muted" aria-hidden>
+      <div className="relative h-[320px] overflow-hidden rounded-lg border bg-linear-to-b from-muted-foreground/35 to-muted" aria-hidden>
         <p
           className="absolute inset-x-[13px] text-center font-bold leading-tight"
           style={{

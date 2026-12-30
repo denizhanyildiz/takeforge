@@ -15,6 +15,7 @@ Every component must allow commercial use. Add a row in the same PR that introdu
 | PanelUI web components (copied source in `src/components/panelui/`) and its agent skill (`.claude/skills/panelui-web/`) | UI components | MIT (© 2026 Khalid Abdi) | compiled in / repo docs |
 | Base UI (`@base-ui/react`) | component primitives under PanelUI | MIT | compiled in |
 | lucide-react | icons | ISC | compiled in |
+| TanStack Charts (`@tanstack/charts`) with its d3 modules (array, brush, color, contour, delaunay, dispatch, drag, ease, force, format, geo, hexbin, hierarchy, interpolate, path, quadtree, sankey, scale, selection, shape, time, time-format, timer, transition, zoom), internmap, delaunator, robust-predicates and tslib | charts of the Dashboard, under PanelUI's bar and Sankey charts | MIT; d3, internmap, delaunator: ISC; d3-ease, d3-hexbin and d3-sankey: BSD-3-Clause; robust-predicates: Unlicense; tslib: 0BSD | compiled in |
 | Geist (`@fontsource-variable/geist`) | UI font | OFL-1.1 | compiled in |
 | serde, tokio, thiserror, async-trait | Rust core | MIT / Apache-2.0 | compiled in |
 | keyring (+ security-framework on macOS, windows-sys on Windows) | API keys in the OS keychain | MIT OR Apache-2.0 | compiled in |

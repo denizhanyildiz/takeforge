@@ -203,6 +203,25 @@ async fn ledger_counts_per_video_and_calls_before_it_can_be_claimed() {
 }
 
 #[tokio::test]
+async fn ledger_by_day_keeps_videos_and_steps_apart() {
+    let s = Store::open_in_memory().await.expect("open");
+    s.ledger_record(row("v1-1", 100, false)).await.expect("1");
+    s.ledger_record(row("v1-2", 100, false)).await.expect("2");
+    let chat = LedgerRow {
+        job: String::new(),
+        step_id: "chat".into(),
+        ..row("call:chat", 7, false)
+    };
+    s.ledger_record(chat).await.expect("3");
+    let days = s.ledger_by_day().await.expect("days");
+    let shown: Vec<_> = days
+        .iter()
+        .map(|d| (d.job.as_str(), d.step.tokens, d.step.calls, d.day.len()))
+        .collect();
+    assert_eq!(shown, [("", 10, 1, 10), ("v1", 206, 2, 10)]);
+}
+
+#[tokio::test]
 async fn ledger_meter_per_provider_and_recent_runs() {
     let s = Store::open_in_memory().await.expect("open");
     s.ledger_record(row("r1", 100, false)).await.expect("1");

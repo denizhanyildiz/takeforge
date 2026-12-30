@@ -44,6 +44,17 @@ pub struct StepUse {
     pub duration_ms: u64,
 }
 
+/// What one step used for one video on one day.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DayUse {
+    /// Folder name of the video; empty for calls that led to none.
+    pub job: String,
+    /// `YYYY-MM-DD`, in the computer's time zone.
+    pub day: String,
+    /// The step and its sums.
+    pub step: StepUse,
+}
+
 /// Sums for one run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct RunTotals {
@@ -184,6 +195,33 @@ impl Store {
                     tokens: n(1)?,
                     calls: n(2)?,
                     duration_ms: n(3)?,
+                })
+            })?;
+            Ok(rows.collect::<Result<Vec<_>, _>>()?)
+        })
+        .await
+    }
+
+    /// The whole kept ledger per video, step and day, oldest day first.
+    pub async fn ledger_by_day(&self) -> Result<Vec<DayUse>, StoreError> {
+        self.run(|c| {
+            let mut st = c.prepare(
+                "SELECT job, date(at, 'unixepoch', 'localtime') AS day, step_id,
+                        SUM(input_tokens + cached_input_tokens + output_tokens),
+                        SUM(1 - cache_hit), COALESCE(SUM(duration_ms),0)
+                 FROM ledger GROUP BY job, day, step_id ORDER BY day",
+            )?;
+            let rows = st.query_map([], |r| {
+                let n = |i| r.get::<_, i64>(i).map(|v| u64::try_from(v).unwrap_or(0));
+                Ok(DayUse {
+                    job: r.get(0)?,
+                    day: r.get(1)?,
+                    step: StepUse {
+                        step_id: r.get(2)?,
+                        tokens: n(3)?,
+                        calls: n(4)?,
+                        duration_ms: n(5)?,
+                    },
                 })
             })?;
             Ok(rows.collect::<Result<Vec<_>, _>>()?)
