@@ -150,22 +150,43 @@ fn list(root: &Path) -> Vec<Picture> {
     all
 }
 
-/// Whether a channel, or one library of it, has pictures or GIFs.
-pub(crate) fn any(root: &Path, channel: &str, library: Option<&str>) -> bool {
-    list(root).iter().any(|p| {
-        p.about.channel == channel && library.map_or(true, |library| p.about.library == library)
-    })
+/// Whether a channel, or one library of it, has pictures or GIFs; an error while one cannot be
+/// read, because it could be one of them.
+pub(crate) fn any(root: &Path, channel: &str, library: Option<&str>) -> Result<bool, String> {
+    for entry in std::fs::read_dir(root.join(FOLDER))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        let dir = entry.path();
+        if !dir.join(ABOUT).is_file() {
+            continue;
+        }
+        let about = about(&dir).map_err(|_| {
+            format!(
+                "A picture cannot be read, so nothing was deleted. Move its folder “{}” out of the pictures folder first.",
+                crate::usage::job_name(&dir)
+            )
+        })?;
+        if about.channel == channel && library.map_or(true, |library| about.library == library) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
-/// `dir` as a real folder directly inside `pictures/` that holds a picture.
+/// `dir` as a real folder directly inside `pictures/` that holds a picture, written as [`list`]
+/// does: the screens know a picture by its path, and a resolved one starts with `\\?\` on Windows.
 fn picture_dir(root: &Path, dir: &Path) -> Result<PathBuf, String> {
     let gone = || "That picture was not found.".to_string();
     let linked = std::fs::symlink_metadata(dir).map_err(|_| gone())?;
     let folder = root.join(FOLDER).canonicalize().map_err(|_| gone())?;
     let dir = dir.canonicalize().map_err(|_| gone())?;
     let good = !linked.is_symlink() && dir.parent() == Some(folder.as_path());
-    (good && dir.join(ABOUT).is_file())
-        .then_some(dir)
+    let name = dir
+        .file_name()
+        .filter(|_| good && dir.join(ABOUT).is_file());
+    name.map(|name| root.join(FOLDER).join(name))
         .ok_or_else(gone)
 }
 
@@ -325,6 +346,10 @@ pub async fn picture_draw(
             claude_scene::TEXT_MAX
         ));
     }
+    if about.kind == Kind::Gif {
+        // Before the drawing is asked for: it uses the user's plan.
+        commands::call_worker(&app, &state, "shorts.gif_ready", json!({})).await?;
+    }
     let count = english::For::job(&dir);
     let idea = english::to_english(&app, &about.idea, &count).await?;
     let change = english::to_english(&app, &change, &count).await?;
@@ -468,7 +493,7 @@ mod tests {
             "libraries":[{"id":"v","name":"Old"},{"id":"g","name":"Loops","kind":"gif"},
             {"id":"p","name":"Cards","kind":"picture"}]}]"#;
         std::fs::write(root.join("channels.json"), channels).expect("file");
-        root.canonicalize().expect("root")
+        root
     }
 
     fn idea(library: &str, path: Option<PathBuf>) -> Idea {
@@ -492,7 +517,9 @@ mod tests {
         assert_eq!(made.about.kind, Kind::Picture);
         assert!(finished(&made).is_none());
         assert!(
-            any(&root, "a", Some("p")) && !any(&root, "a", Some("g")) && !any(&root, "b", None)
+            any(&root, "a", Some("p")) == Ok(true)
+                && any(&root, "a", Some("g")) == Ok(false)
+                && any(&root, "b", None) == Ok(false)
         );
 
         for n in 1..=2 {
@@ -518,7 +545,13 @@ mod tests {
             (changed.about.idea.as_str(), changed.about.library.as_str()),
             ("A dog", "p")
         );
-        assert_eq!(list(&root).len(), 1);
+        // The same path everywhere, also when the engine folder is reached through a link.
+        let listed: Vec<PathBuf> = list(&root).into_iter().map(|p| p.path).collect();
+        assert_eq!(listed, std::slice::from_ref(&made.path));
+        assert_eq!((&changed.path, &back.path), (&made.path, &made.path));
+
+        std::fs::write(made.path.join(ABOUT), "{").expect("damage");
+        assert!(any(&root, "a", Some("p")).is_err(), "it could be in there");
         let _ = std::fs::remove_dir_all(&root);
     }
 

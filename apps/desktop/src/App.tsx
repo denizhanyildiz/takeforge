@@ -216,7 +216,17 @@ export default function App() {
     setPictures((all) =>
       all.some((p) => p.path === saved.path) ? all.map((p) => (p.path === saved.path ? saved : p)) : [saved, ...all],
     );
-    setView((v) => (v.kind === "picture" && v.path === null ? { ...v, path: saved.path } : v));
+  };
+  /** The new picture on the screen has its folder now. Not for one drawn meanwhile, which may end
+   *  while the user types the idea of another. */
+  const pictureCreated = (made: PictureInfo) => {
+    pictureChanged(made);
+    setView((v) => (v.kind === "picture" && v.path === null ? { ...v, path: made.path } : v));
+  };
+  const newVideo = () => {
+    // A library of pictures takes no video: it goes to the first one, and so does Back.
+    if (channel && library?.kind) openChannel(channel.id, null);
+    setView({ kind: "studio", screen: "topic", job: null });
   };
 
   const setScreen = (screen: StageScreen) =>
@@ -257,6 +267,7 @@ export default function App() {
         library={library}
         onBack={toLibrary}
         onNew={() => openPicture(null)}
+        onCreated={pictureCreated}
         onChanged={pictureChanged}
       />
     );
@@ -314,7 +325,7 @@ export default function App() {
         onRepairChannels={() => repairChannels().then(loadJobs, (e) => setChannelError(String(e)))}
         loading={loading}
         onRefresh={loadJobs}
-        onNewVideo={() => setView({ kind: "studio", screen: "topic", job: null })}
+        onNewVideo={newVideo}
         onOpenJob={openJob}
         onOpenSettings={(page) => setView({ kind: "settings", page })}
         paths={paths}
@@ -337,7 +348,7 @@ export default function App() {
                 <NavRail.Item
                   active={view.kind === "studio" && view.job === null}
                   icon={<PlusIcon />}
-                  onClick={() => setView({ kind: "studio", screen: "topic", job: null })}
+                  onClick={newVideo}
                 >
                   New video
                 </NavRail.Item>

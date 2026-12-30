@@ -45,11 +45,12 @@ interface Props {
   library: LibraryName;
   onBack: () => void;
   onNew: () => void;
-  /** It was made or changed. */
+  onCreated: (picture: PictureInfo) => void;
+  /** Its idea, drawing or choice changed, maybe after this screen was left. */
   onChanged: (picture: PictureInfo) => void;
 }
 
-export function Picture({ picture, channel, library, onBack, onNew, onChanged }: Props) {
+export function Picture({ picture, channel, library, onBack, onNew, onCreated, onChanged }: Props) {
   const [stage, setStage] = useState(!picture ? 0 : picture.versions.length > 0 ? 2 : 1);
   const kind = picture?.kind ?? library.kind ?? "picture";
   const reached = !picture ? 0 : picture.versions.length > 0 ? 2 : 1;
@@ -77,7 +78,7 @@ export function Picture({ picture, channel, library, onBack, onNew, onChanged }:
               library={library}
               onBack={onBack}
               onSaved={(p) => {
-                onChanged(p);
+                (picture ? onChanged : onCreated)(p);
                 setStage(1);
               }}
             />
@@ -107,6 +108,8 @@ function IdeaStep({
   const [seconds, setSeconds] = useState(picture?.seconds ?? 3);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The drawing under way is for the idea and shape it was asked with.
+  const drawing = usePictureWork(picture?.path ?? "").percent !== null;
   const lengths = SECONDS.map((s) => ({ value: s, label: `${s} seconds` }));
 
   const submit = async (e: FormEvent) => {
@@ -191,7 +194,10 @@ function IdeaStep({
           </Card.Content>
         </Card>
         {error && <ErrorText>{error}</ErrorText>}
-        <Button type="submit" size="lg" className="self-end" disabled={!idea.trim()} loading={busy}>
+        {drawing && (
+          <p className="text-sm text-muted-foreground">Being drawn. This takes a minute or two; you can leave this screen.</p>
+        )}
+        <Button type="submit" size="lg" className="self-end" disabled={!idea.trim() || drawing} loading={busy}>
           {gif ? "Next: animation" : "Next: drawing"}
         </Button>
       </form>

@@ -1,10 +1,17 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import App from "@/App";
 import type { Channel, LibraryName, Picture } from "@/lib/ipc";
 import { jobDate } from "@/lib/jobs";
 import { videoFileName } from "@/lib/saveCopy";
 import { called, core } from "./setup";
+
+// The simulated window has no canvas.
+vi.mock("@/lib/drawScene", async (real) => ({
+  ...(await real<typeof import("@/lib/drawScene")>()),
+  readDrawing: (reply: string) => reply,
+  paintStill: async () => new Blob(["png"]),
+}));
 
 const channel = (libraries: LibraryName[]): Channel => ({
   id: "c1",
@@ -109,4 +116,28 @@ test("a copy is named after the idea", () => {
 test("the date is read from the folder of a video and of a picture", () => {
   expect(jobDate("20261231-020059_a-cat")).toBe(jobDate("20261231-0200_a-cat"));
   expect(jobDate("20261231-0200_a-cat")).not.toBe("");
+});
+
+test("a drawing that ends while the next idea is typed does not take that idea", async () => {
+  let answer = (_: string) => {};
+  const calls = app([cards], [picture()], {
+    picture_draw: () => new Promise<string>((done) => (answer = done)),
+    picture_keep: picture({ versions: [`${picture().path}/v001.png`] }),
+    picture_idea: ({ wish }: Record<string, unknown>) => picture({ path: "/v/pictures/new", ...(wish as Partial<Picture>) }),
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByText("Cards"));
+  fireEvent.click(await screen.findByRole("button", { name: /^Idea ?A cat on a roof/ }));
+  const draw = await screen.findByRole("button", { name: "Draw the picture" });
+  await waitFor(() => expect(draw).toHaveProperty("disabled", false));
+  fireEvent.click(draw);
+  fireEvent.click(screen.getAllByText("Cards")[0]!);
+  fireEvent.click(await screen.findByRole("button", { name: "New picture" }));
+  fireEvent.change(await screen.findByLabelText(/What should the picture show/), { target: { value: "A red bicycle" } });
+  answer("<svg/>");
+  await waitFor(() => expect(called(calls, "picture_keep")).toHaveLength(1));
+  await waitFor(() => expect(called(calls, "claude_scene_working")).toHaveLength(2));
+  fireEvent.click(screen.getByRole("button", { name: "Next: drawing" }));
+  await waitFor(() => expect(called(calls, "picture_idea")).toHaveLength(1));
+  expect(called(calls, "picture_idea")[0]).toMatchObject({ wish: { path: null, idea: "A red bicycle" } });
 });

@@ -1344,5 +1344,6 @@
  "e.g. A kettle on the stove, steam rises and the lid rattles": "напр. Чайник на плите, идёт пар, и крышка дребезжит",
  "{} of {} items used tokens": "Токены использовали: {} из {}",
  "{} seconds": "{} с",
- "Claude, Codex or Antigravity draws it on your own plan. Connect one of them in Settings → Connected models first.": "Рисует Claude, Codex или Antigravity по вашему тарифу. Сначала подключите один из них в Настройки → Подключённые модели."
+ "Claude, Codex or Antigravity draws it on your own plan. Connect one of them in Settings → Connected models first.": "Рисует Claude, Codex или Antigravity по вашему тарифу. Сначала подключите один из них в Настройки → Подключённые модели.",
+ "A picture cannot be read, so nothing was deleted. Move its folder “{}” out of the pictures folder first.": "Одну картинку не удаётся прочитать, поэтому ничего не удалено. Сначала уберите её папку «{}» из папки картинок."
 }

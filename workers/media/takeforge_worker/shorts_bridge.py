@@ -453,6 +453,7 @@ class ShortsBridge:
         self.native = True
         for name in (
             "claude_scene",
+            "gif_ready",
             "picture_gif",
             "health",
             "topics",
@@ -1175,6 +1176,14 @@ class ShortsBridge:
             if f.read() != b"\xff\xd9":  # the end mark of a JPEG: else the last frames were cut off
                 raise BridgeError("The painted frames did not arrive. Try again.")
         return frames, fps
+
+    def gif_ready(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Say so when a GIF cannot be made here, before a drawing for one is asked for."""
+        if shutil.which("ffmpeg") is None:
+            raise BridgeError(
+                "FFmpeg is missing. Open Settings → Video engine and press Install media tools."
+            )
+        return {}
 
     def picture_gif(self, params: dict[str, Any]) -> dict[str, Any]:
         """Turn the painted frames of a GIF (TF-00206) into ``new.gif`` in its folder, which the

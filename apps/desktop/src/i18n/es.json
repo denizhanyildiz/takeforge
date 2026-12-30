@@ -1344,5 +1344,6 @@
  "e.g. A kettle on the stove, steam rises and the lid rattles": "p. ej. Una tetera al fuego, sale vapor y la tapa tiembla",
  "{} of {} items used tokens": "{} de {} elementos usaron tokens",
  "{} seconds": "{} segundos",
- "Claude, Codex or Antigravity draws it on your own plan. Connect one of them in Settings → Connected models first.": "Claude, Codex o Antigravity lo dibuja con tu propio plan. Conecta antes uno en Ajustes → Modelos conectados."
+ "Claude, Codex or Antigravity draws it on your own plan. Connect one of them in Settings → Connected models first.": "Claude, Codex o Antigravity lo dibuja con tu propio plan. Conecta antes uno en Ajustes → Modelos conectados.",
+ "A picture cannot be read, so nothing was deleted. Move its folder “{}” out of the pictures folder first.": "No se puede leer una imagen, así que no se eliminó nada. Saca antes su carpeta “{}” de la carpeta de imágenes."
 }

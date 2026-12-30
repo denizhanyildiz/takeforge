@@ -200,7 +200,7 @@ fn keeps_pictures(root: &Path, before: &Channel, after: &Channel) -> Result<(), 
             .libraries
             .iter()
             .any(|l| l.id == old.id && l.kind == old.kind);
-        if !stays && pictures::any(root, &before.id, Some(&old.id)) {
+        if !stays && pictures::any(root, &before.id, Some(&old.id))? {
             return Err(format!(
                 "The library “{}” is not empty. Delete what is in it first.",
                 old.name
@@ -388,7 +388,7 @@ fn delete(root: &Path, id: &str) -> Result<(), String> {
     if videos.iter().any(used) {
         return Err("This channel has videos. Delete them first.".into());
     }
-    if pictures::any(root, id, None) {
+    if pictures::any(root, id, None)? {
         return Err("This channel has pictures. Delete them first.".into());
     }
     all.retain(|c| c.id != id);

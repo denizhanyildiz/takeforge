@@ -1619,6 +1619,13 @@ def test_painted_frames_become_a_gif_only_in_the_pictures_folder(fake_bridge, tm
         bridge.picture_gif({**params, "fps": 0})
 
 
+def test_a_gif_is_refused_before_its_drawing_without_ffmpeg(fake_bridge, monkeypatch):
+    bridge, _ = fake_bridge
+    monkeypatch.setattr("shutil.which", lambda _name: None)
+    with pytest.raises(BridgeError, match="Install media tools"):
+        bridge.gif_ready({})
+
+
 def test_the_pipeline_code_is_takeforges_own_and_reads_data_from_the_folder(tmp_path):
     """TF-00096: the modules come from takeforge_worker.shorts; the folder only gives data."""
     (tmp_path / "settings.json").write_text('{"voice": "af_bella"}')
