@@ -1,5 +1,5 @@
 /**
- * Sums of the token ledger for the Reports screen (TF-00204): per video, step and day. Pure
+ * Sums of the token ledger for the Dashboard (TF-00204): per video, step and day. Pure
  * functions; the ledger comes from `usageReport` and which video is in which library from the shell.
  */
 import type { DayPart } from "@/lib/ipc";
@@ -14,7 +14,11 @@ export const STEPS = [
   { kind: "chat", label: "Chat", color: "chart-5" },
   { kind: "translation", label: "Translation", color: "chart-6" },
   { kind: "text_fix", label: "Text fixes", color: "chart-7" },
+  { kind: "other", label: "Other", color: "muted-foreground" },
 ] as const;
+
+/** Work this screen does not know by name is shown as Other, so the steps always add up. */
+const stepOf = (kind: string) => (STEPS.some((s) => s.kind === kind) ? kind : "other");
 
 export interface Sum {
   tokens: number;
@@ -37,7 +41,7 @@ export function useOf(parts: DayPart[]): Use {
   const use: Use = { ...nothing(), steps: {} };
   for (const part of parts) {
     add(use, part);
-    add((use.steps[part.kind] ??= nothing()), part);
+    add((use.steps[stepOf(part.kind)] ??= nothing()), part);
   }
   return use;
 }
@@ -54,7 +58,7 @@ export function lastDays(parts: DayPart[], count: number, today = new Date()): R
   }
   for (const { day, kind, tokens } of parts) {
     const row = rows.get(day);
-    if (row) row[kind] = Number(row[kind] ?? 0) + tokens;
+    if (row) row[stepOf(kind)] = Number(row[stepOf(kind)]) + tokens;
   }
   return [...rows.values()];
 }

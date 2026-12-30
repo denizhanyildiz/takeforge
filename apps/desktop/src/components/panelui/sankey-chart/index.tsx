@@ -874,7 +874,8 @@ const SankeyChartRoot = forwardRef<SankeyChartHandle, SankeyChartProps & RenderP
         layer: node.layer,
         // The node's place in the data rather than its column: a colour per
         // column would say the column means something, and it does not.
-        color: input?.color ? resolveColor(input.color) : PALETTE[index % PALETTE.length]!,
+        // Takeforge: the bucket is grey, never the colour of one of the nodes.
+        color: node.collapsed ? 'var(--muted-foreground)' : input?.color ? resolveColor(input.color) : PALETTE[index % PALETTE.length]!,
         bar: input?.bar !== false && row === undefined,
         onRow: row !== undefined,
         x0: mirror ? width - node.x1 : node.x0,
@@ -1030,8 +1031,9 @@ const SankeyChartRoot = forwardRef<SankeyChartHandle, SankeyChartProps & RenderP
             const nameOf = (id: string) => rows.nodes.find((node) => node.id === id)?.name ?? id;
             if (row && isLink(row)) {
               return {
-                title: `${nameOf(row.source)} to ${nameOf(row.target)}`,
-                rows: [{ label: 'Value', value: format(row.value), color: row.color }],
+                // Takeforge: without words, which would stay English here.
+                title: `${nameOf(row.source)} → ${nameOf(row.target)}, ${format(row.value)}`,
+                rows: [],
               };
             }
             if (!row || !isNode(row)) return { title: '', rows: [] };

@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
-import { Reports } from "@/screens/Reports";
+import { Dashboard } from "@/screens/Dashboard";
 import type { Channel, DayPart, JobSummary } from "@/lib/ipc";
-import { lastDays } from "@/lib/report";
+import { lastDays, useOf } from "@/lib/report";
 import { core } from "./setup";
 
 const job = (id: string, title: string, channel: string | null, library: string | null): JobSummary => ({
@@ -42,11 +42,11 @@ const pick = async (list: string, option: string) => {
 test("each video of the channel shows its tokens per step, and one can be opened", async () => {
   core({ usage_report: ledger });
   const opened: string[] = [];
-  render(<Reports jobs={jobs} channels={channels} channel={channels[0]} onOpenJob={(j) => opened.push(j.id)} />);
+  render(<Dashboard jobs={jobs} problem={null} loading={false} channels={channels} channel={channels[0]} onOpenJob={(j) => opened.push(j.id)} />);
   await screen.findByText("Tokens per video");
-  // Video and library, Scenario, Clips, Total.
-  expect(row("Peel garlic")).toEqual(["Peel garlicVideos", "1,500", "3,000", "4,500"]);
-  expect(row("Froth milk")).toEqual(["Froth milkTips", "700", "–", "700"]);
+  // Video and library, Total, Scenario, Clips.
+  expect(row("Peel garlic")).toEqual(["Peel garlicVideos", "4,500", "1,500", "3,000"]);
+  expect(row("Froth milk")).toEqual(["Froth milkTips", "700", "700", "–"]);
   expect(screen.queryByRole("button", { name: "Boil an egg" })).toBeNull();
   expect(screen.getByText("2 of 2 videos used tokens")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Peel garlic" }));
@@ -55,7 +55,7 @@ test("each video of the channel shows its tokens per step, and one can be opened
 
 test("the report follows the chosen library and channel", async () => {
   core({ usage_report: ledger });
-  render(<Reports jobs={jobs} channels={channels} channel={channels[0]} onOpenJob={() => {}} />);
+  render(<Dashboard jobs={jobs} problem={null} loading={false} channels={channels} channel={channels[0]} onOpenJob={() => {}} />);
   await screen.findByText("Tokens per video");
   await pick("Library", "Tips");
   await waitFor(() => expect(screen.queryByRole("button", { name: "Peel garlic" })).toBeNull());
@@ -63,16 +63,31 @@ test("the report follows the chosen library and channel", async () => {
   await pick("Channel", "All channels");
   await screen.findByRole("button", { name: "Boil an egg" });
   expect(screen.getByText("Kitchen · Tips", { selector: "td span" })).toBeTruthy();
-  expect(screen.getByText("Another 16 tokens went to deleted videos and to work that led to no video.")).toBeTruthy();
+  expect(screen.getByText("Another 16 tokens went to videos that are not in the list and to work that led to no video.")).toBeTruthy();
 });
 
 test("without any use the report says so", async () => {
   core({ usage_report: [] });
-  render(<Reports jobs={jobs} channels={channels} channel={channels[0]} onOpenJob={() => {}} />);
+  render(<Dashboard jobs={jobs} problem={null} loading={false} channels={channels} channel={channels[0]} onOpenJob={() => {}} />);
   expect(await screen.findByText(/No tokens used here yet/)).toBeTruthy();
 });
 
 test("the days run up to today, also over the end of a year", () => {
   const rows = lastDays([part("a", "chat", 4, "2026-12-31"), part("a", "chat", 9, "2026-11-01")], 3, new Date(2027, 0, 1));
   expect(rows.map((r) => [r.day, r.chat])).toEqual([["2026-12-30", 0], ["2026-12-31", 4], ["2027-01-01", 0]]);
+});
+
+test("without the list of videos the report says why, and blames no deleted videos", async () => {
+  core({ usage_report: ledger });
+  const hint = "Choose your pipeline folder in Settings.";
+  render(<Dashboard jobs={[]} problem={hint} loading={false} channels={[]} channel={undefined} onOpenJob={() => {}} />);
+  expect(await screen.findByText(hint)).toBeTruthy();
+  expect(screen.queryByText(/not in the list/)).toBeNull();
+  expect(screen.queryByText(/No tokens used here yet/)).toBeNull();
+});
+
+test("work of an unknown kind counts as Other, so the steps add up", () => {
+  const use = useOf([part("a", "writing", 10), part("a", "mystery", 5)]);
+  expect([use.tokens, use.steps.writing?.tokens, use.steps.other?.tokens]).toEqual([15, 10, 5]);
+  expect(lastDays([part("a", "mystery", 5)], 1, new Date(2026, 11, 30))[0]?.other).toBe(5);
 });

@@ -1,6 +1,6 @@
 /**
- * Reports (TF-00204): the tokens the videos of a channel and its libraries used, by step. A
- * dashboard of the token ledger: totals, a flow from the libraries (or, for a single library, its
+ * Dashboard (TF-00204): the tokens the videos of a channel and its libraries used, by step:
+ * totals, a flow from the libraries (or, for a single library, its
  * videos) to the steps, the last 30 days, and a table of every video. The numbers are the core's
  * estimates, so the screen says "approximate". Read again only when the core says they changed.
  */
@@ -16,7 +16,7 @@ import { Select } from "@/components/panelui/select";
 import { Spinner } from "@/components/panelui/spinner";
 import { Table } from "@/components/panelui/table";
 import { ErrorText, ScreenHeader } from "@/components/ScreenHeader";
-import { dateLocale, t } from "@/i18n";
+import { dateLocale, keepText, t } from "@/i18n";
 import { pickLibrary, videosOf } from "@/lib/channel";
 import { usageReport, type Channel, type DayPart, type JobSummary } from "@/lib/ipc";
 import { lastDays, STEPS, useOf } from "@/lib/report";
@@ -47,6 +47,10 @@ function time(ms: number): string {
 
 interface Props {
   jobs: JobSummary[];
+  /** Why the videos cannot be listed; without the list the tokens belong to nobody. */
+  problem: string | null;
+  /** The list is still being read. */
+  loading: boolean;
   /** Empty when they cannot be read: then all videos count as one library. */
   channels: Channel[];
   /** The open channel: the report starts with it. */
@@ -61,10 +65,10 @@ interface Shelf {
   jobs: JobSummary[];
 }
 
-export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
+export function Dashboard({ jobs, problem, loading, channels, channel, onOpenJob }: Props) {
   const [ledger, setLedger] = useState<DayPart[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [channelId, setChannelId] = useState(channel?.id ?? ALL);
+  const [channelId, setChannelId] = useState<string | null>(null);
   const [libraryId, setLibraryId] = useState(ALL);
   const [all, setAll] = useState(false);
 
@@ -87,7 +91,7 @@ export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
     };
   }, []);
 
-  const picked = channels.find((c) => c.id === channelId);
+  const picked = channelId === null ? channel : channels.find((c) => c.id === channelId);
   const report = useMemo(() => {
     const byJob = new Map<string, DayPart[]>();
     for (const part of ledger ?? []) byJob.set(part.job, [...(byJob.get(part.job) ?? []), part]);
@@ -103,6 +107,8 @@ export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
               jobs: own.filter((j) => (pickLibrary(c, j.library)?.id ?? null) === (l?.id ?? null)),
             }));
           });
+    // Put together from names that are the user's or translated already.
+    keepText(...shelves.map((s) => s.name));
     const shown = picked && libraryId !== ALL ? shelves.filter((s) => s.id === `${picked.id}/${libraryId}`) : shelves;
 
     const videos = shown
@@ -127,9 +133,12 @@ export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
   const dayTotals = days.map((row) => STEPS.reduce((sum, s) => sum + Number(row[s.kind]), 0));
   const names = Object.fromEntries(STEPS.map((s) => [s.kind, t(s.label)]));
 
+  // One library alone would only say what the list of steps says: then the videos are the start.
+  const byLibrary = new Set(videos.map((v) => v.shelf)).size > 1;
+
   const flow = useMemo(() => {
     const sources =
-      shown.length > 1
+      byLibrary
         ? shown.map((s) => ({ id: s.id, name: s.name, use: useOfAll(videos.filter((v) => v.shelf === s)) }))
         : videos.map((v) => ({ id: v.job.id, name: v.job.title || v.job.id, use: v.use.steps }));
     const links: SankeyLink[] = sources.flatMap((s) =>
@@ -142,8 +151,8 @@ export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
       ...sources.map((s) => ({ id: `from:${s.id}`, label: cut(s.name), color: "var(--muted-foreground)" })),
       ...STEPS.map((s) => ({ id: `to:${s.kind}`, label: t(s.label), color: `var(--${s.color})` })),
     ].filter((n) => links.some((l) => l.source === n.id || l.target === n.id));
-    return { nodes, links };
-  }, [shown, videos]);
+    return { nodes, links, names: new Map(nodes.map((n) => [n.id, n.label])) };
+  }, [byLibrary, shown, videos]);
 
   const channelItems = [
     { value: ALL, label: "All channels" },
@@ -159,7 +168,7 @@ export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
     <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
       <section className="mx-auto flex max-w-6xl flex-col">
         <ScreenHeader
-          title="Reports"
+          title="Dashboard"
           subtitle="Where the tokens of your videos went, step by step. The numbers are approximate."
           action={
             channels.length > 0 && (
@@ -172,7 +181,7 @@ export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
                     setLibraryId(ALL);
                   }}
                 >
-                  <Select.Trigger className="w-48" aria-label="Channel">
+                  <Select.Trigger className="w-56" aria-label="Channel">
                     <Select.Value />
                   </Select.Trigger>
                   <Select.Content>
@@ -185,7 +194,7 @@ export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
                 </Select>
                 {picked && picked.libraries.length > 0 && (
                   <Select items={libraryItems} value={libraryId} onValueChange={(id) => setLibraryId(id ?? ALL)}>
-                    <Select.Trigger className="w-48" aria-label="Library">
+                    <Select.Trigger className="w-56" aria-label="Library">
                       <Select.Value />
                     </Select.Trigger>
                     <Select.Content>
@@ -202,8 +211,8 @@ export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
           }
         />
 
-        {error && <ErrorText>{error}</ErrorText>}
-        {!ledger ? (
+        {(problem ?? error) && <ErrorText>{problem ?? error}</ErrorText>}
+        {problem ? null : !ledger || loading ? (
           !error && <Spinner className="mx-auto my-16 size-5 text-muted-foreground" />
         ) : total.tokens === 0 ? (
           <p className="rounded-2xl border border-dashed p-6 text-muted-foreground">
@@ -222,7 +231,7 @@ export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
                 <Kpi.Content>
                   <Kpi.Value title={exact(total.tokens)}>{short(total.tokens)}</Kpi.Value>
                 </Kpi.Content>
-                <Kpi.Footer>{`${exact(total.calls)} calls to an AI`}</Kpi.Footer>
+                <Kpi.Footer>{`Calls to an AI: ${exact(total.calls)}`}</Kpi.Footer>
               </Kpi>
               <Kpi surface>
                 <Kpi.Header>
@@ -266,7 +275,7 @@ export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
 
             <Frame variant="band">
               <Frame.Header>
-                <Frame.Title>{shown.length > 1 ? "From the libraries to the steps" : "From the videos to the steps"}</Frame.Title>
+                <Frame.Title>{byLibrary ? "From the libraries to the steps" : "From the videos to the steps"}</Frame.Title>
                 <Frame.Action>All time</Frame.Action>
               </Frame.Header>
               <Frame.Panel className="p-5">
@@ -276,6 +285,7 @@ export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
                   height={Math.min(420, Math.max(220, flow.nodes.length * 34))}
                   collapse={{ maxPerColumn: FLOW_MAX, label: t("Others") }}
                   label={t("Tokens by step")}
+                  labelForLink={(link) => `${flow.names.get(link.source)} → ${flow.names.get(link.target)}, ${exact(link.value)}`}
                 >
                   <SankeyChart.Links gradient />
                   <SankeyChart.Nodes />
@@ -293,7 +303,9 @@ export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
                 </Frame.Header>
                 <Frame.Panel className="flex-1 justify-center p-5">
                   {dayTotals.some((n) => n > 0) ? (
-                    <BarChart data={days} xDataKey="day" stacked stackGap={2} aspectRatio={1.5} label={t("Tokens per day")}>
+                    <BarChart data={days} xDataKey="day" stacked stackGap={2} aspectRatio={1.5} label={t("Tokens per day")} labelForDatum={(row) =>
+                      [dayName(row.day), ...used.filter((s) => Number(row[s.kind]) > 0).map((s) => `${names[s.kind]}: ${exact(Number(row[s.kind]))}`)].join(", ")
+                    }>
                       <BarChart.Grid />
                       {used.map((s) => (
                         <BarChart.Bar key={s.kind} dataKey={s.kind} color={s.color} />
@@ -348,12 +360,12 @@ export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
                   <Table.Header>
                     <Table.Row>
                       <Table.Head>Video</Table.Head>
+                      <Table.Head align="end">Total</Table.Head>
                       {used.map((s) => (
                         <Table.Head key={s.kind} align="end">
                           {s.label}
                         </Table.Head>
                       ))}
-                      <Table.Head align="end">Total</Table.Head>
                     </Table.Row>
                   </Table.Header>
                   <Table.Body>
@@ -368,6 +380,9 @@ export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
                             {job.title || job.id}
                           </button>
                           {shown.length > 1 && <span className="block truncate text-xs text-muted-foreground">{shelf.name}</span>}
+                        </Table.Cell>
+                        <Table.Cell align="end" className="font-medium">
+                          {exact(use.tokens)}
                         </Table.Cell>
                         {used.map((s) => {
                           const tokens = use.steps[s.kind]?.tokens ?? 0;
@@ -384,23 +399,20 @@ export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
                             </Table.Cell>
                           );
                         })}
-                        <Table.Cell align="end" className="font-medium">
-                          {exact(use.tokens)}
-                        </Table.Cell>
                       </Table.Row>
                     ))}
                   </Table.Body>
                 </Table>
-                {!all && videos.length > LISTED && (
-                  <Button variant="ghost" className="m-2 self-center" onClick={() => setAll(true)}>
-                    {`Show all ${videos.length} videos`}
+                {videos.length > LISTED && (
+                  <Button variant="ghost" className="m-2 self-center" onClick={() => setAll(!all)}>
+                    {all ? "Show fewer videos" : `Show all ${videos.length} videos`}
                   </Button>
                 )}
               </Frame.Panel>
             </Frame>
           </div>
         )}
-        {ledger && (
+        {ledger && !problem && !loading && (
           <div className="mt-5 flex flex-col gap-1 text-xs text-muted-foreground">
             <p>
               Claude, Codex and Antigravity do not tell their counts, so they are estimated from the length of the text. Chat,
@@ -408,7 +420,7 @@ export function Reports({ jobs, channels, channel, onOpenJob }: Props) {
               tokens.
             </p>
             {!picked && report.elsewhere > 0 && (
-              <p>{`Another ${exact(report.elsewhere)} tokens went to deleted videos and to work that led to no video.`}</p>
+              <p>{`Another ${exact(report.elsewhere)} tokens went to videos that are not in the list and to work that led to no video.`}</p>
             )}
           </div>
         )}

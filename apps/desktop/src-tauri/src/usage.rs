@@ -1,5 +1,5 @@
 //! Usage meter (TF-00068, TF-00200, TF-00204): what the token ledger says, per model, per recent
-//! run, per video and for the reports, and the rows of the calls made outside a run of the text steps.
+//! run, per video and for the dashboard, and the rows of the calls made outside a run of the text steps.
 //!
 //! **Owns:** reading the ledger for the screens; [`record`] for ideas, drawings, the chat and the
 //! small model (the metered provider layer writes the rest). **Never:** guesses a price: a call
@@ -181,7 +181,7 @@ pub struct DayPart {
     part: PartUse,
 }
 
-/// Everything the ledger has, for the reports to sum by channel, library, video, step and day.
+/// Everything the ledger has, for the dashboard to sum by channel, library, video, step and day.
 #[tauri::command]
 pub async fn usage_report(app: tauri::AppHandle) -> Result<Vec<DayPart>, String> {
     let store = crate::write::open_store(&app).await?;

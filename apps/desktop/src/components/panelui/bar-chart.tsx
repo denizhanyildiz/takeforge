@@ -97,7 +97,8 @@ export type BarChartColor =
   | 'chart-4'
   | 'chart-5'
   | 'chart-6'
-  | 'chart-7';
+  | 'chart-7'
+  | 'muted-foreground';
 
 const COLOR_VAR: Record<BarChartColor, string> = {
   primary: 'var(--primary)',
@@ -112,6 +113,7 @@ const COLOR_VAR: Record<BarChartColor, string> = {
   'chart-5': 'var(--chart-5)',
   'chart-6': 'var(--chart-6)',
   'chart-7': 'var(--chart-7)',
+  'muted-foreground': 'var(--muted-foreground)',
 };
 
 const THEME = {
